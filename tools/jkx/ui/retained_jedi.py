@@ -1414,14 +1414,19 @@ def campaign_bindings(doc, root):
                     # sequence differs from the string bank in both games.
                     doc.state[f"jk.label{index}"] = {"type": "string", "initial": ""}
                     doc.bind(name + ".label", caption["id"], "text", _s(f"jk.label{index}"))
-                keys = text(name + "-keys", key, rect(width + 6, 0, width - 8, pitch), idle, "left", 16)
+                # The native list combines keyboard and controller bindings.
+                # Keep the retail text origin and use the spare right margin.
+                row_width = 356 if ja else 330
+                keys = text(name + "-keys", key, rect(width + 6, 0, row_width - width - 8, pitch), idle, "left", 15)
+                for field_label in (caption, keys):
+                    field_label["properties"]["text-overflow"] = keyword("ellipsis")
                 field = f"jk.keys{index}"
                 doc.state[field] = {"type": "string", "initial": ""}
                 doc.bind(name + ".keys", keys["id"], "text", _s(field))
                 y = (188 if ja else 171) + pitch * line
                 if mp and ja and ((section == 5 and row == 9) or (section == 6 and row >= 9)):
                     y += 2
-                box = rect(260 if ja else 305, y, 340 if ja else 300, pitch)
+                box = rect(260 if ja else 305, y, row_width, pitch)
                 rows.append(describe(button(name, box, [caption, keys], [{"op": "action", "action": "controlsBind"}]), (10000 + index if mp else base + first + row * 2 + 1)))
             panel = tab + "-panel"
             layers.append(group(panel, {**FULL, "display": keyword("none")}, rows))

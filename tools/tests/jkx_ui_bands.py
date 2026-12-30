@@ -57,12 +57,28 @@ class AcademyBands(unittest.TestCase):
                 source = (ROOT / ("menu/" + stem + ".rui")).read_text(encoding="utf-8")
                 page = json.loads(source[source.index("{"):])
                 self.assertNotIn("q4-decl/jk3/controls/main_background", source)
-                self.assertTrue(any(n["id"].endswith("-sky") and n["type"] == "vector"
-                                    for n in walk(page["root"])))
+                # The shared arena panels number their two title backdrops.
+                sky = {"jedi": "jk3mp-front-sky", "multiplayer": "jk3-play-sky",
+                       "joingame": "arena-browser-sky0", "createserver": "host-panel-sky0"}.get(stem, frame + "-sky")
+                self.assertTrue(any(n["id"] == sky and n["type"] == "vector" for n in walk(page["root"])))
                 timeline = next(t for t in page["timelines"] if t["id"] == frame + "-enter")
                 self.assertEqual(len(timeline["tracks"]), 2)
                 self.assertIn("motion_reduced", str(page["events"]["onActivate"]))
                 self.assertIn(timeline["id"], str(page["events"]["onActivate"]))
+
+    def test_control_key_columns(self):
+        for stem in ("settings/controls", "touch/controls"):
+            source = (ROOT / ("menu/" + stem + ".rui")).read_text(encoding="utf-8")
+            nodes = {item["id"]: item["properties"] for item in walk(json.loads(source[source.index("{"):])["root"])}
+            for tag in ("2", "2mp", "3", "3mp"):
+                with self.subTest(page=stem, tag=tag):
+                    name = "jk-bind-0-" + tag
+                    row, keys = nodes[name], nodes[name + "-keys"]
+                    self.assertLessEqual(row["left"]["value"] + row["width"]["value"], 960)
+                    self.assertLessEqual(keys["left"]["value"] + keys["width"]["value"], row["width"]["value"])
+                    # The stock Crouch list can include two keys and both pad buttons.
+                    self.assertGreaterEqual(keys["width"]["value"], len("c LEFT CTRL JOY4 JOY20") * 11.5)
+                    self.assertEqual(keys["text-overflow"]["value"], "ellipsis")
 
     def test_creation_hit_regions(self):
         for stem in ("singleplayer", "multiplayer", "touch/multiplayer"):

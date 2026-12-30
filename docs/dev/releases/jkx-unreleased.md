@@ -2,6 +2,7 @@
 
 ## Classic main menus
 
+- Controls now leaves room for both keyboard and controller assignments on the Jump and Crouch rows in both games.
 - Outcast control labels and descriptions now have translations in eleven more languages. Chinese, Japanese and Korean menus include previously missing glyphs. Long dropdown labels stay inside their controls.
 
 - Both games now offer the same graphics presets and editable Custom settings from the main menu and pause. Settings supplied by the launcher stay in effect.
