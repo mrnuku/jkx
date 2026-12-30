@@ -3316,27 +3316,6 @@ static void ReadCampaignInterrogator( const campaignEntity_t &input, mapScriptRu
 	input.runners.entries.Append( runner );
 }
 
-static void ReadCampaignSentry( const campaignEntity_t &input, mapScriptRunner_t &runner, int &sentryCount ) {
-	bool found;
-	if ( fileSystem->ReadFile( "def/sentry_model.def", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "models/jk2/sentry.md5mesh", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "sound/jk2_sentry.sndshd", NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: deferred Base sentry %d (missing model or sound bundle)", input.index );
-		return;
-	}
-	if ( input.count != 1 || ( int( input.flags ) & ~( 7 << 8 ) ) || runner.wait != 0 || runner.delay != 0 ||
-		 input.entities.Find( input.index, "origin" ) == NULL ||
-		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) || !found ) {
-		common->Warning( "jkxQ3Convert: deferred Base sentry %d (unsupported source fields)", input.index );
-		return;
-	}
-	idStr::Copynz( runner.actorSpawnDef, "sentry", sizeof( runner.actorSpawnDef ) );
-	runner.actorSpawnCombat = true;
-	runner.excludedSkills	= int( input.flags ) >> 8;
-	input.runners.entries.Append( runner );
-	++sentryCount;
-}
-
 // SP_NPC_Kyle, SP_NPC_Jan and SP_NPC_MonMothma stamp their own NPC_type.
 // The generic spawner instead carries the mapper's explicit role. The low
 // Galak bit selects the mech, never the unarmored cinematic actor.
@@ -4280,10 +4259,11 @@ void campaignReader_t::ClassifyActors( ) {
 						 ( imperial || pointName || deathDonor ) && !scene.entities.Find( index, "NPC_type" );
 	shuttleGuard	   = guardTarget != NULL && ( scene.entities.Equal( *guardTarget, "st_guard1" ) ||
 												  scene.entities.Equal( *guardTarget, "st_guard2" ) );
-	baseAmbushCrouched = guardTarget != NULL && scene.entities.Equal( *guardTarget, "ambush_st2" );
-	baseAmbushGuard =
-		guardTarget != NULL && ( baseAmbushCrouched || scene.entities.Equal( *guardTarget, "ambush_st1" ) ||
-								 scene.entities.Equal( *guardTarget, "shoot_glass" ) );
+	// Triggered squads can reuse an immediate guard's NPC_targetname.
+	baseAmbushCrouched	   = !pointName && guardTarget != NULL && scene.entities.Equal( *guardTarget, "ambush_st2" );
+	baseAmbushGuard		   = !pointName && guardTarget != NULL &&
+							 ( baseAmbushCrouched || scene.entities.Equal( *guardTarget, "ambush_st1" ) ||
+							   scene.entities.Equal( *guardTarget, "shoot_glass" ) );
 	keyMessage			   = scene.entities.Find( index, "message" );
 	panelKey			   = 0;
 	if ( keyMessage && classname && scene.entities.Equal( *classname, "misc_security_panel" ) ) {
@@ -4506,10 +4486,13 @@ campaignStep_t campaignReader_t::ReadObjects( const campaignEntity_t &input ) {
 
 campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 	bool found;
-	// Keep the authored Post patrol and triggered Base encounters with
-	// their specialized handlers. Untriggered units spawn immediately.
-	if ( outcastDroid && !gonk && !( ( interrogator || sentry ) && pointName ) ) {
+	// A target changes when a sentry spawns, not its angle or flag rules.
+	if ( outcastDroid && !gonk && !( interrogator && pointName ) ) {
+		const int before = scene.runners.entries.Num( );
 		ReadCampaignDroid( input, *outcastDroid, runner, scene.deferred );
+		if ( sentry && pointName && scene.runners.entries.Num( ) != before ) {
+			++scene.sentryCount;
+		}
 		return STEP_DONE;
 	}
 	if ( gonk ) {
@@ -4520,10 +4503,6 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 	}
 	if ( interrogator ) {
 		ReadCampaignInterrogator( input, runner, scene.deferred );
-		return STEP_DONE;
-	}
-	if ( sentry ) {
-		ReadCampaignSentry( input, runner, scene.sentryCount );
 		return STEP_DONE;
 	}
 	if ( shuttleGuard || baseAmbushGuard || triggeredSquad || labMiner ) {
@@ -11255,14 +11234,27 @@ static bool AppendJK2FootstepClips( idStr &definition, const idDict &paths, cons
 
 // The same pass handles newly generated and staged declarations. Only the first
 // (gameplay) model owns these footsteps. Leave the IK and equipment decls alone.
+static bool JK2ArmoredInfantry( const char *actor ) {
+	return !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "swamptrooper" ) ||
+		   !idStr::Icmp( actor, "shadowtrooper" ) || !idStr::Icmp( actor, "stormpilot" );
+}
+
+static const char *JK2ActorFootstepCue( const char *actor ) {
+	if ( JK2ArmoredInfantry( actor ) ) {
+		return "clank";
+	}
+	if ( !idStr::Icmp( actor, "prisoner" ) || !idStr::Icmp( actor, "ugnaught" ) || !idStr::Icmp( actor, "reelo" ) ) {
+		return "step";
+	}
+	return "boot";
+}
+
 static bool BindJK2ActorFootsteps( const char *base, const char *actor, const char *stem, idStr &definition,
 								   bool duelist = false ) {
-	const bool	armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "swamptrooper" ) ||
-						  !idStr::Icmp( actor, "shadowtrooper" ) || !idStr::Icmp( actor, "stormpilot" );
 	idDict	   steps;
 	idDict	   paths;
-	const bool	step = !idStr::Icmp( actor, "prisoner" ) || !idStr::Icmp( actor, "ugnaught" );
-	const char *cue	 = armored ? "clank" : step ? "step" : "boot";
+	const char *cue		= JK2ActorFootstepCue( actor );
+	const bool	armored = JK2ArmoredInfantry( actor );
 	if ( !ReadJK2AnimationSounds( base, actor, cue, steps ) || !ReadJK2GameplayClips( stem, paths ) ) {
 		return false;
 	}
@@ -12053,7 +12045,7 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 			definitions += "\"title\" \"jk2\"\n";
 		}
 		if ( neutral ) {
-			definitions += "\"spawnclass\" \"jkxNPC\"\n\"team\" \"2\"\n\"snd_footstep\" \"footstep_step\"\n"
+			definitions += "\"spawnclass\" \"jkxNPC\"\n\"team\" \"2\"\n"
 						   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n";
 		} else if ( friendly ) {
 			// Prisoners start unarmed unless a spawner flag or script grants a weapon.
@@ -12062,11 +12054,12 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 						   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
 						   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 						   "\"def_attack_e11\" \"projectile_e11_guard\"\n";
-			definitions += prisoner ? "\"snd_footstep\" \"footstep_step\"\n"
-									: "\"snd_footstep\" \"footstep_boot\"\n\"def_attach_e11\" \"e11_held\"\n";
-		} else if ( i >= trooperCount ) {
-			definitions += !idStr::Icmp( actor, "stormpilot" ) ? "\"snd_footstep\" \"footstep_clank\"\n"
-															   : "\"snd_footstep\" \"footstep_boot\"\n";
+			if ( !prisoner ) {
+				definitions += "\"def_attach_e11\" \"e11_held\"\n";
+			}
+		}
+		if ( i >= trooperCount || neutral || friendly ) {
+			definitions += va( "\"snd_footstep\" \"footstep_%s\"\n", JK2ActorFootstepCue( actor ) );
 		}
 		NPCProfileFields( npc, definitions, false );
 		AppendDismemberProbabilities( definitions, npc );

@@ -799,6 +799,10 @@ static void TestDuelistSpawners( ) {
 { classname NPC_Imperial spawnflags 2 }
 { classname NPC_Imperial spawnflags 3 }
 { classname NPC_ImpWorker NPC_type ImpWorker3 }
+{ classname NPC_Lando NPC_type Gran }
+{ classname NPC_Reelo spawnflags 96 }
+{ classname NPC_Bartender spawnflags 240 }
+{ classname NPC_spawner NPC_type Lando }
 )map";
 		idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 		bspView_t			  bsp;
@@ -821,7 +825,11 @@ static void TestDuelistSpawners( ) {
 											 "ugnaught_pair",
 											 "impcommander",
 											 "impofficer",
-											 "impworker3" };
+											 "impworker3",
+											 "lando",
+											 "reelo",
+											 "bartender",
+											 "lando" };
 		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) &&
 				   entities.Count( ) == int( sizeof( expected ) / sizeof( expected[ 0 ] ) ),
 			   "Outcast humanoid BSP fixture" );
