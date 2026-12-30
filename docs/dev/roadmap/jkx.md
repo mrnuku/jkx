@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0, IB1 and IB3–IB5 complete, IB2 in qualification, IB6–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0, IB1 and IB3–IB6 complete, IB2 in qualification, IB7–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -47,7 +47,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB3 | IB2 | Complete. Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
 | IB4 | IB3 | Complete. Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
 | IB5 | IB4 | Complete. Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
-| IB6 | IB3, IB4 | Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
+| IB6 | IB3, IB4 | Complete. Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
 | IB7 | IB4, IB6 | Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Verify NS Hideout carts, Bespin Undercity statics, Artus Topside cannons and Hoth 2 props and E-Web. Respect retail removal of temporary navigation entities. |
 | IB8 | IB5, IB7 | Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
 | IB9 | IB1–IB8 | Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
@@ -203,6 +203,46 @@ female human appearance with distinct Academy1 and Hoth 2 animation banks.
 Only the flagged double started with `bs_cinematic`. The staged DLL matched
 the linked module at SHA-256
 `CBB64858486602593AAA236BEBA48C2838F6DE1284EB81DC431EEC6C69B45713`.
+
+IB6 brush triggers. The retail SP inventory contains 2,137 Outcast and
+1,926 Academy once or multiple volumes. Both games filter difficulty before
+spawning. Map bank version 4 keeps that filter separate from touch flags,
+uses the volume as the script owner, retains sparse parameters and reads
+delay as integer seconds. Use, facing and fire can be required independently
+of player-only filtering. NPC approach checks and Academy hints share the
+touch actor filter. Scripted activation bypasses touch-only conditions.
+
+The focused loose exports restored the NS Starpad hangar switch (357,
+Use without PLAYERONLY, `ns_starpad/switch`, nine `hangardoors` receivers)
+and Cairn Assembly's easy-only volume (22, flags 1537,
+`cairn_assembly/kyle_conv2` affecting Kyle). Compared with the older loose
+maps, the same native validator reduced once/multiple review rows from 52
+to 2 and from 18 to 3 respectively. Starpad's `vbin` and `guns` lack a
+matching authored targetname. Check dynamic aliases at IB10. Cairn's
+`squad18`, `squad25` and `t914` need the six missing Reborn placements
+(30, 48, 65, 1588, 1647, 1648) from the IB2 duelist inventory refresh.
+Check the actual door and conversation sequences at IB11.
+
+Hoth 2 exported with its registered grouped lighting settings. Trigger
+292 (flags 257) excludes Easy and fires once at three `t21347` receivers.
+Its two findings cleared (7 to 5 trigger review rows). Trace remaining
+targets `AT_ST_IONEntrance`, `t109`, `t158`, `t181` and `t182` at IB7 and
+recheck at IB10. Loose SP debris now shares the scene shader index and
+all 32 chunk meshes exported. The non-catalogue Hoth 2 run without light
+trimming still exhausted the geometry work budget during map writing.
+Keep that converter limit separate from receiver resolution.
+
+The Release RBSP, Raven text and logical fixtures passed. In hidden Vulkan
+on Pit and Yavin1b, `tools/tests/jkx_trigger_rearm.py` recorded the same
+score sequence on both maps (`0 0 1 11 11 11 22 322 322 342`). Delayed
+entry and exit survived save/load. A swept crossing activated two receivers,
+retired the brush without firing its exit target and rejected inactive,
+named, NPC-only, Use and fire gates. Crossing again while holding Use
+activated only that gate. The staged and linked game DLLs matched during
+the run (SHA-256 `EF0D32339C42BD539075B5D251EE12DF79AEA37BB6B8A92CFE089248E084E6C3`).
+No retail once/multiple trigger requested fire. Verify sustained NPC fire
+separately if content uses it. The current NPC check uses the last attack
+timestamp.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
