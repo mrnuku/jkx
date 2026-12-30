@@ -418,6 +418,35 @@ eight comparison tests, include audit and focused clangd checks passed.
 Linked and staged game DLL SHA-256
 `782BF3AB99D13EC932C458B433E94FC73986605F905E3B2E4E54814DE9DA1A8C`.
 
+### IB11 live qualification
+
+In progress on the version 37 exports. Use the existing isolated profile
+with its own `setup/content/jkx` and compiled cache. The IB10 packs were
+hardlinked there unchanged. Native setup verified all 14 hashes on first
+use and reused all 14 on the next launch. Run from `.install` with hidden,
+muted 720p Vulkan and input capture disabled.
+
+- `jkx_packed_travel.py` passed both cold and cached routes. The Post
+  exit reached Base, then Artus Mine. All three kept armor 50, weapon 0
+  and ownership mask 4097. Yavin1's intro skip reached Yavin1b, then
+  Academy1. Both Yavin maps kept armor 100 and weapon 2, mask 4.
+  Academy1 honored NOWEAPON with weapon -1 and mask 0. Both repeats
+  preserved destination cache identities.
+- `jkx_kejim_callbacks.py --installed` passed Jan's door, hold, crouch,
+  rescue and combat orders, the radar camera interruption and Base's
+  coolant activation and shutdown. The probes confirmed the script bank.
+- `jkx_yavin_companion.py --installed-profile <profile> --trees saber`
+  passed the help scene and both saber cuts. Rosh reached X 1303.28 on
+  the crossing. Movers 327 and 115 kept their exact sampled poses across
+  reload. The separate `--howlers` check observed autonomous attack,
+  both death handoffs and gate counts 3, 2, 1, 0 with activation at zero.
+- Run `python -B tools/tests/jkx_script_load.py --installed --profile <profile> --q4 <root> --resume`
+  with the same profile. The six travel maps passed the independent
+  compiler, load, post-load marker and PK4 origin checks. Finish the
+  remaining catalog in `jkx/logs/script-load-installed.json`. Count
+  25 Outcast and 34 Academy SP maps separately from the two Academy
+  Siege scripts. A successful load only verifies entry.
+
 ### Logical validation contract
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
