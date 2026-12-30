@@ -198,7 +198,21 @@ three popups, the four archived values, focus on return, skill 3 and
 handicap 50. It captured the rank page, dropdown, edited panel and return
 page at the final Vulkan drawable size. E8 owns in-map qualification.
 
-### Encounter qualification
+### E8 encounter qualification
+
+The Release Vulkan admission check in `tools/tests/jkx_reinforcements.py`
+reserved the available entity budget with a pending finite wave. The
+original Academy snowtrooper still spawned, the extra was rejected for
+capacity and the same location accepted an extra after the reservation
+was released. The 1× restart, occupancy, ledge and direct Outcast checks
+also passed.
+
+Use `d_encounterStats 1` during bounded SP samples to report live entities,
+free and reserved slots, living NPCs and extras, occupied squad counts,
+largest squad, current block flags and actors in movement recovery.
+`npc_ms` sums timed NPC Think calls. Pair with `g_frametime 1` for the
+instrumented game frame. A recovery sample alone cannot prove a lasting
+navigation stall. The counters are off by default.
 
 Capture an unmodified baseline before changing spawn behavior. Use Kejim Post
 and Artus Detention for triggered squads, keys, Jan and crowded interiors.

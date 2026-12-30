@@ -5,6 +5,7 @@ import re
 import sys
 
 from jkx_spawn_admission import PROFILE, ROOT, RUNTIME, native_run
+from jkx_classic_runtime import preserve_profile
 
 
 def run(q4):
@@ -24,6 +25,7 @@ def run(q4):
         ("original", "jk2", "stormtrooper", 1, "312 -1144", None),
         ("occupied", "jk3", "academy_snowtrooper", 2, "232 -1080", 0),
         ("ledge", "jk3", "academy_snowtrooper", 2, "392 -1080", 0),
+        ("reserved", "jk3", "academy_snowtrooper", 2, "312 -1144", 0),
         ("wave", "jk3", "academy_snowtrooper", 2, "312 -1144", 1),
         ("direct", "jk2", "stormtrooper", 2, "152 -1080", 1),
     ]:
@@ -33,6 +35,11 @@ def run(q4):
             commands += [f"jkx_enemyDensity {level}", "devmap jk2/pit", "waitMsec 1000", *position]
             active = level
         commands.append(f"echo BEGIN_{name}")
+        if name == "reserved":
+            # Reserve the remaining budget with an untriggered finite wave.
+            # The next case uses the very same position after releasing it.
+            commands += ['spawn combat_actor_spawner name reserve title jk3 spawn_count 99999 '
+                         'def_spawn_actor academy_snowtrooper origin "152 -1080 217"', "wait 4"]
         if name == "direct":
             commands += [f'spawn {model} {keys} origin "312 -1080 193"', "wait 10"]
         else:
@@ -41,16 +48,19 @@ def run(q4):
                          "wait 4", f"trigger {name}", "wait 8", f"trigger {name}", "wait 4"]
         actor = name if name == "direct" else name + "_actor"
         commands += [f"listEntities {actor}", f"echo END_{name}", f"remove {actor}", "wait 6"]
+        if name == "reserved":
+            commands += ["remove reserve", "wait 6"]
         expected.append((name, actor, accepted))
     commands += ["jkx_enemyDensity 1", "d_ai 0", "quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+set", "r_mode", "-1", "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
-                          "+set", "r_screen", "1", "+exec", "configs/" + cfg.name], 360, render_api="vulkan")
+        with preserve_profile():
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
+                             PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
+                             ["+set", "r_mode", "-1", "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
+                              "+set", "r_screen", "1", "+exec", "configs/" + cfg.name], 360, render_api="vulkan")
     finally:
         cfg.unlink()
     runs = re.findall(r"JKX campaign encounters density=(\d) variety=0 equipment=0 seed=(\d+)", log)
@@ -61,6 +71,8 @@ def run(q4):
     for name, actor, accepted in expected:
         section = log.partition("BEGIN_" + name)[2].partition("END_" + name)[0]
         counts = re.findall(rf"JKX encounter {name} .* spawned (\d+)", section)
+        if name == "reserved" and "rejected capacity" not in section:
+            raise RuntimeError(f"No capacity rejection in {label}.log")
         if not re.search(rf"^\s*\d+:.*\s{actor}\s*$", section, re.M) or counts != (
                 [] if accepted is None else [str(accepted)]):
             raise RuntimeError(f"{name} expected {accepted}, observed {counts}, see {label}.log")

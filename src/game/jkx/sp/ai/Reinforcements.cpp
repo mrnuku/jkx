@@ -8,19 +8,22 @@
 #include "../../ai/NPCLoadout.h"
 #include "../../GameTitle.h"
 #include "../../ai/NPC.h"
+#include "../../ai/Squad.h"
 #include "../Spawn.h"
 #include "Reinforcements.h"
 #include "EncounterRole.h"
 #include "EncounterChoices.h"
 
 namespace jkx {
+idCVar d_encounterStats( "d_encounterStats", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+						 "report SP encounter capacity, group occupancy, navigation and NPC Think time each frame" );
 static idCVar density( "jkx_enemyDensity", "1", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_NOCHEAT,
 					   "SP enemy density requested for eligible encounters", 1, 4 );
 
 #include "ReinforcementSite.inl"
 #include "EncounterRoster.inl"
 
-static bool ReinforcementCapacity( ) {
+static int ReinforcementReserve( ) {
 	// Leave room for every pending finite wave plus transient combat entities.
 	int reserve = 128;
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
@@ -28,12 +31,43 @@ static bool ReinforcementCapacity( ) {
 			reserve += idMath::ClampInt( 1, ENTITYNUM_MAX_NORMAL, ent->spawnArgs.GetInt( "spawn_count", "1" ) );
 		}
 	}
+	return reserve;
+}
+
+static bool ReinforcementCapacity( ) {
+	int reserve = ReinforcementReserve( );
 	for ( int i = gameLocal.firstFreeIndex; i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		if ( !gameLocal.entities[ i ] && --reserve < 0 ) {
 			return true;
 		}
 	}
 	return false;
+}
+
+void ReportEncounterFrame( double npcThinkMs ) {
+	int entities = 0, npcs = 0, extras = 0, blocked = 0, stalled = 0;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		++entities;
+		if ( ent->health <= 0 || !ent->IsType( jkxNPC::Type ) ) {
+			continue;
+		}
+		const jkxNPC &actor = *static_cast<jkxNPC *>( ent );
+		++npcs;
+		extras += actor.spawnArgs.GetBool( "reinforcement_extra" );
+		blocked += actor.move.fl.blocked;
+		// Native BlockedFailSafe has started recovery after a lack of progress.
+		stalled += actor.move.stallStage > 0;
+	}
+	int freeSlots = 0;
+	for ( int i = Max( MAX_CLIENTS, gameLocal.firstFreeIndex ); i < ENTITYNUM_MAX_NORMAL; ++i ) {
+		freeSlots += gameLocal.entities[ i ] == NULL;
+	}
+	int groups, largest;
+	jk2::CurrentSquadStats( groups, largest );
+	gameLocal.Printf( "JKX encounter frame=%d time=%d entities=%d free=%d reserve=%d npcs=%d extras=%d "
+					  "groups=%d largest=%d blocked=%d stalled=%d npc_ms=%.3f\n",
+					  gameLocal.framenum, gameLocal.time, entities, freeSlots, ReinforcementReserve( ), npcs, extras,
+					  groups, largest, blocked, stalled, npcThinkMs );
 }
 
 static bool ReinforcementProfile( const jkxNPC &actor ) {

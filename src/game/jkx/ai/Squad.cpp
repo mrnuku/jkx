@@ -150,6 +150,17 @@ int CurrentSquadSize( const idEntity &actor ) {
 	return 0;
 }
 
+void CurrentSquadStats( int &count, int &largest ) {
+	// Read occupied slots without Refresh, which can change morale and consume random draws.
+	count = largest = 0;
+	for ( const squad_t &group : groups ) {
+		if ( group.members.Num( ) ) {
+			++count;
+			largest = Max( largest, group.members.Num( ) );
+		}
+	}
+}
+
 static void OfficerKilled( squad_t &group, const jkxNPC &officer ) {
 	const int rank = officer.spawnArgs.GetInt( "rank" );
 	if ( !OfficerLoss( officer.GetGameTitle( ) == jkx::GAME_JK2, rank ) ) {

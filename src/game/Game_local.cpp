@@ -31,6 +31,7 @@
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/sp/entity/ThrownModel.h"
 #include "jkx/sp/CampaignCvars.h"
+#include "jkx/sp/ai/Reinforcements.h"
 #include "jkx/sp/hud/Overlay.h"
 #include "jkx/sp/camera/Skip.h"
 #include "jkx/sp/Spawn.inl"
@@ -6383,6 +6384,9 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 			probeSortActiveMs += Sys_Milliseconds() - probeSectionStartMs;
 		}
 
+		const bool encounterStats =
+			jkx::d_encounterStats.GetBool( ) && !isMultiplayer && CampaignTitle( ) != jkx::TITLE_UNSET;
+		double npcThinkMs = 0.0;
 		timer_think.Clear();
 		timer_think.Start();
 
@@ -6424,10 +6428,10 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 				currentThinkingEntity = NULL;
 				num++;
 			}
-		} else if ( g_timeentities.GetFloat() ) {
+		} else if ( g_timeentities.GetFloat( ) || encounterStats ) {
 			// rjohnson: will now draw entity info for long thinkers
 			idPlayer *player;
-			idVec3 origin;
+			idVec3	  origin = vec3_origin;
 
 			player = GetLocalPlayer();
 			if ( player ) {
@@ -6452,6 +6456,13 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 				currentThinkingEntity = NULL;
 				timer_singlethink.Stop();
 				ms = timer_singlethink.Milliseconds();
+				if ( encounterStats && ent->IsType( jkxNPC::Type ) ) {
+					npcThinkMs += ms;
+				}
+				if ( !g_timeentities.GetFloat( ) ) {
+					num++;
+					continue;
+				}
 				if ( ms >= g_timeentities.GetFloat() ) {
 					// rjohnson: will now draw entity info for long thinkers
 					Printf( "%d: entity '%s' [%s]: %.1f ms\n", time, ent->name.c_str(), ent->GetPhysics()->GetOrigin().ToString(), ms );
@@ -6645,6 +6656,10 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 					probeViewSetupMs, probeAiFrameMs, probePvsMs, probeNetEventQueueMs,
 					probeGravityMs, probeBseStartMs, probeSortActiveMs, probeBseEndMs );
 			}
+		}
+
+		if ( encounterStats ) {
+			jkx::ReportEncounterFrame( npcThinkMs );
 		}
 
 		// build the return value
