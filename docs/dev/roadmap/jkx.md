@@ -6,6 +6,71 @@ schema 6 and edits through the warm resolverator workspace.
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
+## Classic UI rework campaign
+
+**UI0–UI7 planned under JKX-R05.** Bring Outcast up to the widescreen
+and interaction standard of the Academy front end. Keep each game's
+retail composition, colors, typography, sounds and motion. Start with
+UI0–UI2 so both titles can use the same settings and controls before
+reworking individual screens.
+
+Build on [UI separation](#ui-separation-campaign) and the
+[retained interface](#retained-jedi-interface-campaign). The starting
+inventory has 72 JKX RmlUi documents, including nine touch variants.
+One document can serve multiple screens and modes. Track each reachable
+screen by variant, entry point and state. A document link establishes
+ownership only. Retain the [prior qualification limits](#ru11-integrated-qualification)
+and record fresh visual and interaction evidence separately.
+
+### Coverage by variant
+
+| Variant | Front end and campaign or match flow | In-game checks |
+|---|---|---|
+| JK2SP | Blue Outcast home and animated emblem, New Game, difficulty, campaign modifiers, save/load and credits | Pause, loading, failure, objectives, datapad, weapons, Force and walker HUD |
+| JK2MP | Outcast arena home, player and Force setup, server browser, host, bots, demos and connection | Team selection, voting, scoreboard, chat, spectator and match status |
+| JK3SP | Preserve the Academy projector and creation flow, check difficulty, modifiers, save/load and credits | Pause, loading, failure, datapad, Moves, mission selection, Force allocation, weapons and vehicle HUD |
+| JK3MP | Preserve Academy arena navigation, character and saber editors, check Force setup, browser, host, bots, demos and connection | Team and role selection, voting, Duel and Power Duel, Siege classes, objectives, briefing and results |
+
+All four variants cover settings, controls, confirmation and error dialogs,
+loading feedback and HUD scaling. Keep title and SP/MP switches on the
+disconnected home only. Pause returns to the current session. Disconnect
+returns to the selected home and respects installed title availability.
+
+### Milestones and acceptance
+
+| ID | Depends on | Work and exit check |
+|---|---|---|
+| UI0 | Existing RU11 baseline | Capture representative states and trace screen owners. Extract shared safe frames, vector primitives, focus, dropdowns and transition timing from the Academy implementation. Verify unchanged Academy layout and actions, aligned hit regions, reduced motion and focus recovery after interrupted transitions. |
+| UI1 | UI0 | Rework both Outcast homes, emblem, side panels, highlights, title and mode switches, quit and return transitions. Preserve the Academy projector and movie. Check all four routes, single-title installs, back navigation and disconnect. |
+| UI2 | UI0–UI1 | Share the OpenQ4 settings backend across both titles and modes. Cover graphics, advanced options, audio devices, gameplay, bindings, mods and driver information. Offer Low, Medium, High, Ultra and freely editable Custom. Verify shadow, PBR and antialiasing choices against renderer capabilities. Preserve launcher overrides. Test apply, cancel, restart confirmation and rollback from home and pause. |
+| UI3 | UI2 | Rework both campaign flows from difficulty through loading, pause, save/load, failure, retry and credits. Preserve campaign modifiers and Academy character and saber creation. Verify preview changes, save selection, overwrite confirmation, cancellation and gameplay return. |
+| UI4 | UI2 | Rework both MP hubs, player profiles, server filters, hosting, bot slots, demos, loading, connection, welcome, retry and error dialogs. Use dropdowns for long lists. Verify selection survives refresh, host and join work, and cancel, failure and disconnect restore focus. |
+| UI5 | UI3–UI4 | Finish the in-game datapads, objectives and Academy mission → Force → weapons flow. Cover MP loadouts, teams, voting, Power Duel roles and Siege class, briefing and result pages where supported. Verify Back, confirmation, server rejection and pending respawn changes against actual gameplay state. |
+| UI6 | UI5 | Refine meters, selectors, optics, targeting, mission notices, subtitles, vehicle panels, scores, chat, team and spectator overlays. Check followed-player ownership, overlap, expiry, death, respawn, intermission and Classic/Stock switching. Preserve existing rendering enhancements. |
+| UI7 | UI0–UI6 | Close the screen inventory across all four variants. Audit every supported language, long labels, accents, CJK glyphs and missing strings. Verify desktop and touch layouts, keyboard, mouse, controller and reduced motion. Publish per-screen results and identify any unsupported route with its owner and reproduction check. |
+
+### Implementation and qualification
+
+- Keep shared interaction behavior in JKX owners. Parameterize artwork
+  and layout by title and dispatch mode-specific actions at runtime.
+  Keep the upstream RmlUi documents, generators and Stock defaults intact.
+- Generate JKX documents from `tools/jkx/ui/`. Use native `jkxQ3Convert`
+  for retail assets. Replace simple bitmap geometry with editable vectors
+  and baked labels with localized text. Retain complex illustrations,
+  portraits, textured artwork, levelshots, movies and live model previews.
+- Fit controls safely at 4:3, 16:9 and ultrawide. Extend backgrounds
+  independently of the control canvas. Check 720p and 4K for clipping,
+  distortion, popup placement, cursor alignment and text readability.
+  Dropdowns must support direct selection, scrolling, keyboard and
+  controller navigation, cancellation and return to the invoking control.
+- Localize each changed screen as it lands. Use the original language
+  sources where available. UI7 verifies completeness across the full set.
+- Follow [batched qualification](../jkx-sourcemap-qualification.md).
+  Check generator reproducibility, loose and packaged precedence, paired
+  retail and JKX views, transitions and actual actions in the staged
+  Vulkan runtime. Record fixture, live and physical-device evidence
+  separately. Keep unavailable hardware and service checks explicit.
+
 ## Enhanced Encounters campaign
 
 **E0–E8 complete under JKX-R05.** Offer optional reinforcements on every JK2SP

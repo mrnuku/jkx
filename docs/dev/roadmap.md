@@ -355,6 +355,8 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
+[Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) is planned across JK2SP, JK2MP, JK3SP and JK3MP under JKX-R05. Start with shared controls, Outcast menus and unified settings.
+
 [Enhanced Encounters E0–E8](roadmap/jkx.md#enhanced-encounters-campaign) is complete for JK2SP and JK3SP under JKX-R05. Original encounters remain the default.
 
 The [retail map export campaign](roadmap/jkx.md#retail-map-export-campaign) passed strict conversion and sealing on all 102 BSPs. Gameplay qualification remains separate.
