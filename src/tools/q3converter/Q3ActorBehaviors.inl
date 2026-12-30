@@ -76,11 +76,6 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 		}
 		if ( !i ) {
 			idStr::Copynz( actor.sourceScript, link.sourceScript, sizeof( actor.sourceScript ) );
-			if ( actor.actorKind != MAP_ACTOR_NONE && !actor.actorSpawnDef[ 0 ] ) {
-				if ( actor.securityKey == 2 ) {
-					actor.actorInitialCrouch = false;
-				}
-			}
 		}
 		if ( !actor.AddBehavior( key, function.c_str( ) ) ) {
 			common->Warning( "ICARUS actor %d rejected %s '%s' (previous '%s')", index, key, function.c_str( ),

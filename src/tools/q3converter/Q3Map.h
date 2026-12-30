@@ -67,7 +67,6 @@ enum mapActorKind_t {
 	MAP_ACTOR_JAN_ARMED_READY,
 	MAP_ACTOR_STORMTROOPER,
 	MAP_ACTOR_BASE_AMBUSH_GUARD,
-	MAP_ACTOR_BASE_SECURITY_OFFICER,
 	MAP_ACTOR_CINEMATIC_JAN,
 	MAP_ACTOR_CINEMATIC_KYLE,
 	MAP_ACTOR_CINEMATIC3_KYLE,
@@ -345,7 +344,6 @@ struct mapScriptRunner_t {
 	int					  arsenalPickupCount;
 	int					  arsenalPickupFlags;
 	int				 securityKey;
-	bool			 securityKeyRelease;
 	bool			 hologram;
 	bool  referenceTag;
 	char				  tagOwner[ 128 ];

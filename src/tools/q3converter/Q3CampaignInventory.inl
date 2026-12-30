@@ -60,8 +60,7 @@ static bool ReadCampaignKeys( const bspView_t &bsp, assetSet_t &assets, const ch
 				}
 			}
 		}
-		if ( ( runner.actorKind == MAP_ACTOR_NONE && !runner.actorSpawnDef[ 0 ] ) ||
-			 runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER || !entities.Find( i, "message" ) ) {
+		if ( ( runner.actorKind == MAP_ACTOR_NONE && !runner.actorSpawnDef[ 0 ] ) || !entities.Find( i, "message" ) ) {
 			continue;
 		}
 		if ( !RunnerText( entities, i, "message", runner.keyMessage, sizeof( runner.keyMessage ) ) ) {

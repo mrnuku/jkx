@@ -25,8 +25,7 @@ inline encounterDecision_t EncounterDecision( const mapSettings_t &settings, con
 		 source.Find( index, "playerTeam" ) || source.Find( index, "boss" ) || source.Find( index, "subboss" ) ) {
 		return ENCOUNTER_UNSUPPORTED;
 	}
-	if ( actor.campaignCarrier || actor.securityKey || actor.keyMessage[ 0 ] ||
-		 actor.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER || source.Find( index, "message" ) ) {
+	if ( actor.campaignCarrier || actor.securityKey || actor.keyMessage[ 0 ] || source.Find( index, "message" ) ) {
 		return ENCOUNTER_CARRIER;
 	}
 	if ( spawner ? jkx::EncounterRole( actor.actorSpawnDef, settings.academyScene ) == jkx::encounterRole_t::Protected

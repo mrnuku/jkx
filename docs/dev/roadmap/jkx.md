@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0, IB1 and IB3 complete, IB2 in qualification, IB4–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0, IB1, IB3 and IB4 complete, IB2 in qualification, IB5–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -45,7 +45,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB1 | IB0 | Complete. Route eligible exits and Academy mission confirmation through first-use preparation. Remove the Kejim Base milestone stop and fixed exit IDs. Verify cold and cached travel from Post to Base to Artus Mine and Yavin1 to Yavin1b to Academy1. Preserve destination policy, spawn targets, inventory and real failure handling. |
 | IB2 | IB0 | Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
 | IB3 | IB2 | Complete. Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
-| IB4 | IB3 | Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
+| IB4 | IB3 | Complete. Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
 | IB5 | IB4 | Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
 | IB6 | IB3, IB4 | Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
 | IB7 | IB4, IB6 | Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Verify NS Hideout carts, Bespin Undercity statics, Artus Topside cannons and Hoth 2 props and E-Web. Respect retail removal of temporary navigation entities. |
@@ -149,6 +149,29 @@ after the second use was 1.008 s for Outcast (integer seconds) and 1.504 s
 for Academy (fractional seconds). Both ignored the captured AFFECT after
 removal and delivered a fresh AFFECT to the replacement with the same alias.
 The automatic Jan and Rosh opening checks remain the IB1 evidence.
+
+IB4 behavior slots. Preserve all 15 direct and spawned bindings, including
+built-in behaviors and gaps in `parm1` through `parm16`. Keep the script
+identity available for GET and reassignment. The behavior owner decides
+whether to clear a slot. Sharing a callback between use and pain does
+not consume both. The native BSP, Raven text and logical fixtures passed.
+On Pit, the hidden Vulkan fixture for each SP title preserved a pending
+sibling across save/load with its cinematic behavior and parameters 1, 8
+and 16. Both runs copied use to pain, interrupted and returned from use,
+then cleared use while pain remained armed.
+
+The seven-map logical sample used version 30 packs. It found 4,833 matches,
+162 built-ins, 1,233 unresolved and six external references. Recheck the
+four missing Yavin1b aliases (165 through 168) after IB2 regeneration.
+Of the two unsupported bindings, Kejim Post speaker 1742 belongs to IB7.
+Kejim Base Imperial 192 lost its `common/dead9` callback when conversion
+replaced the actor with a pickup. Version 32 routes the officer through
+ordinary spawning, script execution and key drops. A fresh loose Base
+export under the isolated stem `ib4_keys` preserved officers 229, 216,
+208 and 192 with keys 1 through 4. The last retained `explosion_victims`
+and its generated spawn function kills self and requests `BOTH_DEAD9`.
+Verify the regenerated officer clip in IB10 and the actual scripted death
+and key recovery in IB11.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,

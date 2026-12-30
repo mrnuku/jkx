@@ -3515,6 +3515,15 @@ static void TestBaseCoolantHurt( ) {
 		   "Base mouse circuit lost its actor alias, respawn callback or NPC-only door trigger" );
 }
 
+static void SetOfficerCarrier( mapScriptRunner_t &actor, const char *key ) {
+	actor.actorSpawnCombat = true;
+	actor.campaignCarrier  = true;
+	idStr::Copynz( actor.actorSpawnDef, "base_security_officer", sizeof( actor.actorSpawnDef ) );
+	idStr::Copynz( actor.keyMessage, key, sizeof( actor.keyMessage ) );
+	idStr::Copynz( actor.placedModel, "models/jk2/key.lwo", sizeof( actor.placedModel ) );
+	idStr::Copynz( actor.keyPickupSound, "fixture", sizeof( actor.keyPickupSound ) );
+}
+
 static void TestBaseSecurityBinding( ) {
 	fixture_t			  fixture;
 	idList<unsigned char> bytes = fixture.Build( );
@@ -3527,7 +3536,8 @@ static void TestBaseSecurityBinding( ) {
 	entities[ 0 ].origin[ 1 ]		= 80;
 	entities[ 0 ].origin[ 2 ]		= 40;
 	memcpy( entities[ 0 ].relayTarget, "keydoor1", sizeof( "keydoor1" ) );
-	entities[ 1 ].actorKind	   = MAP_ACTOR_BASE_SECURITY_OFFICER;
+	SetOfficerCarrier( entities[ 1 ], "key1" );
+	entities[ 1 ].actorSpawnOnStart = true;
 	entities[ 1 ].sourceEntity = 229;
 	entities[ 1 ].origin[ 0 ]  = 132;
 	entities[ 1 ].origin[ 1 ]  = 148;
@@ -3545,11 +3555,11 @@ static void TestBaseSecurityBinding( ) {
 	Check( strstr( map, "\"classname\" \"base_security_panel\"\n\"name\" \"q3_base_security_panel_228\"" ) != NULL &&
 			   strstr( map, "\"security_key\" \"key1\"\n\"source_target\" \"keydoor1\"" ) != NULL &&
 			   strstr( map, "\"origin\" \"64 80 40\"" ) != NULL &&
-			   strstr( map, "\"classname\" \"base_security_officer\"\n\"name\" \"q3_base_security_officer_229\"" ) !=
-				   NULL &&
-			   strstr( map, "\"source_script_targetname\" \"ambush_io\"" ) != NULL &&
-			   strstr( map, "\"def_security_key\" \"base_security_key\"" ) != NULL &&
-			   strstr( map, "\"source_origin\" \"132 148 24\"\n\"origin\" \"132 148 0\"" ) != NULL,
+			   strstr( map, "\"def_spawn_actor\" \"base_security_officer\"" ) &&
+			   strstr( map, "\"spawn_actor_alias\" \"ambush_io\"" ) &&
+			   strstr( map, "\"message\" \"key1\"\n\"def_security_key\" \"campaign_key\"" ) &&
+			   strstr( map, "\"spawn_on_start\" \"1\"" ) &&
+			   strstr( map, "\"source_origin\" \"132 148 24\"\n\"origin\" \"132 148 24\"" ),
 		   "Base security export must preserve the panel, door, officer and key identities" );
 }
 
@@ -3591,12 +3601,11 @@ static void TestAdditionalBaseKeys( ) {
 	runners[ 0 ].baseSecurityPanel = true;
 	memcpy( runners[ 0 ].relayTarget, "keydoor2", sizeof( "keydoor2" ) );
 	runners[ 1 ].sourceEntity = 208;
-	runners[ 1 ].securityKey  = 3;
-	runners[ 1 ].actorKind	  = MAP_ACTOR_BASE_SECURITY_OFFICER;
+	SetOfficerCarrier( runners[ 1 ], "key3" );
 	memcpy( runners[ 1 ].targetName, "lab_enemies", sizeof( "lab_enemies" ) );
 	runners[ 2 ].sourceEntity		= 192;
-	runners[ 2 ].securityKey		= 4;
-	runners[ 2 ].securityKeyRelease = true;
+	SetOfficerCarrier( runners[ 2 ], "key4" );
+	Check( runners[ 2 ].AddBehavior( "spawn_function", "icarus_spawn_192" ), "key carrier callback" );
 	memcpy( runners[ 2 ].targetName, "explosion_victims", sizeof( "explosion_victims" ) );
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
@@ -3609,11 +3618,10 @@ static void TestAdditionalBaseKeys( ) {
 	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( map, "\"security_key\" \"key2\"\n\"security_inventory_name\" \"#str_981109\""
 						"\n\"source_target\" \"keydoor2\"" ) != NULL &&
-			   strstr( map, "\"def_security_key\" \"base_security_key3\"\n\"hide\" \"1\"" ) != NULL &&
-			   strstr( map, "\"source_targetname\" \"lab_enemies\"" ) != NULL &&
-			   strstr( map, "\"classname\" \"base_security_key4\"" ) != NULL &&
-			   strstr( map, "\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\""
-							"\n\"source_targetname\" \"explosion_victims\"" ) != NULL,
+			   strstr( map, "\"message\" \"key3\"" ) && strstr( map, "\"source_targetname\" \"lab_enemies\"" ) &&
+			   strstr( map, "\"message\" \"key4\"" ) && strstr( map, "\"spawn_function\" \"icarus_spawn_192\"" ) &&
+			   strstr( map, "\"source_targetname\" \"explosion_victims\"" ) && !strstr( map, "\"spawn_on_start\"" ) &&
+			   !strstr( map, "\"show_on_release\"" ),
 		   "Base security conversion lost key identity or authored acquisition gates" );
 }
 

@@ -4119,8 +4119,6 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 	const char *stem			= "jan";
 	if ( runner.actorKind == MAP_ACTOR_STORMTROOPER || runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
 		stem = "stormtrooper";
-	} else if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
-		stem = "base_security_officer";
 	} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_JAN ) {
 		stem = "cinematic_jan";
 	} else if ( runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE ) {
@@ -4164,20 +4162,6 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 		out.Text( runner.sourceScript );
 		if ( runner.actorInitialCrouch ) {
 			out.Text( "\"\n\"initial_crouch\" \"1" );
-		}
-	}
-	if ( runner.actorKind == MAP_ACTOR_BASE_SECURITY_OFFICER ) {
-		out.Text( "\"\n\"def_security_key\" \"base_security_key" );
-		if ( runner.securityKey >= 2 ) {
-			out.Integer( runner.securityKey );
-			out.Text( "\"\n\"hide\" \"1\"\n\"source_spawn_script\" \"" );
-			out.Text( runner.sourceScript );
-			if ( runner.actorInitialCrouch ) {
-				out.Text( "\"\n\"initial_crouch\" \"1" );
-			}
-		} else if ( runner.sourceScript[ 0 ] != '\0' ) {
-			out.Text( "\"\n\"source_spawn_script\" \"" );
-			out.Text( runner.sourceScript );
 		}
 	}
 	if ( !WriteActorBehavior( out, runner, "script_init", runner.actorSpawnFunction, runner.actorSpawnCallback ) ) {
@@ -4262,28 +4246,6 @@ static bool WriteCockpitSound( mapWriter_t &out, const mapScriptRunner_t &runner
 	}
 	out.VectorKey( "origin", runner.origin );
 	out.Text( "}\n" );
-	return true;
-}
-
-static bool WriteSecurityKeyRelease( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	out.Text( "{\n\"classname\" \"base_security_key4\"\n\"name\" \"q3_base_security_release_" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"start_off\" \"1\"\n\"triggerFirst\" \"1\"\n\"show_on_release\" \"1\"\n"
-			  "\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"source_spawn_script\" \"" );
-	out.Text( runner.sourceScript );
-	out.Text( "\"\n\"angle\" \"" );
-	out.Scalar( runner.actorYaw );
-	out.Text( "\"\n" );
-	out.VectorKey( "source_origin", runner.origin );
-	const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - 16.0f };
-	out.VectorKey( "origin", origin );
-	if ( !out.Text( "}\n" ) ) {
-		return false;
-	}
 	return true;
 }
 
@@ -6067,9 +6029,6 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	}
 	if ( runner.cockpitSound[ 0 ] != '\0' ) {
 		return WriteCockpitSound( out, runner );
-	}
-	if ( runner.securityKeyRelease ) {
-		return WriteSecurityKeyRelease( out, runner );
 	}
 	if ( runner.securityCamera ) {
 		return WriteSecurityCamera( out, settings, runner );
