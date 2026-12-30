@@ -24,6 +24,7 @@ KEY = re.compile(r"#str_\d+")
 ENTRY = re.compile(r'^\s*"(#str_\d+)"\s+"((?:[^"\\\r\n]|\\.)*)"', re.M)
 BANK = re.compile(r"strings/([a-z]+)_(.+)\.lang$")
 DOCS = ("guis/menu/", "guis/hud/", "guis/loading/")
+ADVANCED = {"guis/menu/settings/game.rui", "guis/menu/touch/game.rui"}
 
 
 def mounted(stage, stack):
@@ -62,7 +63,7 @@ def dictionary(files):
     return banks
 
 
-def labels(node, name, bound, face="marine", size=16):
+def labels(node, name, bound, face="marine", size=16, caption_width=None):
     props = node.get("properties", {})
     face = props.get("font-family", {}).get("value", face)
     size = props.get("font-size", {}).get("value", size)
@@ -75,9 +76,20 @@ def labels(node, name, bound, face="marine", size=16):
         single = (props.get("white-space", {}).get("value") == "nowrap"
                   or (height.get("unit") == "dp" and height["value"] < 2 * size))
         fixed = single and width.get("unit") == "dp" and not dynamic.intersection(("width", "font-size"))
-        yield name, node["id"], face, value, size, width.get("value") if fixed else None, visible
+        yield name, node["id"], face, value, size, width.get("value") if fixed else caption_width, visible
+    # ValueControlView replaces the template value with a number or choice.
+    # Keep the template key in the glyph audit but skip its width estimate.
+    control = node.get("control", {})
+    slot = control.get("parts", {}).get("value")
+    if slot and control.get("role") in ("choice", "slider"):
+        bound[slot].add("text")
+    # Desktop Advanced captions fill the header column before responsive fitting.
+    header = props.get("width", {})
+    is_header = (name == "guis/menu/settings/game.rui" and node["id"].endswith("-head")
+                 and header.get("unit") == "dp")
     for child in node.get("children", ()):
-        yield from labels(child, name, bound, face, size)
+        column = header["value"] if is_header and child["id"].endswith("-label") else None
+        yield from labels(child, name, bound, face, size, column)
 
 
 def inventory(files):
@@ -100,10 +112,10 @@ def inventory(files):
     # RetainedUI_DrawInitialization maps these six messages to steps 1–6.
     for phase in range(104346, 104352):
         keys[f"#str_{phase}"].add("guis/loading/initialization.rui")
-    # Session_PublishRetainedStorage supplies the mode at runtime. The
-    # folder picker and cache commands also emit their own result messages.
-    for key in (234207, 234208, 234209, 234224, 234225, 234226):
-        keys[f"#str_{key}"].update(("guis/menu/settings/game.rui", "guis/menu/touch/game.rui"))
+    # Session_PublishRetainedStorage supplies storage and VR profile modes.
+    # Folder, cache and VR profile commands emit their own result messages.
+    for key in (234207, 234208, 234209, 234224, 234225, 234226, 234245, 234246, 234248, 234249, 234250):
+        keys[f"#str_{key}"].update(ADVANCED)
     return keys, boxes
 
 
@@ -151,7 +163,7 @@ def lookup(table, key):
 
 def audit(language, banks, keys, boxes, measure):
     english, local = banks["english"], banks[language]
-    missing, fallback, malformed = [], [], []
+    missing, fallback, malformed, advanced_fallback = [], [], [], []
     absent, used = defaultdict(set), defaultdict(set)
     widths, risky = [], []
     values = {}
@@ -160,8 +172,18 @@ def audit(language, banks, keys, boxes, measure):
         if not text:
             text = lookup(english, key)
             (fallback if text else missing).append(key)
+            if text and ADVANCED.intersection(keys[key]):
+                advanced_fallback.append(key)
         if "\ufffd" in text or KEY.search(text):
             malformed.append(key)
+        elif ADVANCED.intersection(keys[key]):
+            # One missing separator silently changes every subsequent
+            # choice index. Result notices also carry printf arguments.
+            base = lookup(english, key)
+            if ((";" in base and (base.count(";") != text.count(";") or
+                                  not all(part.strip() for part in text.split(";"))))
+                    or re.findall(r"%[sd]", base) != re.findall(r"%[sd]", text)):
+                malformed.append(key)
         values[key] = text
 
     @lru_cache(None)
@@ -202,7 +224,7 @@ def audit(language, banks, keys, boxes, measure):
             values[key] = text
             advance(key, "marine")
             dynamic += 1
-    return dict(unresolved=missing, english_fallback=fallback, malformed=malformed,
+    return dict(unresolved=missing, english_fallback=fallback, advanced_fallback=advanced_fallback, malformed=malformed,
                 additional_bank_entries=dynamic,
                 missing_glyphs={k: sorted(v) for k, v in sorted(absent.items())},
                 unique_glyphs={k: len(v) for k, v in sorted(used.items())},
@@ -235,6 +257,9 @@ def main():
             counts = [len(row[k]) for k in ("unresolved", "english_fallback", "malformed", "missing_glyphs", "width_risks")]
             widest = max(item["advance"] for group in row["longest"].values() for item in group)
             print(f"{lang:11} " + " ".join(f"{n:7}" for n in counts) + f" {widest:10.1f}")
+            if row["advanced_fallback"]:
+                print(f"{lang} Advanced Options missing local entries: {row['advanced_fallback'][:10]}")
+                failed = True
             failed |= bool(counts[0]) or any(counts[2:4]) or (args.strict and bool(counts[1]))
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
