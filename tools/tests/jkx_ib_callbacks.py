@@ -7,6 +7,7 @@ import time
 
 import jkx_ib_machinery as machinery
 import jkx_ib_receivers as receivers
+from jkx_installed_gameplay import isolated_saves
 from jkx_setup_recipes import CLIENT, ROOT, RUNTIME, native_run, staged_catalog
 
 
@@ -414,7 +415,7 @@ def main():
     if not profile.is_relative_to((ROOT / ".tmp").resolve()) or not (profile / "setup/setup.cfg").is_file():
         parser.error("Use an existing isolated .tmp test profile with a managed installation")
     failed = []
-    with staged_catalog():
+    with staged_catalog(), isolated_saves(profile):
         for level in args.maps:
             try:
                 run(args.q4.resolve(strict=True), profile, level)

@@ -70,13 +70,33 @@ def commands(level, unit):
         # trigger_once -> pre_taunt4 -> run_ore_move, then seven seconds to ore_1.
         yield from ["trigger q3_trigger_335", "waitMsec 23000"]
     else:
-        # ClientSpawn fires set_cranes. The fourth crane starts at 28 seconds.
-        yield "waitMsec 15000"
+        # ClientSpawn fires set_cranes. Save while the first two are moving
+        # and the sequencer is still waiting to issue the third AFFECT.
+        # Compile the diagnostic script only after restoring the native map.
+        yield from ["testMission q3_mover_574", "testMission q3_mover_264",
+                    "saveGame ib_cranes", "waitMsec 1500", "testMission q3_mover_574",
+                    "loadGame ib_cranes", "wait 6", "echo IB_RESTORED",
+                    "testMission q3_mover_574", "testMission q3_mover_264", "waitMsec 15000"]
     yield from [f"testMission call ibSample {unit}", "waitMsec 800", "testMission call ibSample",
                 "wait 10", "echo IB_DONE", "quit"]
 
 
 def check(level, log):
+    if level == "t3_stamp":
+        before, restored, after = log.partition("IB_RESTORED")
+        if not restored or "Game Map Init SaveGame" not in before:
+            raise RuntimeError("Crane route was not restored from the installed save")
+        def origins(mover, section):
+            return [float(y) for y in re.findall(
+                rf"^testMission: name=q3_mover_{mover} .*?origin=\(\s*[-.\d]+\s+([-.\d]+)", section, re.M)]
+
+        prior = origins(574, before)
+        resumed = origins(574, after)
+        if len(prior) != 2 or len(resumed) != 1 or not prior[0] <= resumed[0] < prior[1]:
+            raise RuntimeError(f"Expected first crane to rewind, got {prior} and {resumed}")
+        pending = origins(264, before)
+        if len(pending) != 1 or pending != origins(264, after):
+            raise RuntimeError("Fourth crane moved before the pending AFFECT")
     for alias, *_ in MOVERS[level][1]:
         ys = re.findall(rf"^IB_Y {alias} (-?\d+(?:\.\d+)?)\s*$", log, re.M)
         if len(ys) != 2 or float(ys[1]) <= float(ys[0]):
