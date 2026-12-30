@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI1 complete under JKX-R05. UI2–UI7 planned.** Bring Outcast up to the widescreen
+**UI0–UI2 complete under JKX-R05. UI3–UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -130,6 +130,24 @@ the Outcast home. `jkx_ui_single_title.py` passed SP → MP → SP for each
 isolated title with the other switch hidden and all bank hashes restored.
 These runs used engine input commands. Physical devices, exact display
 ratios and match disconnects remain part of integrated qualification.
+
+### UI2 shared settings
+
+Both titles and modes use the same Classic graphics draft, capability
+checks and display confirmation. The native session owns Setup from
+pause and returns input to the game pause menu before the next queued
+command. The retained UI gate passed 2,750 session checks including
+launcher overrides, renderer restrictions and the four setup routes.
+
+The staged Vulkan run of `tools/tests/jkx_ui_settings_cycle.py` opened
+graphics, advanced, driver, audio, gameplay and mods from all four homes.
+It cancelled a choice, rejected Apply, discarded the draft and then
+confirmed a fresh edit. The `--source pause` runs on Pit and Yavin1b
+also verified pause input ownership after both exits. Outcast SP
+`--source display` and `--source pause-display` exercised the native
+confirmation and rollback with window widths 1280 → 1024 → 1280.
+Live MP pause, physical device changes and controller input remain
+integrated checks for UI7.
 
 ## Enhanced Encounters campaign
 

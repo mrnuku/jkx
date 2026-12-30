@@ -19,11 +19,14 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 | SP | Load Game or in-session save browser | `menu/loadgame` † | `jk.load` | [CampaignSlots](../../src/framework/jkx/CampaignSlots.inl) |
 | All | Setup → Outcast (2) or Academy (3) | `menu/settings` | `jk.setup` | [Settings](../../src/framework/jkx/Settings.inl) |
 | All | Video → graphics choices | `menu/settings` | `jk.video` | [Settings](../../src/framework/jkx/Settings.inl) |
-| All | Advanced video | `menu/settings` | `jk.more` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
+| All | Pause → Setup → return to current session | `menu/settings` | `jk.paused` | [Settings](../../src/framework/jkx/Settings.inl) |
+| All | Graphics → quality and overrides | `menu/settings` | `jk.quality` | [Graphics](../../src/framework/jkx/Graphics.inl) |
+| All | More Video → advanced options | `menu/settings` | `jk.video2` | [Settings](../../src/framework/jkx/Settings.inl) |
+| All | Display → native settings and rollback | `menu/settings/system` † | `jk.setup` | [Preferences](../../src/framework/jkx/Preferences.inl) |
 | All | Video driver details | `menu/settings` | `jk.driver` | [Settings](../../src/framework/jkx/Settings.inl) |
-| All | Audio controls | `menu/settings` | `jk.mix` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
-| All | Gameplay choices | `menu/settings` | `jk.options` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
-| All | Mods | `menu/settings` | `jk.mods` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
+| All | Audio controls | `menu/settings` | `jk.mix` | [Settings](../../src/framework/jkx/Settings.inl) |
+| All | Gameplay choices | `menu/settings` | `jk.options` | [Settings](../../src/framework/jkx/Settings.inl) |
+| All | Mods | `menu/settings` | `jk.mods` | [Settings](../../src/framework/jkx/Settings.inl) |
 | All | Confirm changes or discard | `menu/settings` | `jk.confirm` | [Settings](../../src/framework/jkx/Settings.inl) |
 | All | Controls → devices and binding groups | `menu/settings/controls` † | `jk.bindTitle` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
 | JK2MP | Player name, head and saber | `menu/settings` | `jk.player` | [SettingsArena](../../src/framework/jkx/SettingsArena.inl) |
@@ -91,7 +94,5 @@ These documents are present without a confirmed independent Classic screen in th
 - `hud/remastered_objectives_strogg`
 - `menu/mp_welcome`
 - `menu/settings/game`
-- `menu/settings/system`
 - `menu/touch/game`
 - `menu/touch/mp_welcome`
-- `menu/touch/system`

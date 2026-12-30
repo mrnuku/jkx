@@ -2,6 +2,8 @@
 
 ## Classic main menus
 
+- Both games now offer the same graphics presets and editable Custom settings from the main menu and pause. Settings supplied by the launcher stay in effect.
+
 - Jedi Outcast’s starfield now fills widescreen displays in single-player and multiplayer. The emblems turn at their original speed. Reduced motion keeps them still.
 - Switching games or modes and returning from credits now brings the selected menu back into view.
 
