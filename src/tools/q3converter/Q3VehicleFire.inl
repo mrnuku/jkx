@@ -85,10 +85,14 @@ static bool VehicleStageFields( idLexer &lex, idDict &fields ) {
 			if ( !lex.ExpectTokenString( "[" ) ) {
 				return false;
 			}
+			// Raven effects also list unquoted shader paths, including the repeater rings.
+			const int flags = lex.GetFlags( );
+			lex.SetFlags( flags | LEXFL_ALLOWPATHNAMES );
 			int index = 0;
 			while ( lex.ReadToken( &token ) && token != "]" ) {
 				fields.Set( va( "media%d", index++ ), token );
 			}
+			lex.SetFlags( flags );
 		} else if ( !token.Icmp( "size" ) || !token.Icmp( "size2" ) || !token.Icmp( "length" ) ||
 					!token.Icmp( "rgb" ) || !token.Icmp( "alpha" ) ) {
 			if ( !lex.ExpectTokenString( "{" ) ) {
