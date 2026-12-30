@@ -22,6 +22,24 @@ void sceneUse(entity owner) {
     sys.wait(0.7);
     sys.println("IB7_END " + owner.getOrigin() + " travel=" + owner.getFloatKey("script_travel"));
 }
+void walkerGuard(entity owner) {
+    sys.println("IB7_START " + owner.getName());
+    if (!owner.jkxSetActor("SET_CHASE_ENEMIES", 0)) { return; }
+    if (!owner.jkxSetScriptActorValue("SET_HEALTH", 2000)) { return; }
+    sys.println("IB7_GUARD " + owner.getKey("source_script_targetname") + " " + owner.getHealth());
+}
+void walkerOrder(entity owner) {
+    if (!owner.jkxSetActor("SET_BEHAVIOR_STATE", 7)) { return; }
+    sys.println("IB7_ORDER " + owner.getKey("behavior"));
+}
+void walkerActivate() {
+    entity gate = sys.getEntity("ib7walker");
+    sys.println("IB7_GATE " + gate.getKey("def_vehicle") + " " + gate.getKey("count"));
+    gate.activate($player1);
+    sys.wait(0.25);
+    sys.println("IB7_AFTER");
+    $player1.jkxAffect("ib7unit", "walkerOrder", "fixture:1");
+}
 void sceneActivate() {
     entity door = sys.getEntity("ib7door");
     door.activate($player1);
@@ -37,6 +55,7 @@ def run(q4, title):
     cfg = script.with_suffix(".cfg")
     academy = title == "jk3"
     x, y, z = (294, -4843, 1100) if academy else (800, -1220, 144)
+    walker = "academy_droid_atst" if academy else "npc_droid_atst"
     commands = [
         "developer 1", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
         "com_showFPS 1", "com_showLightCount 1",
@@ -48,7 +67,10 @@ def run(q4, title):
         f'origin "{x} {y} {z}" mins "-10 -10 -10" maxs "10 10 10" no_touch 1 '
         'movedir 0 speed 100 wait 0.1 source_parm16 ib7end entity_spawn_function sceneStartup '
         'mover_use_function sceneUse',
-        "waitMsec 300", "testMission call sceneActivate", "waitMsec 1500", "quit",
+        "waitMsec 300", "testMission call sceneActivate", "waitMsec 1500",
+        f'spawn vehicle_spawner name ib7walker def_vehicle {walker} source_targetname ib7gate '
+        f'spawn_actor_alias ib7unit vehicle_spawn_function walkerGuard origin "{x + 200} {y} {z}"',
+        "wait 5", "testMission call walkerActivate", "wait 75", "waitMsec 1200", "quit",
     ]
     if not game.is_dir() or game.resolve() != game:
         raise FileNotFoundError(game)
@@ -74,6 +96,8 @@ def run(q4, title):
     end = re.search(r"IB7_END (.*?) travel=0", log)
     if log.count("IB7_SPAWN ib7cart ib7end") != 1 or log.count("IB7_USE ib7cart") != 1 or not end:
         raise AssertionError("Expected one spawn, one use and completed tag motion")
+    if log.count("IB7_GUARD ib7unit 2000") != 1 or log.count("IB7_ORDER bs_cinematic") != 1:
+        raise AssertionError("Expected the spawned walker to receive startup and AFFECT")
     position = tuple(map(float, re.findall(r"-?\d+(?:\.\d+)?", end.group(1))))
     if position != (x, y + 90, z):
         raise AssertionError(position)

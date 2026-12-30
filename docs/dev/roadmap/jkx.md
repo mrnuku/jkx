@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0, IB1 and IB3–IB6 complete, IB2 in qualification, IB7–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0, IB1 and IB3–IB7 complete, IB2 in qualification, IB8–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -48,7 +48,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB4 | IB3 | Complete. Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
 | IB5 | IB4 | Complete. Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
 | IB6 | IB3, IB4 | Complete. Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
-| IB7 | IB4, IB6 | Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Verify NS Hideout carts, Bespin Undercity statics, Artus Topside cannons and Hoth 2 props and E-Web. Respect retail removal of temporary navigation entities. |
+| IB7 | IB4, IB6 | Complete. Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Preserve temporary navigation entity removal. Recheck conditional receivers at IB10–IB11. |
 | IB8 | IB5, IB7 | Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
 | IB9 | IB1–IB8 | Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
 | IB10 | IB9 | Re-export affected content for both titles, validate the full catalog and compare loose and packed results against IB0. Explain each remaining finding by source, owner and reproducible check. Fail on new unexplained losses. |
@@ -243,6 +243,37 @@ the run (SHA-256 `EF0D32339C42BD539075B5D251EE12DF79AEA37BB6B8A92CFE089248E084E6
 No retail once/multiple trigger requested fire. Verify sustained NPC fire
 separately if content uses it. The current NPC check uses the last attack
 timestamp.
+
+IB7 scene owners. In both retail SP trees, surviving non-NPC entities run
+their spawn behavior after script association. Worldspawn runs separately
+and temporary navigation goals are freed. Generated non-NPC loops follow
+owner lifetime, including objects with zero health. Keep Vjun2 runner
+1306's `BS_WANDER` unresolved at IB10 unless a script is found. Retail
+only interprets that behavior name on NPCs.
+
+Focused loose exports compared with the prior stage using `mapvalidator
+--logic` reduced review rows from 36 to 6 on the selected entities.
+
+| Scene and source entities | Before → after | Evidence and follow-up |
+|---|---:|---|
+| Bespin Undercity 135, 173, 175, 290, 221, 724 | 18 → 0 | Four static spawn scripts and fourteen parameter bindings resolved. |
+| Artus Topside 168, 537 | 2 → 0 | Each ion cannon owns its spawn script. |
+| Kejim Post 1742, 1743 | 2 → 1 | Speaker 1742 owns its callback. Check dynamic activation of `cin1_sound2` at IB11. |
+| NS Hideout 67, 69 | 6 → 4 | Both cart use scripts link. The four open and close targets differ from the suffixed BSP receiver names. Retain the authored mismatch and check cart travel independently at IB11. |
+| Hoth 2 277, 525, 436, 292 | 8 → 1 | Hall prop retains three parameters. Trigger 312 reaches walker spawner 436. E-Web 525's AFFECT depends on the spawned actor. Check activation order at IB11. |
+
+Hoth 2 targets `t109`, `t158`, `t181` and `t182` have no receiver in the
+surveyed BSP or scripts. Keep them visible at IB10. Walker combat point
+preference and firing distance still need AI consumer verification.
+
+Release RBSP, Raven text, logical fixtures and the include audit passed.
+In hidden Vulkan on Pit and Yavin1b, `tools/tests/jkx_scene_owners.py`
+observed one spawn and one use callback, a 90-unit door move to the
+`parm16` tag and release of script control. A triggered AT-ST ran its
+guard script, reached 2,000 health and accepted a cinematic order through
+its alias in both titles. The staged and linked game DLLs matched
+(SHA-256 `DDC0FC0CABFF576242CDC0076E9DD057A0F92A6134D02DBDE1E5902A81C23BC0`).
+These fixtures qualify shared execution. Retail sequence checks remain at IB11.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
