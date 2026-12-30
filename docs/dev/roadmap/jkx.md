@@ -307,6 +307,19 @@ weapon FOV. The Japanese captures exposed clipped captions for opaque
 background and headset audio. Both fit after shortening. These checks
 exercise the menus only. Headset and physical touch input remain separate.
 
+UI7 checked all 155 remaining Advanced caption warnings. The language
+audit uses each header's actual height, line height, whitespace mode
+and font advances. It records 152 potential two-line fits separately
+in `two_line_fits`. Desktop German Accessibility showed both lines of
+the cinematic camera label. Japanese Files & Storage cut both screenshot
+captions at the value column. Shorter destination and path labels now
+fit. The Japanese `--sections` run verified modal focus and return on
+desktop and touch layouts. The VR setup dialog was disabled with VR off.
+Its vignette caption was shortened and measured only. Recheck with a
+headset through Advanced → VR → Setup. No single-line width warnings
+remain in the static audit. Dynamic labels and physical device input
+still require their own checks.
+
 Run `tools/tests/jkx_ui_loading.py --q4 <retail-root>` for the seven
 720p Vulkan loading pairs. The four SP processes presented 59–61 startup
 frames each. Retained traces showed geometry and draw calls for steps
@@ -665,7 +678,15 @@ The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live checks remain for interrupted transfers.
+The staged build disables HTTP downloads (`ID_ENABLE_CURL` in
+`framework/BuildDefines.h`). The filesystem worker fails immediately,
+so there is no active live transfer to interrupt. The retained UI gate
+verified `CampaignTransfers.inl` stops only the active transfer, clears
+the progress stage, ignores duplicate cancellation and keeps connection
+abort separate. For both MP titles, repeat with an HTTP-enabled client,
+a pure loopback server and a referenced test pack served slowly over
+localhost. Press Escape during progress. Check for one cancellation,
+no late progress redraw and a working reconnect.
 Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.

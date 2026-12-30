@@ -74,7 +74,7 @@ def dictionary(files):
     return banks
 
 
-def labels(node, name, bound, face="marine", size=16, caption_width=None):
+def labels(node, name, bound, face="marine", size=16, header_box=None):
     props = node.get("properties", {})
     face = props.get("font-family", {}).get("value", face)
     size = props.get("font-size", {}).get("value", size)
@@ -87,7 +87,14 @@ def labels(node, name, bound, face="marine", size=16, caption_width=None):
         single = (props.get("white-space", {}).get("value") == "nowrap"
                   or (height.get("unit") == "dp" and height["value"] < 2 * size))
         fixed = single and width.get("unit") == "dp" and not dynamic.intersection(("width", "font-size"))
-        yield name, node["id"], face, value, size, width.get("value") if fixed else caption_width, visible
+        budget = width.get("value") if fixed else None
+        lines = 1
+        if header_box and not fixed:
+            budget, height_dp = header_box
+            line = props.get("line-height", {})
+            if not single and line.get("unit") == "dp" and line["value"] > 0:
+                lines = max(1, int(height_dp / line["value"]))
+        yield name, node["id"], face, value, size, budget, visible, lines
     # ValueControlView replaces the template value with a number or choice.
     # Keep the template key in the glyph audit but skip its width estimate.
     control = node.get("control", {})
@@ -99,7 +106,10 @@ def labels(node, name, bound, face="marine", size=16, caption_width=None):
     is_header = (name == "guis/menu/settings/game.rui" and node["id"].endswith("-head")
                  and header.get("unit") == "dp")
     for child in node.get("children", ()):
-        column = header["value"] if is_header and child["id"].endswith("-label") else None
+        column = None
+        if is_header and child["id"].endswith("-label"):
+            height = props.get("height", {})
+            column = (header["value"], height["value"] if height.get("unit") == "dp" else 0)
         yield from labels(child, name, bound, face, size, column)
 
 
@@ -247,7 +257,22 @@ def audit(language, banks, keys, boxes, choices, measure):
             widest = max(widest, width)
         return widest
 
-    for doc, node, family, key, size, width, visible in boxes:
+    def fits_two_lines(label, family, size, width):
+        # Only count an explicit space as a safe wrapping opportunity.
+        # Leave unbreakable terms and uncertain fits for live inspection.
+        if len(label.splitlines()) != 1:
+            return False
+        lengths = [measure(language, family, char)[1] * size for char in label]
+        left, right = 0, sum(lengths)
+        for char, length in zip(label, lengths):
+            right -= length
+            if char == " " and max(left, right) <= width:
+                return True
+            left += length
+        return False
+
+    wrapped = []
+    for doc, node, family, key, size, width, visible, lines in boxes:
         pixels = advance(key, family) * size
         if not visible:
             continue
@@ -255,7 +280,10 @@ def audit(language, banks, keys, boxes, choices, measure):
                     advance=round(pixels, 1), width=width)
         widths.append(item)
         if width and pixels > width:
-            risky.append(item)
+            if lines >= 2 and fits_two_lines(values[key], family, size, width):
+                wrapped.append(item)
+            else:
+                risky.append(item)
     # State-bound labels, options and accessibility metadata have no static box.
     # Probe the default face, including its non-ASCII fallback chain.
     for key in sorted(keys.keys() - {box[3] for box in boxes}):
@@ -275,6 +303,7 @@ def audit(language, banks, keys, boxes, choices, measure):
                 unique_glyphs={k: len(v) for k, v in sorted(used.items())},
                 longest={area: sorted((x for x in widths if x["document"].startswith(area)),
                                       key=lambda x: -x["advance"])[:10] for area in DOCS},
+                two_line_fits=wrapped,
                 width_risks=sorted(risky, key=lambda x: x["advance"]-x["width"], reverse=True))
 
 
@@ -294,7 +323,7 @@ def main():
         measure = glyph_measure(files)
         report = dict(keys={key: sorted(keys[key]) for key in sorted(keys)}, boxes=len(boxes), languages={})
         print(f"{len(keys)} keys, {len(boxes)} label references, {len(languages)} languages")
-        print("Language    Missing English Malformed Glyphs WidthRisks Widest(dp)")
+        print("Language    Missing English Malformed Glyphs WidthRisks TwoLine Widest(dp)")
         for lang in languages:
             if not banks.get(lang) or f"strings/{lang}_jkx.lang" not in files:
                 raise ValueError(f"Missing staged {lang} JKX language bank")
@@ -302,7 +331,7 @@ def main():
             report["languages"][lang] = row
             counts = [len(row[k]) for k in ("unresolved", "english_fallback", "malformed", "missing_glyphs", "width_risks")]
             widest = max(item["advance"] for group in row["longest"].values() for item in group)
-            print(f"{lang:11} " + " ".join(f"{n:7}" for n in counts) + f" {widest:10.1f}")
+            print(f"{lang:11} " + " ".join(f"{n:7}" for n in counts) + f" {len(row['two_line_fits']):7} {widest:10.1f}")
             if row["advanced_fallback"]:
                 print(f"{lang} Advanced Options missing local entries: {row['advanced_fallback'][:10]}")
                 failed = True

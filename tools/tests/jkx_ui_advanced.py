@@ -84,6 +84,12 @@ def sections(q4, interface, language):
             expected.append(row)
             commands.extend([f"openq4_retainedGui focus {row}", "waitMsec 300", "openq4_retainedGui report",
                              f'screenshot "screenshots/{tag}-{row}.png"', "wait 4"])
+        if tab == "general":
+            opener, initial = "game_storage", "storage_screenshotmode"
+            commands.extend([*activate(opener), "waitMsec 500", "openq4_retainedGui report",
+                             f'screenshot "screenshots/{tag}-{opener}.png"', "wait 4",
+                             *press("back"), "waitMsec 450", "openq4_retainedGui report"])
+            expected.extend([initial, opener])
         if touch:
             commands.extend([*press("back"), "waitMsec 450"])
     with preserve_profile():
