@@ -668,6 +668,49 @@ static bool ExportInstalledEffects( const char *base, assetSet_t &assets ) {
 	return true;
 }
 
+// Additional sealed BSPs use the same scene command as individual exports.
+// The authored campaign recipes have already supplied the title's shared assets.
+static bool ExportExperimentalScenes( sceneStore_t &store, const char *title, const char *base ) {
+	idList<const mapEntry_t *> scenes;
+	for ( int i = 0; i < MapCount( ); ++i ) {
+		const mapEntry_t &map = MapEntry( i );
+		if ( !idStr::Cmpn( map.id, title, 3 ) && !idStr::Cmp( map.status, "experimental" ) && !map.derived ) {
+			scenes.Append( &map );
+		}
+	}
+	for ( int i = 0; i < scenes.Num( ); ++i ) {
+		const mapEntry_t &map = *scenes[ i ];
+		jkxSetup::InstallProgress( i, scenes.Num( ), map.id, 0 );
+		bool restored = false;
+		if ( !store.SelectScene( map.id ) || !store.RestoreScene( map.options, restored ) ) {
+			return false;
+		}
+		if ( !restored ) {
+			conversionContext_t job;
+			job.limits = ConversionContext( ).limits;
+			const conversionScope_t		 scope( job );
+			const outputNamespaceScope_t names( title );
+			job.output.academy = job.recipe->recipeAcademy;
+			if ( !SceneCommand( store, map, base ) || !store.PromoteCampaign( false ) ) {
+				common->Warning( "jkxQ3Convert: could not export %s", map.id );
+				return false;
+			}
+		}
+		// Record after the child scope exits. The title owns the image and
+		// audio bindings required to replay this scene on subsequent setups.
+		if ( !restored && !store.RecordScene( ) ) {
+			return false;
+		}
+		const idStr stem = idStr( "maps/" ) + map.id;
+		if ( !store.HasOutput( stem + ".map" ) || !store.HasOutput( stem + ".entities.json" ) ||
+			 !store.HasOutput( idStr( "materials/" ) + map.id + ".mtr" ) ) {
+			common->Warning( "jkxQ3Convert: incomplete scene for %s", map.id );
+			return false;
+		}
+	}
+	return store.SelectScene( NULL );
+}
+
 static bool PublishCampaign( publication_t &transaction, const char *title, const char *base, bool install ) {
 	productIndex_t		 index;
 	sceneStore_t		 store;
@@ -715,7 +758,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		const bool exported	  = ( !install || ( CampaignLibrary( assets ).Export( assets, true ) &&
 												ExportInstalledEffects( base, assets ) ) ) &&
 								( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
-								jkxSetup::ExportCampaign( title, base, store );
+								jkxSetup::ExportCampaign( title, base, store ) &&
+								( !install || ExportExperimentalScenes( store, title, base ) );
 		store.CloseReuse( );
 		context.recipe		  = NULL;
 		context.media		  = NULL;
@@ -737,7 +781,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		}
 		for ( int i = 0; i < MapCount( ); ++i ) {
 			const mapEntry_t &map = MapEntry( i );
-			if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
+			if ( idStr::Cmpn( map.id, title, 3 ) ||
+				 !( install ? FindInstalledMap( map.id ) : FindMap( map.id, "sp", false ) ) ) {
 				continue;
 			}
 			mapRules_t rules;
@@ -759,7 +804,8 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 	idStr	  settings;
 	for ( int i = 0; i < MapCount( ); ++i ) {
 		const mapEntry_t &map = MapEntry( i );
-		if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
+		if ( idStr::Cmpn( map.id, title, 3 ) ||
+			 !( install ? FindInstalledMap( map.id ) : FindMap( map.id, "sp", false ) ) ) {
 			continue;
 		}
 		if ( ( map.derived && !BuildDerivedScene( store, map ) ) ||

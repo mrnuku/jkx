@@ -345,7 +345,9 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 	idList<unsigned char> bytes;
 	const char			 *sourceBsp = args.Argv( 2 );
 	if ( ( scene || waypoints || sightGrid ) && sourceBsp[ 0 ] == '@' ) {
-		const mapEntry_t *map	= FindMap( sourceBsp + 1, "sp", false );
+		const conversionContext_t *recipe = ConversionContext( ).recipe;
+		const mapEntry_t		  *map	  = recipe && recipe->installedOutput ? FindInstalledMap( sourceBsp + 1 )
+																			  : FindMap( sourceBsp + 1, "sp", false );
 		const char		 *title = outputNamespace.academy ? "jk3" : "jk2";
 		assetSet_t		  assets;
 		assetReference_t  ref;

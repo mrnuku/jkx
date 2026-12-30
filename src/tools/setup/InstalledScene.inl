@@ -69,7 +69,19 @@ static idStr CompileIdentity( const idStr &root, const idDict &inputs, const idS
 }
 
 static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
-	const Recipe *dependencies = SceneDependencies( map );
+	// Surveyed maps use the native scene handler. Their recipe and lighting
+	// are already covered by the map bank's compatibility and compile hashes.
+	Recipe		  native;
+	const Recipe *dependencies = NULL;
+	if ( !idStr::Cmp( map.status, "experimental" ) ) {
+		native.name = map.id;
+		native.key	= map.options;
+		native.requirements.Append( "maps/" + native.name + ".map" );
+		native.requirements.Append( "maps/" + native.name + ".entities.json" );
+		dependencies = &native;
+	} else {
+		dependencies = SceneDependencies( map );
+	}
 	if ( !dependencies ) {
 		return false;
 	}
@@ -80,6 +92,15 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 	// actual map name, mounted bytes and recipe in each compile identity.
 	const idStr scene = "maps_" + title + ".pk4";
 	idStr		root  = cvarSystem->GetCVarString( "fs_cachepath" );
+	// Both the game and its isolated compiler mount the same content root.
+	// Reuse setup's verified file identity and SHA record across map loads.
+	idStr receipts = root;
+	receipts.BackSlashesToSlashes( );
+	receipts.StripTrailing( '/' );
+	idStr leaf;
+	receipts.ExtractFileName( leaf );
+	const bool managedContent = leaf == "content" && openq4::folder_policy::IsSafeAbsoluteOSPath( receipts );
+	receipts.StripFilename( ).AppendPath( "installer" );
 	root.AppendPath( "jkx/" );
 	root.BackSlashesToSlashes( );
 	root.StripTrailing( '/' );
@@ -108,7 +129,10 @@ static bool InstalledRecipe( const q3converter::mapEntry_t &map, Recipe &r ) {
 		if ( key != scene && key.Cmpn( assets, assets.Length( ) ) && key.Cmpn( "assets_jkx", 10 ) ) {
 			continue;
 		}
-		if ( inputs.FindKey( key ) || !Regular( root + key ) || ( key == scene && Digest( root + key ) != hash ) ) {
+		bool hit = false;
+		if ( inputs.FindKey( key ) || !Regular( root + key ) ||
+			 ( key == scene && !( managedContent ? FS_VerifyContentPack( root + key, hash, receipts, hit, false )
+												 : Digest( root + key ) == hash ) ) ) {
 			common->Warning( "JKX missing, duplicate or stale scene input %s", key.c_str( ) );
 			return false;
 		}

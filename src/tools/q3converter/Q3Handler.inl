@@ -62,7 +62,7 @@ static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t
 													{ "pit", 7, productFamily_t::SCENE },
 													{ "yavin1b", 15, productFamily_t::SCENE },
 													{ "yavin1", 14, productFamily_t::SCENE },
-													{ "standalone_post", 23, productFamily_t::SCENE },
+													{ "standalone_post", 24, productFamily_t::SCENE },
 													{ "standalone_pit2", 5, productFamily_t::SCENE },
 													{ "base", 11, productFamily_t::SCENE },
 													{ "academy1", 12, productFamily_t::SCENE },
@@ -89,7 +89,7 @@ static int HandlerVersion( const char *handler ) {
 }
 
 static const int commonBankVersion = 5;
-static const int mapBankVersion	   = 2;
+static const int mapBankVersion	   = 3;
 static const int campaignVersion   = 28;
 
 // Compare the export contract without retail files. Individual product
@@ -104,7 +104,7 @@ idStr InstallationVersion( const char *title ) {
 	}
 	for ( int i = 0; i < MapCount( ); ++i ) {
 		const mapEntry_t &map = MapEntry( i );
-		if ( !idStr::Cmpn( map.id, title, 3 ) && FindMap( map.id, "sp", false ) ) {
+		if ( !idStr::Cmpn( map.id, title, 3 ) && FindInstalledMap( map.id ) ) {
 			mapRules_t rules;
 			if ( !ReadMapRules( map.id, rules ) ) {
 				return "";

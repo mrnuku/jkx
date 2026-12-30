@@ -37,6 +37,13 @@ static bool MapSupportsMode( const char *modes, const char *mode ) {
 	return false;
 }
 
+// Shipping a converted source is independent of qualifying its gameplay modes.
+// Only an explicit map selection or a setup worker needs the wider catalog.
+const mapEntry_t *FindInstalledMap( const char *id ) {
+	const mapEntry_t *map = id ? MapById( mapList, MapCount( ), id ) : NULL;
+	return map && ( !idStr::Cmp( map->status, "playable" ) || !idStr::Cmp( map->status, "experimental" ) ) ? map : NULL;
+}
+
 const mapEntry_t *FindMap( const char *id, const char *mode, bool developer ) {
 	if ( !id || !mode || !*mode ) {
 		return NULL;
@@ -123,6 +130,10 @@ bool ValidateMapList( ) {
 }
 
 static bool TestMapList( ) {
+	if ( !FindInstalledMap( "jk2/kejim_base" ) || !FindInstalledMap( "jk3/siege_desert" ) ||
+		 FindInstalledMap( "jk3/../jk2/pit" ) || FindInstalledMap( NULL ) ) {
+		return false;
+	}
 	// A diagnostic BSP must stay behind explicit developer selection,
 	// including campaign continuations and arenas with multiple modes.
 	if ( FindMap( "jk2/kejim_base", "sp", false ) || !FindMap( "jk2/kejim_base", "sp", true ) ||

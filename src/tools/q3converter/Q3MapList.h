@@ -15,6 +15,7 @@ struct mapEntry_t {
 idStr InstallationVersion( const char *title );
 int MapCount( );
 const mapEntry_t &MapEntry( int index );
+const mapEntry_t *FindInstalledMap( const char *id );
 const mapEntry_t *FindMap( const char *id, const char *mode, bool developer );
 bool ValidateMapList( );
 } // namespace q3converter

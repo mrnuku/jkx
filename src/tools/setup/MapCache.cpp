@@ -9,6 +9,7 @@
 #include "../q3converter/Q3MapList.h"
 #include "../../idlib/CryptoHash.h"
 #include "../../framework/GameDirPolicy.h"
+#include "../../framework/VerifiedContent.h"
 #include "../../sys/FolderPolicy.h"
 #include <SDL3/SDL.h>
 
@@ -495,7 +496,7 @@ void Worker( const idCmdArgs &args ) {
 		 args.Argc( ) != 3 ) {
 		return;
 	}
-	const q3converter::mapEntry_t *map = q3converter::FindMap( args.Argv( 1 ), "sp", false );
+	const q3converter::mapEntry_t *map = q3converter::FindInstalledMap( args.Argv( 1 ) );
 	Recipe						   r;
 	idStr		  dir = cvarSystem->GetCVarString( "fs_savepath" );
 	dir.BackSlashesToSlashes( );
@@ -789,7 +790,7 @@ bool Build( const Recipe &r, const idStr &dir, const idStr &reuse, const idStrLi
 
 void Precompute( const idCmdArgs &args ) {
 	const bool bake = args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 2 ), "bake" );
-	if ( !Active( ) || ( args.Argc( ) != 2 && !bake ) || !q3converter::FindMap( args.Argv( 1 ), "sp", false ) ) {
+	if ( !Active( ) || ( args.Argc( ) != 2 && !bake ) || !q3converter::FindInstalledMap( args.Argv( 1 ) ) ) {
 		common->Printf( "Use jkxPrepareMap <catalog name> [bake] from a configured installation\n" );
 		return;
 	}
@@ -1142,7 +1143,7 @@ static bool PrepareMap( const char *name, bool bake ) {
 		common->Warning( "JKX catalog unavailable" );
 		return false;
 	}
-	const q3converter::mapEntry_t *map = q3converter::FindMap( name, "sp", false );
+	const q3converter::mapEntry_t *map = q3converter::FindInstalledMap( name );
 	if ( !map ) {
 		return idStr::Icmpn( name, "jk2/", 4 ) && idStr::Icmpn( name, "jk3/", 4 );
 	}

@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from inventory_jkx_pk3 import CLIENT, RUNTIME, SCRATCH, native_run, resolved_root, selected_game_module, sha256_file
 from jkx_sources import retail_archives
+from jkx_catalog import MAP_LIST, map_rows
 from jkx_conversion_plan import deferred_scenery
 from jkx_scenery_coverage import check as check_scenery_coverage
 from jkx_scene_bindings import check_scene_bindings, compare_scene_bindings, loose_lwo_signature, loose_scene_signature
@@ -49,6 +50,39 @@ MAPS = {
         "yavin1b": ("map", "entities.json", "script", "foliage", "sightgrid"),
     },
 }
+
+
+def installed_catalog():
+    return [row for row in map_rows(MAP_LIST.read_text(encoding="ascii"))
+            if row.status in ("playable", "experimental")]
+
+
+def check_installed_scenes(archive, title):
+    """Audit the shipped sources without compiling any maps or extracting the archive."""
+    catalog = [row for row in installed_catalog() if row.name.startswith(title + "/")]
+    members = {member.filename: member.file_size for member in archive.infolist()}
+    if len(members) != len(archive.infolist()):
+        raise ValueError(f"Duplicate entries in {archive.filename}")
+    for row in catalog:
+        stem = f"maps/{row.name}"
+        required = [stem + ".map"]
+        if not row.derived:
+            required.extend((stem + ".entities.json", f"materials/{row.name}.mtr"))
+        for path in required:
+            if not members.get(path):
+                raise ValueError(f"Missing installed scene dependency {path}")
+        check_rule_receipt(archive, row.name, installed=True)
+    receipts = {key for key in members if key.endswith(".rules.sha256")}
+    if receipts != {f"maps/{row.name}.rules.sha256" for row in catalog}:
+        raise ValueError(f"Scene receipts disagree with the {title} installation catalog")
+    for name in members:
+        if name.startswith("maps/") and name.endswith((".proc", ".cm", ".aas32", ".lightgridpack")):
+            raise ValueError(f"Compiled output in source package: {name}")
+    source, destination = (("jk2/kejim_post", "jk2/kejim_base") if title == "jk2"
+                           else ("jk3/yavin1b", "jk3/academy1"))
+    if f'"nextMap" "{destination}"'.encode() not in archive.read(f"maps/{source}.map"):
+        raise ValueError(f"Missing campaign continuation from {source} to {destination}")
+    return len(catalog)
 
 
 def check_install_paths(owners, titles):
@@ -938,8 +972,7 @@ def inspect_products(root, titles, install=False, *, mounted=False):
             if install:
                 for title in titles:
                     if name == f"maps_{title}.pk4":
-                        for stem in MAPS[title]:
-                            check_rule_receipt(archive, f"{title}/{stem}", installed=True)
+                        check_installed_scenes(archive, title)
                 for entry in archive.infolist():
                     key = entry.filename
                     if (key != key.lower() or "\\" in key or key.startswith(("jobs/", "q3campaign/"))
@@ -2091,9 +2124,9 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--outcast", type=Path, help="Outcast GameData/base")
     parser.add_argument("--academy", type=Path, help="Academy GameData/base")
-    parser.add_argument("--install", action="store_true", help="Include campaign assets and playable maps")
+    parser.add_argument("--install", action="store_true", help="Include campaign assets and all installed map sources")
     parser.add_argument("--parent", action="store_true", help="Install the supplied titles through setup, then restart offline")
-    parser.add_argument("--prepare", nargs="+", choices=[f"{t}/{m}" for t in MAPS for m in MAPS[t]],
+    parser.add_argument("--prepare", nargs="+", choices=[row.name for row in installed_catalog()],
                         help="Prepare each installed map twice offline and check compiled output reuse")
     parser.add_argument("--profile", type=Path, help=f"Retain or reuse an existing isolated directory below {SCRATCH}")
     parser.add_argument("--negative", action="store_true", help="Check offline checksum rejection and compiled manifest repair")

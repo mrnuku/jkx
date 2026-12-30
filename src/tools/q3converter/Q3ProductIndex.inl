@@ -174,7 +174,7 @@ static bool CheckMapDestination( const productIndex_t &index, const char *title,
 	}
 	for ( int i = 0; i < MapCount( ); ++i ) {
 		const mapEntry_t &map = MapEntry( i );
-		if ( idStr::Cmpn( map.id, title, 3 ) || !FindMap( map.id, "sp", false ) ) {
+		if ( idStr::Cmpn( map.id, title, 3 ) || !FindInstalledMap( map.id ) ) {
 			continue;
 		}
 		const idStr leaf = prefix + "_" + ( map.id + 4 ) + ".pk4";

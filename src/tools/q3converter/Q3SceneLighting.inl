@@ -124,7 +124,7 @@ static bool FitSceneLighting( sceneStore_t &store, const mapEntry_t &map, assetS
 	bspView_t		 bsp;
 	idStrList		 paths;
 	if ( !assets.Find( map.source, source ) || !assets.Read( source, bytes ) ||
-		 !bsp.Open( bytes.Ptr( ), bytes.Num( ), ConversionContext( ).limits ) || !store.SelectScene( map.id ) ||
+		 !bsp.Open( bytes.Ptr( ), bytes.Num( ), ConversionContext( ).limits ) || !store.SelectScene( map.id, true ) ||
 		 !store.Paths( paths, map.id ) ) {
 		return false;
 	}

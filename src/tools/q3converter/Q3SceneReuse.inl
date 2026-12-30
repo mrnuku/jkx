@@ -38,7 +38,7 @@ bool sceneStore_t::RestoreScene( const char *recipe, bool &restored ) {
 	if ( inputKey.IsEmpty( ) ) {
 		return true;
 	}
-	const mapEntry_t *map = FindMap( scene, "sp", false );
+	const mapEntry_t *map = FindInstalledMap( scene );
 	if ( !map ) {
 		return false;
 	}

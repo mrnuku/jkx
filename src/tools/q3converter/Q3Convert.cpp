@@ -1409,6 +1409,14 @@ static bool ResolveKejimBaseDestination( assetSet_t &assets, const char *stem, c
 	}
 	assetReference_t	  reference;
 	idList<unsigned char> bytes;
+	// A full setup publishes both source maps atomically. The destination's
+	// PROC is built on entry, so validate the source selected by the exit here.
+	if ( activeConversion && activeConversion->recipe && activeConversion->recipe->installedOutput ) {
+		nextMap						  = idStr( outputNamespace.maps ) + "/" + stem;
+		const mapEntry_t *destination = FindInstalledMap( nextMap );
+		return destination && !destination->derived && !idStr::Cmp( destination->modes, "sp" ) &&
+			   assets.Find( destination->source, reference );
+	}
 	const uint64_t		  maximumSourceBytes = 32u * 1024u * 1024u;
 	const uint64_t sourceLimit = limits.memoryLimit < maximumSourceBytes ? limits.memoryLimit : maximumSourceBytes;
 	if ( !assets.Find( "maps/kejim_base.bsp", reference ) || !assets.Read( reference, bytes, sourceLimit ) ||
@@ -6313,6 +6321,14 @@ static bool PrepareCampaignRunners( const bspView_t &bsp, assetSet_t &assets, ui
 	}
 	destructionLinks_t destructionLinks;
 	const bool			  firstWalkwayPost = IsKejimPostExit( entities );
+	char				  installedExit[ 128 ];
+	if ( firstWalkwayPost && !baseExitStem && activeConversion && activeConversion->recipe &&
+		 activeConversion->recipe->installedOutput ) {
+		if ( !RunnerText( entities, 278, "mapname", installedExit, sizeof( installedExit ) ) ) {
+			return false;
+		}
+		baseExitStem = installedExit;
+	}
 	const entityString_t *baseExitClass	   = entities.Find( 232, "classname" );
 	const entityString_t *baseExitAlias	   = entities.Find( 232, "targetname" );
 	const entityString_t *baseExitMap	   = entities.Find( 232, "mapname" );

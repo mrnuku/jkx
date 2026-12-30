@@ -9,7 +9,7 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 	struct entry_t {
 		idStr path;
 		idStr scene;
-		int	  offset  = 0;
+		Sint64 offset	   = 0;
 		int	  length  = -1;
 		bool  writing = false;
 		bool  sharedScene = false;
@@ -23,7 +23,11 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 	idHashIndex		names;
 	idStr			scratch;
 	idStr			scene;
-	idFile		   *spool	 = NULL;
+	// All of one title's uncompressed worlds can exceed idFile's signed
+	// 32-bit file range. Keep a single random-access stream for the spool
+	// while exposing ordinary bounded idFile members to the exporters.
+	SDL_IOStream   *spool	 = NULL;
+	Sint64			end		 = 0;
 	int				buffered = 0;
 	int				writers	 = 0;
 	bool			failed	 = false;
@@ -87,28 +91,28 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 	bool Append( int index, const byte *data, int length ) {
 		entry_t &entry = entries[ index ];
 		if ( !Good( ) || length < 0 || length > maxMember || entry.length >= 0 || entry.writing ||
-			 spool->Length( ) > idMath::INT_MAX - length || ( length && !data ) ) {
-			return Fail( "duplicate or invalid member or spool size limit exceeded", entry.path );
+			 ( length && !data ) ) {
+			return Fail( "duplicate or invalid member", entry.path );
 		}
-		entry.offset = spool->Length( );
+		entry.offset	  = end;
 		entry.scene		  = scene;
 		entry.sharedScene = false;
-		if ( length && spool->Write( data, length ) != length ) {
+		if ( length && ( SDL_SeekIO( spool, end, SDL_IO_SEEK_SET ) != end ||
+						 SDL_WriteIO( spool, data, length ) != size_t( length ) ) ) {
 			return Fail( "spool write failed", entry.path );
 		}
+		end += length;
 		entry.length = length;
 		return true;
 	}
 
-	bool Load( int offset, int length, idList<byte> &bytes ) {
-		spool->Flush( );
-		idFileLocal reader( fileSystem->OpenExplicitFileRead( scratch ) );
-		if ( !static_cast<idFile *>( reader ) || reader->Length( ) < offset + length ||
-			 reader->Seek( offset, FS_SEEK_SET ) != 0 ) {
+	bool Load( Sint64 offset, int length, idList<byte> &bytes ) {
+		if ( offset < 0 || length < 0 || offset > end - length ||
+			 SDL_SeekIO( spool, offset, SDL_IO_SEEK_SET ) != offset ) {
 			return Fail( "spool read failed", scratch );
 		}
 		bytes.SetNum( length );
-		if ( length && reader->Read( bytes.Ptr( ), length ) != length ) {
+		if ( length && SDL_ReadIO( spool, bytes.Ptr( ), length ) != size_t( length ) ) {
 			bytes.Clear( );
 			return Fail( "truncated member", scratch );
 		}
@@ -158,7 +162,7 @@ class sceneStore_t : public idFileOverlay, public campaignOutput_t {
 	// Filesystem length probes never need to materialize the member.
 	class reader_t : public idFile_Memory {
 		sceneStore_t &store;
-		const int	  offset;
+		const Sint64  offset;
 		const int	  size;
 		idList<byte>  bytes;
 		bool		  loaded = false;
@@ -217,7 +221,7 @@ public:
 	~sceneStore_t( ) {
 		assert( !writers );
 		if ( spool ) {
-			fileSystem->CloseFile( spool );
+			SDL_CloseIO( spool );
 		}
 		if ( !scratch.IsEmpty( ) && !openq4::DurableRemoveExact( scratch ) ) {
 			common->Warning( "jkxQ3Convert: cannot remove scene spool %s", scratch.c_str( ) );
@@ -229,7 +233,7 @@ public:
 			return Fail( "cannot reserve spool", scratchOSPath );
 		}
 		scratch = scratchOSPath;
-		spool	= fileSystem->OpenExplicitFileWrite( scratch );
+		spool	= SDL_IOFromFile( scratch, "r+b" );
 		return spool != NULL || Fail( "cannot open spool", scratch );
 	}
 
@@ -250,17 +254,23 @@ public:
 	}
 
 	bool SelectScene( const char *id ) override {
-		if ( !Good( ) || writers || ( id && !FindMap( id, "sp", false ) ) ) {
+		return SelectScene( id, false );
+	}
+
+	bool SelectScene( const char *id, bool includeSharedScene ) {
+		if ( !Good( ) || writers || ( id && !FindInstalledMap( id ) ) ) {
 			return false;
 		}
 		scene = id ? id : "";
 		// Each scene can read the common prerequisites, but must resolve its
-		// own dependencies independently of export order. Rejoin the views
-		// before linking dialogue and vegetation across the campaign.
+		// own dependencies independently of export order. A previous join
+		// may already have folded identical map outputs (e.g. sky faces).
+		// Only post-processing an existing scene needs those folded files.
 		names.Clear( );
 		for ( int i = 0; i < entries.Num( ); ++i ) {
 			entry_t &entry = entries[ i ];
-			if ( entry.length < 0 || ( id && !entry.scene.IsEmpty( ) && entry.scene != scene ) ) {
+			if ( entry.length < 0 || ( id && ( ( entry.sharedScene && !includeSharedScene ) ||
+											   ( !entry.scene.IsEmpty( ) && entry.scene != scene ) ) ) ) {
 				continue;
 			}
 			const int prior = Find( entry.path );
@@ -342,11 +352,6 @@ public:
 		if ( !Paths( paths, NULL, group_t::MAPS ) ) {
 			return false;
 		}
-		spool->Flush( );
-		idFileLocal reader( fileSystem->OpenExplicitFileRead( scratch ) );
-		if ( !static_cast<idFile *>( reader ) ) {
-			return false;
-		}
 		const idStr			   source = idStr( "maps/" ) + map.id + ".map";
 		idCrypto::SHA256Stream stream;
 		FingerprintText( stream, "jkx.compile.inputs.1" );
@@ -373,13 +378,13 @@ public:
 			found |= path == source;
 			FingerprintText( stream, path );
 			FingerprintNumber( stream, static_cast<uint32_t>( entry.length ) );
-			if ( reader->Seek( entry.offset, FS_SEEK_SET ) ) {
+			if ( SDL_SeekIO( spool, entry.offset, SDL_IO_SEEK_SET ) != entry.offset ) {
 				return false;
 			}
 			byte block[ 32768 ];
 			for ( int left = entry.length; left > 0; ) {
 				const int size = Min( left, static_cast<int>( sizeof( block ) ) );
-				if ( reader->Read( block, size ) != size ) {
+				if ( SDL_ReadIO( spool, block, size ) != size_t( size ) ) {
 					return false;
 				}
 				stream.Update( block, size );
@@ -461,7 +466,7 @@ public:
 			if ( entries[ target ].scene.IsEmpty( ) && !idStr::Cmpn( to, "maps/", 5 ) ) {
 				idStr id = to + 5;
 				id.StripFileExtension( );
-				if ( FindMap( id, "sp", false ) ) {
+				if ( FindInstalledMap( id ) ) {
 					entries[ target ].scene = id;
 				}
 			}
@@ -575,6 +580,14 @@ static bool TestSceneStore( const char *scratchOSPath ) {
 			return false;
 		}
 		if ( !conflict ) {
+			// A third export after a join shares the inputs, but generates
+			// its own copy for verification before lighting sees the union.
+			if ( !store.SelectScene( "jk3/academy1" ) || store.HasOutput( shared ) ||
+				 !store.HasOutput( "def/base.def" ) || !store.Store( shared, data, 1 ) || !store.SelectScene( NULL ) ||
+				 !store.SelectScene( "jk3/yavin1", true ) || !store.HasOutput( shared ) || !store.SelectScene( NULL ) ||
+				 !store.Paths( paths, NULL, sceneStore_t::group_t::MAPS ) || paths.Num( ) != 3 ) {
+				return false;
+			}
 			const mapEntry_t *map = FindMap( "jk3/yavin1", "sp", false );
 			idStr			  baseline;
 			idStr			  current;
