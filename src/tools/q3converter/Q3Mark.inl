@@ -217,7 +217,7 @@ static bool BuildMarkActor( const char *base, assetSet_t &assets, bool second, i
 	out += va( "\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n\"eye_height\" \"%d\"\n", width, width, width, width,
 			   height, height - 6 );
 	out += va( "\"health\" \"%d\"\n\"turn_rate\" \"%d\"\n\"use_aas\" \"%s\"\n", profile.GetInt( "health", "100" ),
-			   profile.GetInt( "yawSpeed", "90" ), second ? "aas32" : "aas96" );
+			   profile.GetInt( "yawSpeed", "90" ), second ? "aas32" : "aas_mark1" );
 	if ( !profile.FindKey( "health" ) ) {
 		out += "\"npc_default_health\" \"1\"\n";
 	}

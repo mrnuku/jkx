@@ -123,7 +123,7 @@ entityDef outcast_seeker_npc {
 	"run_speed" "500"
 	"turn_rate" "120"
 	"fov" "160"
-	"use_aas" "aas48"
+	"use_aas" "aas_probe"
 }
 
 entityDef academy_seeker_projectile {

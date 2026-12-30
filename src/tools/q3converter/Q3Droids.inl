@@ -243,7 +243,7 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 				}
 				out += va( "\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_speed\" "
 						   "\"%d\"\n\"fly_offset\" \"0\"\n\"fly_bob_strength\" \"0\"\n\"use_aas\" \"%s\"\n",
-						   fields.GetInt( "runSpeed" ), model == "probe" ? "aas_probe" : "aas48" );
+						   fields.GetInt( "runSpeed" ), bottom < 0 ? "aas_probe" : "aas48" );
 				if ( roles[ i ].flashes &&
 					 !DroidMuzzles( assets, root + "model.glm", skeleton, roles[ i ].flashes, out ) ) {
 					return false;

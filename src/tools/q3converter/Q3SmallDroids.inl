@@ -99,12 +99,12 @@ static bool CampaignSeeker( assetSet_t &assets, const idStr &model, idStr &sound
 	out += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"turn_rate\" \"%d\"\n\"fov\" \"%d\"\n",
 			   health ? health : 100, int( !health ), profile.GetInt( "yawSpeed" ), profile.GetInt( "hfov" ) * 2 );
 	out += va( "\"fly_speed\" \"%d\"\n", speed );
-	out +=
-		"\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n"
-		"\"fly_bob_strength\" \"0\"\n\"use_combat_bbox\" \"1\"\n\"can_pickup_weapons\" \"0\"\n\"use_aas\" \"aas48\"\n"
-		"\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" \"effects/jk2/bryar_flash.fx\"\n"
-		"\"fx_seeker_death\" \"effects/jk2/small_explode\"\n"
-		"\"snd_hiss\" \"duelist_droid_seeker_hiss\"\n}\n";
+	out += "\"flying\" \"1\"\n\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n"
+		   "\"fly_bob_strength\" \"0\"\n\"use_combat_bbox\" \"1\"\n\"can_pickup_weapons\" \"0\"\n\"use_aas\" "
+		   "\"aas_probe\"\n"
+		   "\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" \"effects/jk2/bryar_flash.fx\"\n"
+		   "\"fx_seeker_death\" \"effects/jk2/small_explode\"\n"
+		   "\"snd_hiss\" \"duelist_droid_seeker_hiss\"\n}\n";
 	// AI_Seeker explicitly registers this hiss even though snd names remote.
 	sounds += "duelist_droid_seeker_hiss\n{\n";
 	if ( !SmallDroidSound( assets, "sound/chars/seeker/misc/hiss.wav", sounds ) ) {
@@ -152,7 +152,7 @@ bool SmallDroids( assetSet_t &assets, idStr &out ) {
 				   profile.GetInt( "hfov" ) * 2 );
 		if ( remote ) {
 			out += va( "\"fly_speed\" \"%d\"\n", profile.GetInt( "runSpeed" ) );
-			out += "\"use_aas\" \"aas48\"\n\"weapon_attack\" \"bot_laser\"\n\"flying\" \"1\"\n"
+			out += "\"use_aas\" \"aas_probe\"\n\"weapon_attack\" \"bot_laser\"\n\"flying\" \"1\"\n"
 				   "\"fly_pitch_max\" \"0\"\n\"fly_roll_max\" \"0\"\n\"fly_offset\" \"0\"\n\"fly_bob_strength\" \"0\"\n"
 				   "\"def_remote_bolt\" \"academy_remote_bolt\"\n\"snd_remote_hiss\" \"duelist_droid_remote_hiss\"\n"
 				   "\"fx_remote_death\" \"effects/jk2/small_explode\"\n\"fx_probe_muzzle\" "
@@ -240,7 +240,7 @@ static void ExportOutcastRemote( const char *base ) {
 		decl += "\"model\" \"" + model + "\"\n";
 		decl += va( "\"mins\" \"-%d -%d -24\"\n\"maxs\" \"%d %d %d\"\n\"eye_height\" \"%d\"\n\"chest_height\" \"%d\"\n",
 					width, width, width, width, height - 24, height - 28, height / 2 - 24 );
-		decl += "\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"use_aas\" \"aas48\"\n\"weapon_attack\" "
+		decl += "\"team\" \"1\"\n\"use_combat_bbox\" \"1\"\n\"use_aas\" \"aas_probe\"\n\"weapon_attack\" "
 				"\"bot_laser\"\n\"flying\" \"1\"\n";
 		decl += va( "\"health\" \"%d\"\n\"npc_default_health\" \"%d\"\n\"fly_speed\" \"%d\"\n\"turn_rate\" \"%d\"\n",
 					profile.GetInt( "health", "100" ), !profile.FindKey( "health" ), profile.GetInt( "runSpeed" ),

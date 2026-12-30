@@ -9,6 +9,8 @@ def check_droid(game, profiles, name, fields, spawnclass, sabers):
     model = fields["model"]
     if name in ("mouse", "remote_sp", "seeker_npc"):
         assert model.endswith(".lwo") and (game / model).is_file()
+        if name != "mouse":
+            assert fields["flying"] == "1" and fields["use_aas"] == "aas_probe"
         if name == "remote_sp":
             assert fields["def_remote_bolt"] == "academy_remote_bolt"
         elif name == "seeker_npc":
@@ -36,7 +38,7 @@ def check_droid(game, profiles, name, fields, spawnclass, sabers):
         clips += ["walk", "run", "BOTH_TURNON", "BOTH_TURNOFF", "BOTH_A2_TR_BL",
                   "BOTH_A1_BL_TR", "BOTH_A1__L__R", "BOTH_A3__L__R"]
     elif name in ("sentry", "probe", "interrogator"):
-        assert fields["flying"] == "1" and fields["use_aas"] == ("aas_probe" if name == "probe" else "aas48")
+        assert fields["flying"] == "1" and fields["use_aas"] == ("aas48" if name == "sentry" else "aas_probe")
     else:
         assert fields["use_aas"] == "aas32" and fields["can_pickup_weapons"] == "0"
     for clip in clips:

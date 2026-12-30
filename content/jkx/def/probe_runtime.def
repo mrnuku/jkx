@@ -2,6 +2,16 @@ entityDef aas_types_extra {
 	"type1" "aas_probe"
 	"type2" "aas_walker"
 	"type3" "aas_swoop"
+	"type4" "aas_mark1"
+}
+
+// The Mark I stands 120 units tall. The stock aas96 hull ends at 96.
+entityDef aas_mark1 {
+	"inherit" "aas96"
+	"mins" "-36 -36 0"
+	"maxs" "36 36 120"
+	"fileExtension" "aas_mark1"
+	"playerFlood" "0"
 }
 
 entityDef aas_probe {

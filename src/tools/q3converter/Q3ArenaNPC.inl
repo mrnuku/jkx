@@ -785,7 +785,7 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 		fields += va( "\"fly_speed\" \"%d\"\n", profile.GetInt( "runSpeed" ) );
 		fields += "\"fx_probe_muzzle\" \"effects/jk2/bryar_flash.fx\"\n";
 		if ( seeker ) {
-			fields += "\"use_aas\" \"aas48\"\n\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" "
+			fields += "\"use_aas\" \"aas_probe\"\n\"def_seeker_bolt\" \"academy_seeker_projectile\"\n\"fx_muzzle\" "
 					  "\"effects/jk2/bryar_flash.fx\"\n\"fx_seeker_death\" \"effects/jk2/small_explode\"\n";
 		} else if ( model == "sentry" ) {
 			fields +=
@@ -797,9 +797,9 @@ static bool ExportArenaNPC( const char *base, const char *scene, const char *rol
 			if ( !ExportDroidExplosion( assets, death, "explosions/droidexplosion1", true, work, output, owned ) ) {
 				return false;
 			}
-			fields += "\"use_aas\" \"aas48\"\n\"fx_interrogator_death\" \"effects/" + death + "\"\n";
+			fields += "\"use_aas\" \"aas_probe\"\n\"fx_interrogator_death\" \"effects/" + death + "\"\n";
 		} else if ( remote ) {
-			fields += "\"use_aas\" \"aas48\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
+			fields += "\"use_aas\" \"aas_probe\"\n\"def_remote_bolt\" \"remote_droid_bolt\"\n\"fx_droid_death\" "
 					  "\"effects/jk2/small_explode\"\n";
 		} else {
 			const idStr death = idStr( outputNamespace.assets ) + "/" + scene + "_npc_" + role + "_death";
