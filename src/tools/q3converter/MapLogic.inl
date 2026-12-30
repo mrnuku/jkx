@@ -1,0 +1,517 @@
+// Copyright (C) 2026 JKX
+// Compare retail identity and executable links, independently of the compiled world.
+static bool LogicPrefix( const char *s, const char *prefix ) {
+	while ( *prefix ) {
+		if ( tolower( ( unsigned char )*s++ ) != tolower( ( unsigned char )*prefix++ ) )
+			return false;
+	}
+	return true;
+}
+
+static bool LogicEqual( const char *a, const char *b ) {
+	return LogicPrefix( a, b ) && !a[ strlen( b ) ];
+}
+
+#include "MapLogicInput.inl"
+
+// Skip comments and keep string tokens distinct from code. Borrow storage
+// from a single buffer. Punctuation never belongs to an identifier.
+struct logicToken_t {
+	const char *text;
+	bool		quoted;
+};
+
+static bool LogicTokens( char *input, idList<logicToken_t> &tokens, idList<char> &storage ) {
+	tokens.SetGranularity( 4096 );
+	storage.SetNum( 2 * int( strlen( input ) ) + 1 );
+	char *out = storage.Ptr( );
+	for ( char *p = input; *p; ) {
+		if ( isspace( ( unsigned char )*p ) ) {
+			++p;
+			continue;
+		}
+		if ( !strncmp( p, "//", 2 ) ) {
+			p += strcspn( p, "\n" );
+			continue;
+		}
+		if ( !strncmp( p, "/*", 2 ) ) {
+			p = strstr( p + 2, "*/" );
+			if ( !p )
+				return false;
+			p += 2;
+			continue;
+		}
+		if ( tokens.Num( ) >= 4000000 )
+			return false;
+		if ( *p == '"' ) {
+			++p;
+			tokens.Append( logicToken_t{ out, true } );
+			while ( *p && *p != '"' ) {
+				if ( *p == '\\' && ( p[ 1 ] == '"' || p[ 1 ] == '\\' ) )
+					++p;
+				*out++ = *p++;
+			}
+			if ( !*p )
+				return false;
+			++p;
+			*out++ = 0;
+		} else if ( strchr( "(){}.,;=", *p ) ) {
+			const char				*symbols = "(){}.,;=";
+			static const char *const names[] = { "(", ")", "{", "}", ".", ",", ";", "=" };
+			tokens.Append( { names[ strchr( symbols, *p++ ) - symbols ], false } );
+		} else {
+			// A gap is needed to terminate a token before punctuation.
+			char *start = p;
+			while ( *p && !isspace( ( unsigned char )*p ) && !strchr( "\"(){}.,;=", *p ) )
+				++p;
+			if ( start == p )
+				return false;
+			tokens.Append( { out, false } );
+			while ( start < p )
+				*out++ = *start++;
+			*out++ = 0;
+		}
+	}
+	return true;
+}
+
+static bool HasLogicName( const idList<const char *> &names, const char *name ) {
+	for ( int i = 0; i < names.Num( ); ++i )
+		if ( LogicEqual( names[ i ], name ) )
+			return true;
+	return false;
+}
+
+struct logicCall_t {
+	const char *field, *name, *offset;
+};
+
+struct logicIndex_t {
+	idList<const char *> functions, classes, programs;
+	idList<logicCall_t>	 calls;
+	idList<char>		 scriptText, declText;
+
+	bool Read( char *script, char *decl, char *library ) {
+		idList<logicToken_t> tokens;
+		if ( !LogicTokens( decl, tokens, declText ) )
+			return false;
+		for ( int i = 0; i + 1 < tokens.Num( ); ++i )
+			if ( !tokens[ i ].quoted && LogicEqual( tokens[ i ].text, "entityDef" ) )
+				classes.Append( tokens[ i + 1 ].text );
+		tokens.Clear( );
+		if ( !LogicTokens( script, tokens, scriptText ) )
+			return false;
+		for ( int i = 0; i < tokens.Num( ); ++i ) {
+			if ( tokens[ i ].quoted )
+				continue;
+			const char *word = tokens[ i ].text;
+			if ( !strcmp( word, "void" ) && i + 6 < tokens.Num( ) && !strcmp( tokens[ i + 2 ].text, "(" ) &&
+				 !strcmp( tokens[ i + 3 ].text, "entity" ) && !strcmp( tokens[ i + 5 ].text, ")" ) &&
+				 !strcmp( tokens[ i + 6 ].text, "{" ) )
+				functions.Append( tokens[ i + 1 ].text );
+			if ( i + 3 >= tokens.Num( ) || strcmp( tokens[ i + 1 ].text, "(" ) )
+				continue;
+			bool affect = LogicEqual( word, "jkxRouteAffect" ), use = LogicEqual( word, "useNamedTarget" );
+			if ( affect || use ) {
+				const char *where = i + 4 < tokens.Num( ) && tokens[ i + 4 ].quoted ? tokens[ i + 4 ].text : "";
+				calls.Append( logicCall_t{ affect ? "affect" : "use",
+										   tokens[ i + 2 ].quoted ? tokens[ i + 2 ].text : "", where } );
+			} else if ( LogicEqual( word, "jkxSetScriptField" ) && i + 4 < tokens.Num( ) && tokens[ i + 2 ].quoted ) {
+				const char *name = tokens[ i + 4 ].quoted ? tokens[ i + 4 ].text : nullptr;
+				if ( !name || *name )
+					calls.Append( logicCall_t{ "rebind", name ? name : "", tokens[ i + 2 ].text } );
+			}
+		}
+		while ( *library ) {
+			char *next = library + strcspn( library, "\r\n" );
+			if ( *next )
+				*next++ = 0;
+			if ( *library )
+				programs.Append( library );
+			library = next;
+		}
+		return true;
+	}
+
+	bool Linked( const char *name ) const {
+		return *name && HasLogicName( functions, LogicPrefix( name, "jk3::" ) ? name + 5 : name );
+	}
+
+	bool Available( const char *title, const char *name ) const {
+		if ( LogicPrefix( name, "scripts/" ) )
+			name += 8;
+		size_t len = strlen( name );
+		if ( len >= 4 && LogicEqual( name + len - 4, ".ibi" ) )
+			len -= 4;
+		char path[ 1024 ];
+		int	 n = snprintf( path, sizeof( path ), "scripts/%s/%.*s.script", title, int( len ), name );
+		if ( n < 0 || size_t( n ) >= sizeof( path ) )
+			return false;
+		for ( char *p = path; *p; ++p )
+			if ( *p == '\\' )
+				*p = '/';
+		return HasLogicName( programs, path );
+	}
+};
+
+struct logicSlot_t {
+	const char *source, *key, *alternate, *vehicle;
+};
+
+static const logicSlot_t logicSlots[] = { { "spawnscript", "spawn_function", "script_init", "vehicle_spawn_function" },
+										  { "usescript", "actor_use_function", "function", "mover_use_function" },
+										  { "awakescript", "awakescript" },
+										  { "angerscript", "anger_function" },
+										  { "attackscript", "attack_function" },
+										  { "victoryscript", "victory_function" },
+										  { "lostenemyscript", "lostenemyscript" },
+										  { "painscript", "actor_pain_function", "pain_function" },
+										  { "fleescript", "fleescript" },
+										  { "deathscript", "death_function", "vehicle_death_function" },
+										  { "delayscript", "delayed_function" },
+										  { "blockedscript", "blocked_function" },
+										  { "ffirescript", "ffire_function" },
+										  { "ffdeathscript", "ffdeath_function" },
+										  { "mindtrickscript", "mindtrick_function" } };
+
+static bool ScriptValue( const char *value ) {
+	return *value && !LogicEqual( value, "none" ) && !LogicEqual( value, "null" ) && !LogicEqual( value, "default" );
+}
+
+class logicAudit_t {
+	const char					*title, *map;
+	FILE						*report;
+	const logicIndex_t			&index;
+	const idList<logicEntity_t> &out;
+	idList<int>					 first, next;
+
+	void Column( const char *value ) const {
+		for ( ; *value; ++value )
+			fputc( ( unsigned char )*value < 32 ? ' ' : *value, report );
+		fputc( '\t', report );
+	}
+
+	void Row( const logicEntity_t &source, const char *field, const char *expected, const char *owner,
+			  const char *binding, const char *status, const char *reason ) const {
+		Column( title );
+		Column( map );
+		fprintf( report, "%d\t", source.id );
+		Column( source.Get( "classname" ) );
+		Column( source.Get( "spawnflags" ) );
+		Column( field );
+		Column( expected );
+		Column( owner );
+		Column( binding );
+		Column( status );
+		Column( LogicEqual( status, "missing" )												? "error"
+				: LogicEqual( status, "unresolved" ) || LogicEqual( status, "unsupported" ) ? "review"
+																							: "info" );
+		fprintf( report, "%s\n", reason );
+	}
+
+	const char *Get( int id, const char *field ) const {
+		for ( int i = first[ id ]; i >= 0; i = next[ i ] ) {
+			const char *s = out[ i ].Get( field );
+			if ( *s )
+				return s;
+		}
+		return "";
+	}
+
+	void Entity( const logicEntity_t &e ) const {
+		const int	id		= e.id;
+		const char *cls		= e.Get( "classname" );
+		const bool	npc		= LogicPrefix( cls, "NPC_" );
+		const bool	emitted = first[ id ] >= 0;
+		const char *owner	= Get( id, "name" );
+		const char *profile = Get( id, "def_spawn_actor" );
+		if ( *profile && !HasLogicName( index.classes, profile ) )
+			Row( e, "def_spawn_actor", profile, owner, "", "unresolved", "profile absent from provided declarations" );
+		if ( LogicEqual( cls, "target_scriptrunner" ) ) {
+			const char *f	   = Get( id, "function" );
+			bool		linked = index.Linked( f );
+			Row( e, "runner", e.Get( "usescript" ), owner, f, linked ? "matched" : "unresolved",
+				 linked ? "linked entry" : "no verified runner entry" );
+		}
+		bool scripted = false, available = false;
+		for ( const logicSlot_t &slot : logicSlots ) {
+			const char *program = e.Get( slot.source );
+			if ( !ScriptValue( program ) )
+				continue;
+			scripted		   = true;
+			const bool builtin = LogicPrefix( program, "bs_" );
+			const bool exists  = !builtin && index.Available( title, program );
+			available |= exists;
+			const char *f = Get( id, slot.key );
+			if ( !*f && slot.alternate )
+				f = Get( id, slot.alternate );
+			if ( !*f && slot.vehicle )
+				f = Get( id, slot.vehicle );
+			if ( !*f && LogicEqual( slot.source, "usescript" ) )
+				f = Get( id, "call" );
+			if ( builtin && !*f && LogicEqual( slot.source, "spawnscript" ) )
+				f = Get( id, "behavior" );
+			if ( builtin ) {
+				bool retained = LogicEqual( f, program );
+				Row( e, slot.source, program, owner, f, retained ? "builtin" : "unresolved",
+					 retained ? "native behavior" : "behavior owner unverified" );
+			} else if ( *f ) {
+				bool valid = index.Linked( f );
+				Row( e, slot.source, program, owner, f,
+					 valid															   ? "matched"
+					 : LogicPrefix( f, "jk3::icarus_" ) || LogicPrefix( f, "icarus_" ) ? "missing"
+																					   : "unresolved",
+					 valid ? "linked entry" : "callback definition not found" );
+			} else if ( LogicEqual( cls, "waypoint_navgoal" ) && LogicEqual( title, "jk3" ) ) {
+				Row( e, slot.source, program, owner, f, "excluded", "temporary navigation entity" );
+			} else {
+				Row( e, slot.source, program, owner, f,
+					 !exists   ? "external"
+					 : emitted ? "unsupported"
+							   : "unresolved",
+					 !exists   ? "program absent from inventory"
+					 : emitted ? "no executable slot found"
+							   : "no matching source entity" );
+			}
+		}
+		if ( npc ) {
+			static const char *const fields[] = { "npc", "scripted_npc" };
+			for ( const char *field : fields ) {
+				if ( !scripted && LogicEqual( field, "scripted_npc" ) )
+					continue;
+				Row( e, field, e.Get( "NPC_targetname" ), owner, *profile ? profile : Get( id, "classname" ),
+					 emitted ? "matched" : "unresolved", emitted ? "source ID represented" : "no matching source ID" );
+			}
+			if ( scripted && !emitted )
+				Row( e, "unmapped_program", "", "", "", available ? "matched" : "external",
+					 available ? "program present" : "no program identified" );
+		}
+		for ( int i = 1; i <= 16; ++i ) {
+			char key[ 32 ];
+			snprintf( key, sizeof( key ), "source_parm%d", i );
+			const char *expected = e.Get( key + 7 );
+			if ( !*expected )
+				continue;
+			const char *actual = Get( id, key );
+			if ( !*actual )
+				actual = Get( id, key + 7 );
+			bool same = !strcmp( actual, expected );
+			Row( e, key + 7, expected, owner, actual,
+				 same			  ? "matched"
+				 : emitted && npc ? "missing"
+								  : "unresolved",
+				 same ? "retained" : "parameter absent or changed" );
+		}
+	}
+
+	// Treat ordinary target fan-out separately from script alias lookup. A
+	// spawner's targetname can start it without ever naming its child.
+	void Chains( const idList<logicEntity_t> &sources ) const {
+		struct node_t {
+			const char *name;
+			bool		seen;
+		};
+
+		idList<node_t> nodes;
+		idList<int>	   queue;
+		nodes.SetNum( sources.Num( ) );
+		for ( int i = 0; i < sources.Num( ); ++i ) {
+			const auto &e	 = sources[ i ];
+			const char *name = e.Get( "targetname" );
+			const char *cls	 = e.Get( "classname" );
+			bool root = !*name || LogicPrefix( cls, "trigger_" ) || LogicEqual( cls, "worldspawn" ) ||
+						LogicPrefix( cls, "info_player" ) ||
+						( !LogicPrefix( cls, "NPC_" ) && *e.Get( "spawnscript" ) ) || LogicPrefix( cls, "func_button" );
+			nodes[ i ] = { name, root };
+			if ( root )
+				queue.Append( i );
+		}
+		for ( int i = 0; i < index.calls.Num( ); ++i ) {
+			const auto &call		= index.calls[ i ];
+			bool		affect		= LogicEqual( call.field, "affect" );
+			bool		rebind		= LogicEqual( call.field, "rebind" );
+			const char *owner		= "";
+			int			found		= 0;
+			bool		conditional = false;
+			if ( !rebind && *call.name ) {
+				for ( int j = 0; j < out.Num( ); ++j ) {
+					const auto &o		= out[ j ];
+					const char *alias	= o.Get( "spawn_actor_alias" );
+					bool		spawner = affect && LogicEqual( alias, call.name );
+					bool		match = affect ? spawner || LogicEqual( o.Get( "source_script_targetname" ), call.name )
+											   : LogicEqual( o.Get( "source_targetname" ), call.name );
+					if ( !match )
+						continue;
+					++found;
+					owner = o.Get( "name" );
+					conditional |= spawner && !LogicEqual( o.Get( "spawn_on_start" ), "1" );
+					if ( !affect && o.id >= 0 && o.id < nodes.Num( ) && !nodes[ o.id ].seen ) {
+						nodes[ o.id ].seen = true;
+						queue.Append( o.id );
+					}
+				}
+			}
+			bool player = affect && LogicEqual( call.name, LogicEqual( title, "jk2" ) ? "kyle" : "player" );
+			// USE broadcasts to the whole target set. AFFECT addresses a single actor.
+			bool		  ok = rebind ? index.Linked( call.name ) : affect ? found == 1 && !conditional : found > 0;
+			logicEntity_t script;
+			const logicEntity_t *source = &script;
+			if ( LogicPrefix( call.offset, "runner_" ) && isdigit( ( unsigned char )call.offset[ 7 ] ) ) {
+				long id = strtol( call.offset + 7, nullptr, 10 );
+				if ( id >= 0 && id < sources.Num( ) )
+					source = &sources[ int( id ) ];
+			}
+			Row( *source, call.field, call.name, owner, call.offset,
+				 player ? "builtin"
+				 : ok	? "matched"
+						: "unresolved",
+				 player		   ? "local player"
+				 : ok		   ? "static reference"
+				 : !*call.name ? "dynamic expression"
+				 : rebind	   ? "check late assignment"
+				 : conditional ? "triggered receiver requires ordering check"
+				 : found > 1   ? "multiple owners"
+							   : "no explicit receiver" );
+		}
+		// Traverse possible edges, including conditional and death targets.
+		// Unreached nodes may still have a dynamic use or a class-specific root.
+		static const char *const edges[] = { "target",	   "target2",	  "target3",	"target4",	  "NPC_target",
+											 "opentarget", "closetarget", "paintarget", "deathtarget" };
+		for ( int q = 0; q < queue.Num( ); ++q ) {
+			int i = queue[ q ];
+			for ( const char *field : edges ) {
+				const char *target = sources[ i ].Get( field );
+				if ( !*target )
+					continue;
+				for ( int j = 0; j < nodes.Num( ); ++j )
+					if ( !nodes[ j ].seen && LogicEqual( nodes[ j ].name, target ) ) {
+						nodes[ j ].seen = true;
+						queue.Append( j );
+					}
+			}
+		}
+		for ( int i = 0; i < sources.Num( ); ++i ) {
+			const auto &e		 = sources[ i ];
+			const char *cls		 = e.Get( "classname" );
+			bool		trigger	 = LogicPrefix( cls, "trigger_" );
+			bool		dispatch = trigger || LogicPrefix( cls, "target_" ) || LogicPrefix( cls, "func_" );
+			if ( !nodes[ i ].seen && ( dispatch || LogicPrefix( cls, "NPC_" ) ) )
+				Row( e, "reachability", nodes[ i ].name, Get( i, "name" ), "", "unresolved", "no static entry path" );
+			if ( !dispatch )
+				continue;
+			const char *target = e.Get( "target" );
+			if ( !*target ) {
+				if ( trigger && !*e.Get( "usescript" ) &&
+					 ( LogicEqual( cls, "trigger_once" ) || LogicEqual( cls, "trigger_multiple" ) ) )
+					Row( e, "target", "", Get( i, "name" ), "", "unresolved", "trigger without target or use script" );
+				continue;
+			}
+			if ( LogicEqual( cls, "target_level_change" ) )
+				continue;
+			bool present = false;
+			for ( int j = 0; j < out.Num( ); ++j )
+				if ( LogicEqual( out[ j ].Get( "source_targetname" ), target ) ) {
+					present = true;
+					break;
+				}
+			const char *actual = Get( i, "source_target" );
+			if ( !*actual )
+				actual = Get( i, "target" );
+			bool ok = present && LogicEqual( actual, target );
+			Row( e, "target", target, Get( i, "name" ), actual, ok ? "matched" : "unresolved",
+				 ok			? "target edge"
+				 : !present ? "no explicit destination"
+							: "check translated edge" );
+		}
+	}
+
+public:
+	logicAudit_t( const char *t, const char *m, FILE *f, const logicIndex_t &symbols,
+				  const idList<logicEntity_t> &entities )
+		: title( t ), map( m ), report( f ), index( symbols ), out( entities ) {
+	}
+
+	bool Run( const idList<logicEntity_t> &sources ) {
+		first.SetNum( sources.Num( ) );
+		next.SetNum( out.Num( ) );
+		for ( int i = 0; i < first.Num( ); ++i )
+			first[ i ] = -1;
+		for ( int i = out.Num( ) - 1; i >= 0; --i ) {
+			int id = out[ i ].id;
+			if ( id < 0 || id >= first.Num( ) )
+				continue;
+			next[ i ]	= first[ id ];
+			first[ id ] = i;
+		}
+		fputs( "title\tmap\tentity\tclass\tflags\tfield\texpected\towner\tbinding\tstatus\tseverity\treason\n",
+			   report );
+		for ( int i = 0; i < sources.Num( ); ++i ) {
+			Entity( sources[ i ] );
+			const char *alias = sources[ i ].Get( "NPC_targetname" );
+			if ( first[ i ] >= 0 || !*alias || !LogicPrefix( sources[ i ].Get( "classname" ), "NPC_" ) )
+				continue;
+			bool scripted = false;
+			for ( const auto &slot : logicSlots )
+				if ( ScriptValue( sources[ i ].Get( slot.source ) ) ) {
+					scripted = true;
+					break;
+				}
+			if ( !scripted )
+				continue;
+			bool expected = false;
+			for ( int k = 0; k < index.calls.Num( ); ++k ) {
+				const auto &call = index.calls[ k ];
+				if ( LogicEqual( call.field, "affect" ) && LogicEqual( call.name, alias ) ) {
+					expected = true;
+					break;
+				}
+			}
+			if ( !expected )
+				continue;
+			bool alternative = false;
+			for ( int j = 0; j < out.Num( ); ++j ) {
+				if ( LogicEqual( alias, out[ j ].Get( "source_targetname" ) ) ||
+					 LogicEqual( alias, out[ j ].Get( "source_script_targetname" ) ) ||
+					 LogicEqual( alias, out[ j ].Get( "spawn_actor_alias" ) ) ) {
+					alternative = true;
+					break;
+				}
+			}
+			if ( !alternative && !LogicEqual( alias, "kyle" ) && !LogicEqual( alias, "player" ) )
+				Row( sources[ i ], "unmapped_affect", alias, "", "", "unresolved",
+					 "literal script reference without an exported alias" );
+		}
+		Chains( sources );
+		return !ferror( report );
+	}
+};
+
+static int ValidateLogic( char **argv ) {
+	bspSettings_t limits;
+	limits.maximumReferences = 1000000000;
+	bspView_t			  bsp;
+	idList<char>		  data, map, script, library, decl, storage;
+	idList<logicEntity_t> sources, outputs;
+	if ( !Load( argv[ 4 ], data, 256 << 20 ) ||
+		 !bsp.Open( reinterpret_cast<const unsigned char *>( data.Ptr( ) ), data.Num( ) - 1, limits ) )
+		return Fail( "bad logic BSP", argv[ 4 ] );
+	if ( !Load( argv[ 5 ], map, 256 << 20 ) || !ReadLogicEntities( bsp, map.Ptr( ), sources, outputs, storage ) )
+		return Fail( "invalid entity data", argv[ 5 ] );
+	if ( !strcmp( argv[ 6 ], "-" ) )
+		script.Append( 0 );
+	else if ( !Load( argv[ 6 ], script, 64 << 20 ) )
+		return Fail( "invalid script", argv[ 6 ] );
+	if ( !Load( argv[ 7 ], library, 16 << 20 ) )
+		return Fail( "missing script inventory", argv[ 7 ] );
+	if ( !Load( argv[ 9 ], decl, 64 << 20 ) )
+		return Fail( "missing declarations", argv[ 9 ] );
+	logicIndex_t index;
+	if ( !index.Read( script.Ptr( ), decl.Ptr( ), library.Ptr( ) ) )
+		return Fail( "invalid declarations or script", argv[ 6 ] );
+	FILE *report = fopen( argv[ 8 ], "wb" );
+	if ( !report )
+		return Fail( "cannot open logic report", argv[ 8 ] );
+	logicAudit_t audit( argv[ 2 ], argv[ 3 ], report, index, outputs );
+	bool		 ok = audit.Run( sources );
+	return fclose( report ) == 0 && ok ? 0 : Fail( "cannot write logic report", argv[ 8 ] );
+}

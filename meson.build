@@ -322,7 +322,8 @@ if build_engine
   validator_args = meson.get_compiler('cpp').get_argument_syntax() == 'msvc' ? ['/FI' + validator_support] : ['-include', validator_support]
   executable('mapvalidator',
     files('src/tools/q3converter/MapValidator.cpp', 'src/tools/q3converter/MapCoverage.cpp',
-          'src/tools/q3converter/MapOwnership.cpp', 'src/tools/q3converter/Q3Bsp.cpp'),
+          'src/tools/q3converter/MapOwnership.cpp', 'src/tools/q3converter/Q3Bsp.cpp',
+          'src/tools/q3converter/Q3Entities.cpp'),
     include_directories: root_include_dir, cpp_args: validator_args,
     build_by_default: false, install: false)
   if get_option('build_native_tests')

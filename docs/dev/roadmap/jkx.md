@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0–IB11 planned under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0 complete, IB1–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -33,7 +33,7 @@ These are investigation counts. Alternate representations, skill filters
 and entities consumed during retail loading can explain missing IDs.
 Of the unmatched records, 135 Outcast and 54 Academy NPCs have a literal
 `AFFECT` reference without a corresponding exported target or actor alias.
-Trace those first. Recompute the baseline in IB0 before assigning defects.
+Trace those first. The IB0 native pass reproduced these counts.
 Commit `3c00198878` corrected automatic NPC registration before opening
 triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 
@@ -41,7 +41,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 
 | Stage | Depends on | Work and acceptance |
 |---|---|---|
-| IB0 | Existing exports | Add the logical entity pass below to native `mapvalidator`. Inventory both titles, reproduce or explain the survey counts and group findings by cause and affected maps. |
+| IB0 | Existing exports | Complete. Native logical validation established the two-title baseline and grouped findings by map, field, class and status. |
 | IB1 | IB0 | Route eligible exits and Academy mission confirmation through first-use preparation. Remove the Kejim Base milestone stop and fixed exit IDs. Verify cold and cached travel from Post to Base to Artus Mine and Yavin1 to Yavin1b to Academy1. Preserve destination policy, spawn targets, inventory and real failure handling. |
 | IB2 | IB0 | Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
 | IB3 | IB2 | Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
@@ -55,6 +55,18 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB11 | IB10 | Load every scripted map in isolated Vulkan sessions. Exercise representative trigger chains, companion movement, cinematics, combat callbacks, interruption, save/load and cold campaign travel in both games. Record structural, compilation and live evidence separately. |
 
 ### Logical entity validation in mapvalidator
+
+IB0 evidence on the pre-IB1 installed banks: all 46 JK2 and 57 JK3
+catalog entries read successfully. The 25 and 36 linked scripts respectively
+reproduced the table above. Six Outcast runners lack a verified function.
+Four Academy runners lack an exported identity (T1 Sour and T2 Rogue).
+The largest missing scripted actor groups are NS Starpad (111), Bespin
+Streets (99), T2 Rancor (39) and T1 Surprise (33). Start IB2 there.
+Review the 251 Academy spawn profile lookups absent from the supplied
+declarations during IB2 and IB5. Loose Kejim Post and Yavin1b field/status
+counts matched the packed reports. Five synthetic cases covered actor
+ordering, missing callbacks, built-in behavior, skill flags, lost parameters,
+brush skipping and target chains. See [commands and report semantics](../jkx-mapvalidator.md#logical-entities-and-icarus).
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,

@@ -2,6 +2,7 @@
 // Offline comparison of Raven world faces with their compiled render triangles.
 #include "MapCoverage.h"
 #include "MapOwnership.h"
+#include "Q3Entities.h"
 #include "RavenFlags.h"
 #include <ctype.h>
 #include <errno.h>
@@ -507,7 +508,16 @@ int CheckMaterials( const char *map, const char *proc ) {
 	return missing ? 1 : 0;
 }
 
+#include "MapLogic.inl"
+
 int Validate( int argc, char **argv ) {
+	if ( argc > 1 && !strcmp( argv[ 1 ], "--logic" ) ) {
+		if ( argc == 10 )
+			return ValidateLogic( argv );
+		fprintf( stderr, "Usage: mapvalidator --logic title mapname source.bsp export.map linked.script|- programs.txt "
+						 "report.tsv declarations.def\n" );
+		return 2;
+	}
 	if ( argc == 4 && !strcmp( argv[ 1 ], "--materials" ) )
 		return CheckMaterials( argv[ 2 ], argv[ 3 ] );
 	const char *tree = nullptr;

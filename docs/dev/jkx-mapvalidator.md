@@ -1,4 +1,56 @@
-# Checking JKX world surfaces
+# Checking JKX maps
+
+## Logical entities and ICARUS
+
+Build the same native `mapvalidator` target used for surface checks. Run
+the logic pass against the winning BSP from each retail installation and
+either loose exports or generated banks. It does not read a PROC, bake,
+compile, launch the game or modify the exports.
+
+```text
+python tools/build/meson_setup.py compile -C builddir mapvalidator
+python tools/tests/jkx_map_logic.py builddir/mapvalidator.exe
+python tools/jkx/mapvalidator.py --logic --jk2 "<Outcast GameData/base>" --jk3 "<Academy GameData/base>" --packs "<content/jkx>" --output .tmp/logic-packed
+python tools/jkx/mapvalidator.py --logic --jk3 "<Academy GameData/base>" --stage .install/jkx --output .tmp/logic-loose jk3/yavin1b
+```
+
+The runner collects declaration files and program paths once per title.
+If the generated pack directory lacks the project pack, it uses
+`.install/jkx/jkx.pk4` when available. Check the input list in `report.md`
+before comparing runs. The direct invocation is
+
+```text
+mapvalidator --logic jk3 yavin1b source.bsp export.map linked.script programs.txt report.tsv declarations.def
+```
+
+Use `-` for a map without a linked script. Supply the program inventory
+as one path per line, e.g. `scripts/jk3/yavin1/roshspawn.script`, and the
+concatenated entity definitions as the last input.
+
+Compare `summary.json` by title, class, field and status. Drill down to
+the per-map TSV using title, map, source entity ID, field and expected
+name. For repeated script calls also compare the source location in
+`binding`. ID -1 denotes a call without an identified source entity.
+Rows overlap. In particular `scripted_npc` is a subset of `npc`,
+`unmapped_program` checks inventory availability for missing scripted
+entities and `unmapped_affect` checks their literal receiver references.
+
+- `matched` means the specific static check succeeded. An NPC identity
+  match does not assert that every callback ran or that the right actor
+  was present on a particular frame.
+- `missing` flags a broken generated callback reference or a lost NPC
+  parameter. `unsupported` means a program exists without a recognized
+  executable slot. `external` means the supplied inventory lacks that program.
+- `builtin` and `excluded` distinguish native behavior or player aliases
+  and known temporary entities. `unresolved` requires review. The traversal
+  follows potential source edges from startup, touch, use and scripted
+  roots. It cannot prove dynamic target selection, skill eligibility,
+  conditional ordering or lifetime. Verify those in the game.
+
+The command fails on invalid inputs or report errors. Findings are data
+for review and comparison, not process failures.
+
+## World surfaces
 
 Build the standalone native tool alongside the converter. The audit reads loose
 maps and text version 4 PROCs from `.install/jkx/maps`. It never launches JKX,
