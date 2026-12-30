@@ -5544,7 +5544,7 @@ static void TestEncounterSources( ) {
 										 "default_imperial",
 										 title ? "outcast_storm_pair" : "academy_storm_pair" };
 		for ( const char *role : protectedRoles ) {
-			Check( EncounterRole( role, settings.academyScene ) == encounterRole_t::Protected,
+			Check( jkx::EncounterRole( role, settings.academyScene ) == jkx::encounterRole_t::Protected,
 				   "protected encounter profile" );
 		}
 	}
