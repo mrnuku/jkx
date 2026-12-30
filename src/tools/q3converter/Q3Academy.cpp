@@ -2069,6 +2069,11 @@ static bool CastRoot( const entityView_t &entities, int index ) {
 
 static bool CastReceiver( const entityView_t &entities, int index ) {
 	const entityString_t *type = entities.LastField( index, "classname" );
+	// A model-local BOTH_CIN_* is unrelated to the same name on the
+	// humanoid bank. BindRigAnimations owns those clips and frame cues.
+	if ( type && AcademyCastRig( entities, *type, index ) ) {
+		return false;
+	}
 	float				  flags;
 	bool				  found;
 	return type && ( entities.Equal( *type, "NPC_Player" ) ||
@@ -2489,7 +2494,7 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 	const bool	mech	 = outcast && !idStr::Icmp( model, "galak_mech" );
 	const bool	protocol = !idStr::Icmp( model, "protocol" );
 	if ( !ReadLibrary( mesh, clips, root, &counts, &first ) ||
-		 ( !mech && !protocol && !BindClip( output, "idle", clips.GetString( idle ) ) ) ) {
+		 ( idle && !mech && !protocol && !BindClip( output, "idle", clips.GetString( idle ) ) ) ) {
 		return false;
 	}
 	idDict upper;
@@ -2497,7 +2502,7 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 	if ( cinematic || mech || protocol || !idStr::Icmp( model, "atst" ) || !idStr::Icmp( model, "tauntaun" ) ) {
 		const idStr				 path = va( "models/players/%s/%s.cfg", model, outcast ? "animsounds" : "animevents" );
 		idList<animationSound_t> sounds;
-		if ( !ReadAnimationSounds( assets, path, sounds, outcast ) || !sounds.Num( ) ) {
+		if ( !ReadAnimationSounds( assets, path, sounds, outcast, false, NULL, NULL, cinematic ) || !sounds.Num( ) ) {
 			return false;
 		}
 		idStr shaders;
@@ -2520,6 +2525,9 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 			}
 			seen.Set( cue.shader, model );
 			shaders += cue.shader + "\n{\n";
+			if ( cue.distant ) {
+				shaders += "minDistance 160\nmaxDistance 2400\n";
+			}
 			for ( int n = cue.first; n <= cue.last; ++n ) {
 				idStr source;
 				idStr sample;
@@ -2538,15 +2546,6 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 
 	// Retain the five original aliases in saved animation order. The
 	// corrected walking and running clips still sample the same GLA frames.
-	static const struct {
-		const char *alias;
-		const char *clip;
-	} mechAliases[] = { { "idle", "BOTH_STAND1" },
-						{ "walk", "BOTH_WALK1" },
-						{ "run", "BOTH_RUN1" },
-						{ "pain", "BOTH_PAIN1" },
-						{ "death", "BOTH_DEATH1" } };
-
 	const int aliases = mech || protocol ? sizeof( mechAliases ) / sizeof( mechAliases[ 0 ] ) : 0;
 	for ( int i = 0; i < aliases + clips.GetNumKeyVals( ); ++i ) {
 		const bool	alias	= i < aliases;

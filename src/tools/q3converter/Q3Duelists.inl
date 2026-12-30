@@ -694,8 +694,8 @@ static idStr AcademyAppearanceMesh( idDict &models, const idStr &key, const char
 	return models.GetString( key );
 }
 
-// A cinematic-only rig has no combat locomotion. Use its own ROOT pose
-// and clip table, including model-local BOTH_CIN_* and frame sounds.
+// A cinematic-only rig has no combat locomotion. A prop with only one
+// scripted sequence stays in the bind pose until ICARUS requests it.
 static bool CastRigProfiles( assetSet_t &assets, const idList<assetReference_t> &sources, bool plan, idStr &out ) {
 	idDict seen;
 	for ( const castRig_t &rig : castRigs ) {
@@ -716,10 +716,14 @@ static bool CastRigProfiles( assetSet_t &assets, const idList<assetReference_t> 
 				   mesh + "\n";
 			continue;
 		}
-		out += "model " + mesh + "_model {\nmesh models/jk3/" + mesh +
-			   ".md5mesh\noffset ( 0 0 24 )\n"
-			   "channel torso ( *upper_lumbar )\nchannel legs ( *model_root -*upper_lumbar )\n";
-		if ( !BindRigAnimations( assets, model, mesh, "ROOT", false, seen, out, true ) ) {
+		out += "model " + mesh + "_model {\nmesh models/jk3/" + mesh + ".md5mesh\noffset ( 0 0 24 )\n";
+		if ( rig.idle ) {
+			out += "channel torso ( *upper_lumbar )\nchannel legs ( *model_root -*upper_lumbar )\n";
+		} else {
+			// SET_ANIM_BOTH uses the torso alone on unsplit rigs.
+			out += "channel torso ( *model_root )\n";
+		}
+		if ( !BindRigAnimations( assets, model, mesh, rig.idle, false, seen, out, true ) ) {
 			return false;
 		}
 		out += va( "}\nentityDef academy_%s\n{\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n"

@@ -640,6 +640,26 @@ static bool StageItemModels( publication_t &transaction, productIndex_t &index, 
 	return true;
 }
 
+// The mech uses its own GLA. Match the named locomotion rates used by
+// the standalone exporter while retaining the whole library for ICARUS.
+static bool ExportInstalledGalakMech( const char *base, assetSet_t &assets, sceneStore_t &store ) {
+	const char *mesh = "models/players/galak_mech/model.glm";
+	const char *rig	 = "models/players/galak_mech/galak_mech.gla";
+	ExportSkeletal( base, mesh, rig, "galak_mech", NULL, NULL, "models/players/galak_mech/model_default.skin", 0.0f,
+					true );
+	if ( !store.HasOutput( "models/jk2/galak_mech.md5mesh" ) || !store.HasOutput( "models/jk2/galak_mech.q3anims" ) ) {
+		return false;
+	}
+	for ( const mechAlias_t &alias : mechAliases ) {
+		const idStr stem = idStr( "galak_mech_" ) + alias.alias;
+		ExportSkeletal( base, mesh, rig, stem, NULL, alias.clip, NULL, alias.speed );
+		if ( !store.HasOutput( "models/jk2/" + stem + ".md5anim" ) ) {
+			return false;
+		}
+	}
+	return ExportGalakMech( assets ) && store.PromoteCampaign( false );
+}
+
 // Mount::Spawn reads the title's walker tags even for an unoccupied
 // NPC_Droid_ATST. Resolve the rig and its clip library before the bindings.
 static bool ExportInstalledVehicles( const char *base, assetSet_t &assets, sceneStore_t &store ) {
@@ -822,9 +842,10 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		}
 		context.recipe		  = &context;
 		const bool exported =
-			( !install ||
-			  ( ExportInstalledSkies( assets, store ) && CampaignLibrary( assets ).Export( assets, true ) &&
-				ExportInstalledVehicles( base, assets, store ) && ExportInstalledEffects( base, assets ) ) ) &&
+			( !install || ( ExportInstalledSkies( assets, store ) && CampaignLibrary( assets ).Export( assets, true ) &&
+							ExportInstalledVehicles( base, assets, store ) &&
+							( context.recipeAcademy || ExportInstalledGalakMech( base, assets, store ) ) &&
+							ExportInstalledEffects( base, assets ) ) ) &&
 			( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
 			jkxSetup::ExportCampaign( title, base, store ) &&
 			( !install || ExportExperimentalScenes( store, title, base ) );

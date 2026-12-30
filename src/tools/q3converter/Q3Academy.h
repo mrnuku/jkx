@@ -51,6 +51,18 @@ void ShockRippleStages( idStr &materials, const idStr &path );
 bool ExportBossEffects( assetSet_t &assets, bool academy, idStr &definitions );
 bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output );
 bool BindProtocolRig( assetSet_t &assets, const idStr &mesh, bool outcast, idDict &seen, idStr &out );
+
+struct mechAlias_t {
+	const char *alias;
+	const char *clip;
+	float		speed;
+};
+
+inline constexpr mechAlias_t mechAliases[] = { { "idle", "BOTH_STAND1", 0 },
+											   { "walk", "BOTH_WALK1", 45 },
+											   { "run", "BOTH_RUN1", 150 },
+											   { "pain", "BOTH_PAIN1", 0 },
+											   { "death", "BOTH_DEATH1", 0 } };
 bool ExportGalakMech( assetSet_t &assets );
 bool ExportLegacyWalker( assetSet_t &assets );
 bool ExportMovementMedia( assetSet_t &assets, bool academy );

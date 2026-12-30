@@ -9,12 +9,25 @@ static const struct academyAppearanceGroup_t {
 								{ "weequay_group", { "weequay", "weequay2", "weequay3", "weequay4" } },
 								{ "storm_pair", { "stormtrooper2", "stormtrooper" } } };
 
-// SP_NPC_Ragnos sets the NPC type unconditionally. These roles keep
-// their model's own animation.cfg even in scenes with a humanoid bank.
+// SP_NPC_Ragnos sets the NPC type unconditionally. SP_NPC_spawner reads
+// NPC_type instead. Both retain their own animation.cfg in a humanoid scene.
 static const struct castRig_t {
 	const char *classname;
 	const char *role;
-} castRigs[] = { { "NPC_Ragnos", "ragnos" } };
+	const char *idle;
+} castRigs[] = { { "NPC_Ragnos", "ragnos", "ROOT" }, { "NPC_spawner", "rocks", NULL } };
+
+static const char *AcademyCastRig( const entityView_t &entities, const entityString_t &type, int index ) {
+	const bool			  generic = entities.Equal( type, "NPC_spawner" );
+	const entityString_t *profile = generic && index >= 0 ? entities.LastField( index, "NPC_type" ) : NULL;
+	for ( const castRig_t &rig : castRigs ) {
+		if ( entities.Equal( type, rig.classname ) &&
+			 ( !generic || ( profile && entities.Equal( *profile, rig.role ) ) ) ) {
+			return rig.role;
+		}
+	}
+	return NULL;
+}
 
 // SP_NPC_Jedi uses RANDOM before MASTER before TRAINER. The unflagged
 // spawner chooses Jedi or Jedi2 at runtime. Keep that choice on the spawner.
@@ -54,10 +67,8 @@ static const char *AcademyCastRole( const entityView_t &entities, const entitySt
 	}
 	// Only a scene with its own animation library exports these definitions.
 	if ( library ) {
-		for ( const castRig_t &rig : castRigs ) {
-			if ( entities.Equal( type, rig.classname ) ) {
-				return rig.role;
-			}
+		if ( const char *rig = AcademyCastRig( entities, type, index ) ) {
+			return rig;
 		}
 		if ( entities.Equal( type, "NPC_Kyle" ) ) {
 			return "kyle";

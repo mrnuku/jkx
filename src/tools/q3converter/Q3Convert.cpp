@@ -2772,8 +2772,9 @@ static bool ReadCampaignInfantry( const entityView_t &entities, int index, bool 
 	if ( stormOfficerAlias ) {
 		runner.actorSpawnFlags |= 1;
 	}
-	if ( !hasRunnerOrigin || ( !duelist && ( runner.actorSpawnFlags & 32 ) ) ||
-		 !RunnerText( entities, index, "NPC_type", authored, sizeof( authored ) ) ||
+	// SP_NPC_Stormtrooper still chooses a regular infantry profile for
+	// SFB_CINEMATIC. NPC_SetMiscDefaultData sets its initial behavior.
+	if ( !hasRunnerOrigin || !RunnerText( entities, index, "NPC_type", authored, sizeof( authored ) ) ||
 		 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 		 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 		common->Warning( "jkxQ3Convert: deferred Outcast actor %d with unsupported spawner fields", index );
@@ -3331,6 +3332,9 @@ static outcastCast_t OutcastCast( const entityView_t &entities, int index, const
 	if ( generic ? entities.Equal( *npc, "monmothma" ) : entities.Equal( type, "NPC_MonMothma" ) ) {
 		return CAST_MOTHMA;
 	}
+	if ( generic && entities.Equal( *npc, "galak_mech" ) ) {
+		return CAST_GALAK_MECH;
+	}
 	const bool jan		= generic ? entities.Equal( *npc, "jan" ) : entities.Equal( type, "NPC_Jan" );
 	const bool galak	= generic ? entities.Equal( *npc, "galak" ) : entities.Equal( type, "NPC_Galak" );
 	const bool imperial = generic ? entities.Equal( *npc, "imperial" ) : entities.Equal( type, "NPC_Imperial" );
@@ -3341,11 +3345,14 @@ static outcastCast_t OutcastCast( const entityView_t &entities, int index, const
 		return CAST_NONE;
 	}
 	const int flags = found ? int( value ) : 0;
+	if ( galak && !generic && ( flags & 1 ) ) {
+		return CAST_GALAK_MECH;
+	}
 	if ( !( flags & 32 ) ) {
 		return CAST_NONE;
 	}
 	if ( galak ) {
-		return generic || !( flags & 1 ) ? CAST_GALAK : CAST_NONE;
+		return CAST_GALAK;
 	}
 	// A solid Jan or officer can start in BS_CINEMATIC and enter combat later.
 	if ( !( flags & 64 ) ) {
@@ -4567,6 +4574,17 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 }
 
 campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
+	if ( cast == CAST_GALAK_MECH ) {
+		// SP_NPC_Galak uses the same mech for the cinematic and the fight.
+		// Leave the cockpit and shield selection to jkxGalakMech::Spawn.
+		if ( !input.hasRunnerOrigin || !ReadOutcastSpawnerFields( input.entities, input.index, "galak_mech", runner ) ||
+			 fileSystem->ReadFile( "def/jk2_galak_mech.def", NULL ) <= 0 ) {
+			common->Warning( "jkxQ3Convert: missing Galak Mech binding for source entity %d", input.index );
+			return STEP_ERROR;
+		}
+		scene.runners.entries.Append( runner );
+		return STEP_DONE;
+	}
 	if ( cast != CAST_NONE ) {
 		bool found;
 		if ( !input.hasRunnerOrigin ||
@@ -10519,8 +10537,26 @@ static const outcastCastClips_t *OutcastCastClips( const char *base ) {
 		}
 		for ( int j = 0; j < entities.Count( ); ++j ) {
 			const entityString_t *type = entities.LastField( j, "classname" );
-			const outcastCast_t	  role = type ? OutcastCast( entities, j, *type ) : CAST_NONE;
-			if ( role == CAST_NONE ) {
+			outcastCast_t		  role = type ? OutcastCast( entities, j, *type ) : CAST_NONE;
+			// A solid soldier can begin in BS_CINEMATIC. Its normal model
+			// still needs the poses requested through NPC_targetname.
+			if ( type && entities.Equal( *type, "NPC_Stormtrooper" ) ) {
+				float flags;
+				bool  found;
+				if ( entities.Scalar( j, "spawnflags", flags, found ) && found && flags >= 0 && flags <= 65535 &&
+					 ( int( flags ) & 32 ) ) {
+					role = CAST_STORMTROOPER;
+				}
+			}
+			// SP_NPC_MorganKatarn uses the normal neutral humanoid spawner.
+			// The mech instead receives its complete non-humanoid rig bank.
+			const entityString_t *npc =
+				type && entities.Equal( *type, "NPC_spawner" ) ? entities.LastField( j, "NPC_type" ) : NULL;
+			if ( type && ( entities.Equal( *type, "NPC_MorganKatarn" ) ||
+						   ( npc && entities.Equal( *npc, outcastMorgan[ 0 ] ) ) ) ) {
+				role = CAST_MORGAN;
+			}
+			if ( role == CAST_NONE || role == CAST_GALAK_MECH ) {
 				continue;
 			}
 			scriptClips_t scan( assets, false, NULL );
@@ -10532,6 +10568,22 @@ static const outcastCastClips_t *OutcastCastClips( const char *base ) {
 	}
 	bank.ready = true;
 	return &bank;
+}
+
+// Explicit aliases own frame commands and take precedence over script requests.
+static void BindOutcastScriptPoses( idStr &body, const idStr &stem, const idDict &paths, const idStrList &requested ) {
+	for ( int i = 0; i < requested.Num( ); ++i ) {
+		const char *clip = requested[ i ].c_str( );
+		if ( body.Find( va( "\nanim %s ", clip ), false ) >= 0 ) {
+			continue;
+		}
+		const char *path = paths.GetString( clip );
+		if ( !*path || fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "jkxQ3Convert: %s has no scripted animation %s", stem.c_str( ), clip );
+			continue;
+		}
+		body += va( "anim %s \"%s\"\n", clip, path );
+	}
 }
 
 // Keep the original standalone speech/death exports and their alias order.
@@ -10596,21 +10648,7 @@ static bool BindJK2ActorFaces( idStr &definition, int actorCount = 1, const char
 			body += va( "anim %s \"%s\"\n", pose, path );
 		}
 		if ( bank ) {
-			// Bind only real, compatible clips in this mesh's generated library.
-			// Explicit aliases own frame commands and take precedence.
-			const idStrList &requested = bank->requested[ *roles++ ];
-			for ( int i = 0; i < requested.Num( ); ++i ) {
-				const char *clip = requested[ i ].c_str( );
-				if ( body.Find( va( "\nanim %s ", clip ), false ) >= 0 ) {
-					continue;
-				}
-				const char *path = paths.GetString( clip );
-				if ( !*path || fileSystem->ReadFile( path, NULL ) <= 0 ) {
-					common->Warning( "jkxQ3Convert: %s has no scripted animation %s", stem.c_str( ), clip );
-					continue;
-				}
-				body += va( "anim %s \"%s\"\n", clip, path );
-			}
+			BindOutcastScriptPoses( body, stem, paths, bank->requested[ *roles++ ] );
 		}
 		updated.Append( definition.c_str( ) + cursor, start - cursor );
 		updated += body;
@@ -11331,6 +11369,13 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 			}
 			if ( !BindJediReactions( updated, 0, paths, duelist ) ) {
 				return false;
+			}
+			if ( !idStr::Icmp( actor, "stormtrooper" ) ) {
+				const outcastCastClips_t *bank = OutcastCastClips( base );
+				if ( !bank ) {
+					return false;
+				}
+				BindOutcastScriptPoses( updated, stem, paths, bank->requested[ CAST_STORMTROOPER ] );
 			}
 			updated += definition.c_str( ) + end;
 			definition = updated;
@@ -12060,7 +12105,9 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 					return false;
 				}
 				model += "}\n";
-				if ( !BindJK2ActorFootsteps( base, actor, stem, model ) ) {
+				const outcastCast_t role = CAST_MORGAN;
+				if ( !BindJK2ActorFootsteps( base, actor, stem, model ) ||
+					 ( !idStr::Icmp( profile, outcastMorgan[ 0 ] ) && !BindJK2ActorFaces( model, 1, base, &role ) ) ) {
 					return false;
 				}
 				definitions += model;

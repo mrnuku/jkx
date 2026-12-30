@@ -20,6 +20,7 @@ inline constexpr const char *const outcastImperials[]	= { "imperial", "impoffice
 inline constexpr const char *const outcastLando[]		= { "lando" };
 inline constexpr const char *const outcastReelo[]		= { "reelo" };
 inline constexpr const char *const outcastBartender[]	= { "bartender" };
+inline constexpr const char *const outcastMorgan[]		= { "morgankatarn" };
 
 struct outcastHumanoidFamily_t {
 	const char		  *classname;
@@ -43,6 +44,7 @@ inline constexpr outcastHumanoidFamily_t outcastHumanoids[] = {
 	{ "NPC_Lando", NULL, outcastLando, 1, 0 },
 	{ "NPC_Reelo", NULL, outcastReelo, 1, 0 },
 	{ "NPC_Bartender", NULL, outcastBartender, 1, 0 },
+	{ "NPC_MorganKatarn", NULL, outcastMorgan, 1, 0 },
 	{ "NPC_Imperial", NULL, outcastImperials, 3, 0 } };
 
 // SP_NPC_Imperial gives OFFICER priority when both flags are set.
@@ -65,8 +67,9 @@ inline const char *OutcastHumanoidSpawner( const entityView_t &entities, int ind
 		return NULL;
 	}
 	// These SP_NPC_* entry points overwrite NPC_type before SP_NPC_spawner.
-	if ( family && ( family->profiles == outcastPilots || family->profiles == outcastLando ||
-					 family->profiles == outcastReelo || family->profiles == outcastBartender ) ) {
+	if ( family &&
+		 ( family->profiles == outcastPilots || family->profiles == outcastLando || family->profiles == outcastReelo ||
+		   family->profiles == outcastBartender || family->profiles == outcastMorgan ) ) {
 		return family->profiles[ 0 ];
 	}
 	// The remaining named spawners preserve an authored NPC_type. Other generic
