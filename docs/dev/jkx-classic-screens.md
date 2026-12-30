@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 82 · **Fixture** 8 · **Unverified** 2 · **Separate** 2
+**Live** 85 · **Fixture** 6 · **Unverified** 1 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -90,13 +90,13 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3SP | Datapad artwork and Moves | `hud/pad_academy` | `page` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Open Moves and inspect saber clearance. |
 | SP | Mount and emplacement indicators | `hud/status_vehicle` | `page` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Pit and Yavin1b walkers showed distinct meters and mounted aim. Dismount restored both on-foot HUDs. Check emplacements separately. |
 | All | Rocket lock | `hud/status_lock` | `count` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Lock geometry. Verify a moving target and release. |
-| All | Damage overlay | `hud/status_blob` | `blob` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Impact layout. Take damage and wait for fade. |
+| All | Damage overlay | `hud/status_blob` | `blob` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — First-person lightning tint rose, faded and cleared on Pit and Yavin1b. |
 | All | Power tint | `hud/status_tint` | `rage` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Academy SP first-person Rage reddened the view and faded into recovery. Arena tints retain UI6 fixture coverage. |
 | All | Zoom or goggles | `hud/status_optics` | `battery` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both SP titles moved during 40° to 20° zoom, drained charge and displayed both optical masks and battery bars. MP remains separate. |
-| All | Reticle and target label | `hud/status_target` | `runs` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Projection. Aim at an ally and move off target. |
+| All | Reticle and target label | `hud/status_target` | `runs` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Green on Jan and Rosh, white after turning away. Check MP name labels separately. |
 | JK3SP | Sight health bars | `hud/status_sight` | `actors` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Rank-three Sight tracked a Reborn behind solid cover and removed its meter on release. |
 | SP | Cinematic bars and scripted text | `hud/status_messages` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Check Kejim notifications and caption expiry. Inspect cinematic bars separately. |
-| All | Clash and effect flashes | `hud/status_flash` | `clash` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Clash blades and check flash decay. |
+| All | Clash and effect flashes | `hud/status_flash` | `clash` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both JK2MP clients redrew shrinking flashes at the latest blade contact. Submission trace only. |
 | MP | Lagometer samples | `hud/status_network` | `chart` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both clients showed latency and loss columns at 100 ms delay, 20 ms jitter and 5% loss. The loss columns cleared after recovery. |
 | MP | Active power icons | `hud/status_powers` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both clients showed rank-one Seeing and cleared the icon on expiry. Server and client agreed on the ten-second duration. |
 | MP | Score display | `hud/status_scores` | `rank` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check rank clearance above the network graph. |

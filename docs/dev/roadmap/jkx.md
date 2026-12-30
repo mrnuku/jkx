@@ -499,6 +499,24 @@ three-player Match results table with 40 points for the activator.
 This tests the result handoff. The preceding objectives, timed rematch,
 reinforcement clock and fighter brackets remain outside this run.
 
+Run `tools/tests/jkx_ui_impacts.py --q4 <retail-root>` for both campaigns.
+The 720p Vulkan reticle turned green on temporary allies Jan on Pit and
+Rosh on Yavin1b, then white after looking away. A lightning hit with
+10 armor reduced health from 100 to 94. Below the reticle, the mean
+positive red minus green channel difference rose from 3.35 to 39.78 on
+Pit and 41.74 on Yavin1b. It fell to 6.46 and 5.20 within the half-second
+fade and returned to 3.34 and 3.32 after clearing. MP name labels still
+need a separate observation.
+
+Run `tools/tests/jkx_mp_prediction.py --guard flash --x 0 --q4 <retail-root>`
+on Pit MP. Two idle saber contacts 16 ms apart reached both Vulkan
+clients. The clients requested block sounds at both points and submitted
+seven and nine retained redraws respectively. Both showed decreasing
+size at the latest contact within the 100 ms lifetime. This verifies
+redraw submission without sampling the final pixels. The separate
+`--guard mutual` run missed the damaging strike required for interception.
+Keep that combat check open and repeat with synchronized attacks.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
