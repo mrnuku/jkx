@@ -73,8 +73,8 @@ static void Sys_Printf( const char *, ... ) {
 }
 
 struct TestCvars {
-	bool GetCVarBool( const char * ) const {
-		return false;
+	bool GetCVarBool( const char *name ) const {
+		return !SDL_strcmp( name, "jkx_enhancementAvailable" );
 	}
 };
 
@@ -105,7 +105,9 @@ static SDL_Window *HiddenTestWindow( const char *title, int w, int h, SDL_Window
 
 static bool ColorAt( SDL_Surface *frame, int x, int y, unsigned color ) {
 	Uint8 r, g, b, a;
-	Check( SDL_ReadSurfacePixel( frame, x * frame->w / 624, y * frame->h / 184, &r, &g, &b, &a ), "read pixel" );
+	Check( SDL_ReadSurfacePixel( frame, x * frame->w / 624, y * frame->h / ( jkxSetup::overallTotal ? 224 : 184 ), &r,
+								 &g, &b, &a ),
+		   "read pixel" );
 	return ( unsigned( r ) << 16 | unsigned( g ) << 8 | b ) == color;
 }
 
@@ -131,6 +133,9 @@ static void TestInstall( const char *title, const char *name ) {
 	Check( frame != nullptr, "software frame" );
 	Check( ColorAt( frame, 100, 95, 0x155f76 ) && ColorAt( frame, 500, 95, 0x183048 ), "halfway fill" );
 	Check( ColorAt( frame, 485, 150, 0x183048 ), "cancel button drawn" );
+	if ( jkxSetup::overallTotal ) {
+		Check( ColorAt( frame, 120, 194, 0x815323 ) && ColorAt( frame, 450, 194, 0x183048 ), "overall fill" );
+	}
 	SDL_DestroySurface( frame );
 	Click( renderer, 430, 150 );
 	Check( jkxSetup::Progress( 1, 2 ), "outside click ignored" );
@@ -145,7 +150,41 @@ int main( int, char ** ) {
 	SDL_SetMainReady( );
 	Check( SDL_Init( SDL_INIT_VIDEO ), "initialize SDL" );
 	TestInstall( "jk2", "Jedi Outcast" );
+	jkxSetup::StartInstallSteps( 2 );
+	jkxSetup::AddInstallSteps( 2 );
+	jkxSetup::CompleteInstallStep( );
 	TestInstall( "jk3", "Jedi Academy" );
+	jkxSetup::StartInstallSteps( 0 );
+	Check( jkxSetup::overallTotal == 0 && jkxSetup::overallDone == 0, "clear overall progress" );
+	jkxSetup::Settings settings;
+	settings.model	  = "auto";
+	settings.schedule = "loading";
+	settings.preset	  = "gameplay";
+	Check( jkxSetup::ValidChoices( settings ) && jkxSetup::values[ 5 ] == settings.schedule, "loading first" );
+	settings.schedule = "background";
+	Check( jkxSetup::ValidChoices( settings ), "existing background schedule" );
+	settings.academy = "academy";
+	settings.shared	 = "yes";
+	jkxSetup::UpdateSelection( settings );
+	Check( settings.opener == "jk3" && settings.shared == "yes", "Academy only" );
+	settings.outcast = "outcast";
+	jkxSetup::UpdateSelection( settings );
+	Check( settings.opener == "jk3", "both titles retain opener" );
+	settings.academy.Clear( );
+	settings.model = "original";
+	jkxSetup::UpdateSelection( settings );
+	Check( settings.opener == "jk2" && settings.shared == "no", "Outcast only, no enhancement" );
+	jkxSetup::SetLoadingPresenter(
+		"jk3/yavin1", []( const char *map, int step, int total, const char *item, int stage, int stages ) {
+			return !SDL_strcmp( map, "jk3/yavin1" ) && stage == 2 && stages == 3 && step < 2 && total >= step && item;
+		} );
+	jkxSetup::StartInstallSteps( 3 );
+	jkxSetup::CompleteInstallStep( );
+	jkxSetup::CompleteInstallStep( );
+	window = nullptr;
+	Check( jkxSetup::BeginSharedProgress( ) && !window, "retained progress without another window" );
+	Check( jkxSetup::Progress( 1, 3, "test" ) && !jkxSetup::Progress( 2, 3 ), "retained cancellation" );
+	jkxSetup::SetLoadingPresenter( nullptr, nullptr );
 	SDL_Quit( );
 	return 0;
 }

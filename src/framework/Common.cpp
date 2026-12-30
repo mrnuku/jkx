@@ -9304,6 +9304,9 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 
 		// game specific initialization
 		InitGame();
+#ifdef JKX_SETUP
+		jkxSetup::PrepareSelection( );
+#endif
 
 		// dump parsed command line for diagnostics (only when developer + logFile are enabled)
 		if ( com_developer.GetBool() && com_logFile.GetInteger() ) {
@@ -9339,11 +9342,6 @@ void idCommonLocal::Init( int argc, const char **argv, const char *cmdline ) {
 		}
 
 
-#ifdef JKX_SETUP
-		if ( jkxSetup::Active( ) && !cvarSystem->GetCVarBool( "r_hiddenWindow" ) ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "jkxMaps\n" );
-		}
-#endif
 		if ( com_WriteSingleDeclFile.GetBool( ) ) {
 			declManager->WriteDeclFile();
 		}

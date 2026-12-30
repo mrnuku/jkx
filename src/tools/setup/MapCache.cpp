@@ -842,14 +842,24 @@ bool InstallSelection( const Settings &settings, bool &cancelled, int installMas
 	cancelled = false;
 	idStr dir = InstallRoot( );
 	dir.AppendPath( "installer" );
+	int phases[ 2 ] = { -1, -1 };
+	int count		= 0;
+	for ( int i = 0; i < 2; ++i ) {
+		const idStr &source = i ? settings.academy : settings.outcast;
+		// A cancelled selection may have already committed the other title.
+		const idStr pack =
+			idStr( InstallRoot( ) ) + ( i ? "content/jkx/assets_jk33.pk4" : "content/jkx/assets_jk23.pk4" );
+		if ( source.IsEmpty( ) ? Regular( pack ) : ( installMask & ( 1 << i ) ) != 0 ) {
+			phases[ i ] = source.IsEmpty( ) ? 1 : 0;
+			++count;
+		}
+	}
+	AddInstallSteps( count );
 	// Finish requested installs before retiring a deselected title.
 	for ( int phase = 0; phase <= 1; ++phase ) {
 		for ( int i = 0; i < 2; ++i ) {
 			const idStr &source = i ? settings.academy : settings.outcast;
-			// A cancelled selection can have committed a title that is
-			// absent from the last saved setup.cfg. Consult its actual pack.
-			const idStr pack = idStr( InstallRoot( ) ) + ( i ? "content/jkx/assets_jk33.pk4" : "content/jkx/assets_jk23.pk4" );
-			if ( phase ? !source.IsEmpty( ) || !Regular( pack ) : source.IsEmpty( ) || !( installMask & ( 1 << i ) ) ) {
+			if ( phase != phases[ i ] ) {
 				continue;
 			}
 			Recipe request;
@@ -870,6 +880,7 @@ bool InstallSelection( const Settings &settings, bool &cancelled, int installMas
 			if ( !ok ) {
 				return false;
 			}
+			CompleteInstallStep( );
 		}
 	}
 	return true;

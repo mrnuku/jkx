@@ -2,6 +2,8 @@
 #include "../../idlib/precompiled.h"
 #include "Setup.h"
 #include "MapCache.h"
+#include "../upscale/Upscale.h"
+#include "LoadingProgress.h"
 
 #if defined( USE_SDL3 ) && !defined( ID_DEDICATED )
 #include "../../framework/Unzip.h"
@@ -259,6 +261,40 @@ bool Repair( const char *title ) {
 	return false;
 }
 
+// Conversion runs before VFS startup. Only now are the selected packs,
+// renderer image readers and compiled map cache available to the parent.
+void PrepareSelection( ) {
+	if ( !managed || !settings.prepare ) {
+		return;
+	}
+	settings.prepare	= false;
+	const bool	academy = settings.opener == "jk3";
+	const char *map		= academy ? "jk3/yavin1" : "jk2/kejim_post";
+	if ( !Common_HasStartupVariable( "ui_jediHome" ) ) {
+		cvarSystem->SetCVarString( "ui_jediHome", academy ? "jk3sp" : "jk2sp" );
+	}
+	SetLoadingPresenter( map, ShowLoadingProgress );
+	if ( !Prepare( map ) ) {
+		common->Warning( "JKX preparation cancelled or failed for %s. Retry on map entry.", map );
+		SetLoadingPresenter( nullptr, nullptr );
+		CloseLoadingProgress( );
+		StartInstallSteps( 0 );
+		return;
+	}
+	CompleteInstallStep( );
+#ifdef JKX_NCNN
+	if ( settings.shared == "yes" && settings.model != "original" && BeginSharedProgress( ) ) {
+		if ( jkxUpscale::PrepareShared( settings.model, SelectedTitles( settings ), Progress ) ) {
+			CompleteInstallStep( );
+		}
+		EndProgress( );
+	}
+#endif
+	SetLoadingPresenter( nullptr, nullptr );
+	CloseLoadingProgress( );
+	StartInstallSteps( 0 );
+}
+
 void Startup( ) {
 	if ( cvarSystem->GetCVarBool( "jkx_worker" ) ) {
 		return;
@@ -324,7 +360,7 @@ void Startup( ) {
 		openq4::DurableStatusExact( Join( products, "jkx-publish.journal" ) ) != openq4::DurableReadResult::Missing;
 	const idStr path  = Join( root, "setup.cfg" );
 	settings.model	  = "auto";
-	settings.schedule = "background";
+	settings.schedule = "loading";
 	settings.preset	  = "gameplay";
 	const bool loaded = Load( path );
 	if ( !unattended && !loaded && !SDL_GetPathInfo( path.c_str( ), nullptr ) ) {
@@ -376,6 +412,10 @@ void Startup( ) {
 			error				 = Validate( settings, installMask );
 			bool	   cancelled = false;
 			const bool convert	 = installMask || selected != before.titles || interrupted;
+			if ( !unattended && !error ) {
+				// Verification and one opener, plus optional shared material generation.
+				StartInstallSteps( settings.shared == "yes" ? 3 : 2 );
+			}
 			if ( !error && convert ) {
 				if ( !openq4::DurableReplaceExact( intent, "setup1\n", 7 ) ) {
 					error = SetupError( SAVE_FAILED );
@@ -393,7 +433,17 @@ void Startup( ) {
 			}
 			if ( !error ) {
 				before = Verification( );
-				if ( !before.Check( products, installer, selected ) ) {
+				if ( !unattended && !BeginVerification( ) ) {
+					Sys_Quit( );
+					return;
+				}
+				const bool verified = before.Check( products, installer, selected, !unattended );
+				EndProgress( );
+				if ( !verified && before.problem.IsEmpty( ) ) {
+					Sys_Quit( );
+					return;
+				}
+				if ( !verified ) {
 					error = before.problem.c_str( );
 				} else if ( !before.Backup( installer ) || ( !unattended && !Save( path, settings ) ) ||
 							( convert && !openq4::DurableRemoveExact( intent ) ) ) {
@@ -407,6 +457,10 @@ void Startup( ) {
 				return;
 			}
 		} while ( error );
+		if ( !unattended ) {
+			CompleteInstallStep( );
+			settings.prepare = true;
+		}
 	}
 	VerificationLog( installer, before, true );
 	if ( unattended ) {

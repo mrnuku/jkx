@@ -27,7 +27,11 @@ struct Catalog {
 	const char *textures;
 	const char *schedule;
 	const char *preset;
-	const char *choices[ 10 ];
+	const char *opener;
+	const char *shared;
+	const char *verify;
+	const char *overall;
+	const char *choices[ 14 ];
 	const char *cancel;
 	const char *accept;
 	const char *bakePrompt;
@@ -51,7 +55,12 @@ const Catalog english = {
 	"Textures",
 	"Enhancement timing",
 	"GPU budget",
-	{ "Auto", "Original", "SPAN", "V3", "V4", "Background", "On first load", "Gameplay", "Balanced", "Maximum" },
+	"First mission",
+	"Shared PBR",
+	"Verify packages",
+	"Overall",
+	{ "Auto", "Original", "SPAN", "V3", "V4", "Before play", "In game (experimental)", "Gameplay", "Balanced",
+	  "Maximum", "Kejim Post", "Yavin 1", "On demand", "Prepare now" },
 	"Cancel",
 	"Continue",
 	"Without bounced light, interiors may look darker.\nBaking lighting on this computer may take several "
@@ -80,7 +89,12 @@ const Catalog german = {
 	"Texturen",
 	"Optimierung ab",
 	"GPU-Budget",
-	{ "Auto", "Original", "SPAN", "V3", "V4", "Im Hintergrund", "Beim ersten Laden", "Spiel", "Ausgewogen", "Maximum" },
+	"Erste Mission",
+	"Gemeinsames PBR",
+	"Pakete pruefen",
+	"Gesamt",
+	{ "Auto", "Original", "SPAN", "V3", "V4", "Vor Spielbeginn", "Im Spiel (experimentell)", "Spiel", "Ausgewogen",
+	  "Maximum", "Kejim Post", "Yavin 1", "Bei Bedarf", "Jetzt vorbereiten" },
 	"Abbrechen",
 	"Weiter",
 	"Ohne indirektes Licht wirken Innenraeume eventuell dunkler.\nDie Berechnung auf diesem Computer kann mehrere "
@@ -109,8 +123,12 @@ const Catalog french = {
 	"Textures",
 	"Quand ameliorer",
 	"Budget GPU",
-	{ "Auto", "Original", "SPAN", "V3", "V4", "En arriere-plan", "Au premier chargement", "Jeu", "Equilibree",
-	  "Maximale" },
+	"Premiere mission",
+	"PBR partage",
+	"Verifier les paquets",
+	"Total",
+	{ "Auto", "Original", "SPAN", "V3", "V4", "Avant de jouer", "En jeu (experimental)", "Jeu", "Equilibree",
+	  "Maximale", "Kejim Post", "Yavin 1", "A la demande", "Preparer maintenant" },
 	"Annuler",
 	"Continuer",
 	"Sans lumiere indirecte, les interieurs risquent d'etre plus sombres.\nLe calcul sur cet ordinateur peut prendre "
@@ -140,8 +158,12 @@ const Catalog spanish = {
 	"Texturas",
 	"Cuando mejorar",
 	"Uso de GPU",
-	{ "Auto", "Original", "SPAN", "V3", "V4", "En segundo plano", "En la primera carga", "Juego", "Equilibrada",
-	  "Maxima" },
+	"Primera mision",
+	"PBR compartido",
+	"Verificar paquetes",
+	"Total",
+	{ "Auto", "Original", "SPAN", "V3", "V4", "Antes de jugar", "En juego (experimental)", "Juego", "Equilibrada",
+	  "Maxima", "Kejim Post", "Yavin 1", "Bajo demanda", "Preparar ahora" },
 	"Cancelar",
 	"Continuar",
 	"Sin luz indirecta, los interiores pueden verse mas oscuros.\nEl calculo en este equipo puede tardar varios "
@@ -188,15 +210,17 @@ enum {
 	MODEL,
 	SCHEDULE = MODEL + 5,
 	PRESET	 = SCHEDULE + 2,
-	CANCEL	 = PRESET + 3,
+	OPENER	 = PRESET + 3,
+	SHARED	 = OPENER + 2,
+	CANCEL	 = SHARED + 2,
 	ACCEPT,
 	COUNT
 };
 
-const char *const values[] = { "auto",		 "original", "span",	 "v3",		 "v4",
-							   "background", "loading",	 "gameplay", "balanced", "maximum" };
+const char *const values[] = { "auto",	   "original", "span",	  "v3",	 "v4",	"loading", "background",
+							   "gameplay", "balanced", "maximum", "jk2", "jk3", "no",	   "yes" };
 const int		  width	   = 624;
-const int		  height   = 388;
+const int		  height   = 456;
 
 SDL_FRect Bounds( int index ) {
 	if ( index < MODEL ) {
@@ -208,10 +232,13 @@ SDL_FRect Bounds( int index ) {
 	if ( index < PRESET ) {
 		return { 176.0f + ( index - SCHEDULE ) * 217, 241, 211, 26 };
 	}
-	if ( index < CANCEL ) {
+	if ( index < OPENER ) {
 		return { 176.0f + ( index - PRESET ) * 145, 275, 138, 26 };
 	}
-	return { index == CANCEL ? 322.0f : 468.0f, 335, 136, 33 };
+	if ( index < CANCEL ) {
+		return { 176.0f + ( index - OPENER ) % 2 * 217, index < SHARED ? 309.0f : 343.0f, 211, 26 };
+	}
+	return { index == CANCEL ? 322.0f : 468.0f, 403, 136, 33 };
 }
 
 void Color( SDL_Renderer *renderer, unsigned rgb ) {
@@ -246,17 +273,24 @@ void Header( SDL_Renderer *renderer, const char *title, const char *hint ) {
 void Draw( SDL_Renderer *renderer, const Catalog &text, idStr *const fields[], int focus ) {
 	Header( renderer, text.title, text.folders );
 	Label( renderer, 20, 176, text.hint, 0x9eb7ca );
-	const char *rows[] = { "Quake 4", "Jedi Outcast", "Jedi Academy", text.textures, text.schedule, text.preset };
+	const char *rows[] = { "Quake 4",	  "Jedi Outcast", "Jedi Academy", text.textures,
+						   text.schedule, text.preset,	  text.opener,	  text.shared };
 	for ( int i = 0; i < COUNT; ++i ) {
 		SDL_FRect box = Bounds( i );
-		const int row = i < MODEL ? i : i < SCHEDULE ? 3 : i < PRESET ? 4 : 5;
-		if ( i <= MODEL || i == SCHEDULE || i == PRESET ) {
+		const int row = i < MODEL ? i : i < SCHEDULE ? 3 : i < PRESET ? 4 : i < OPENER ? 5 : i < SHARED ? 6 : 7;
+		if ( i <= MODEL || i == SCHEDULE || i == PRESET || i == OPENER || i == SHARED ) {
 			Label( renderer, 20, box.y + 9, rows[ row ], 0xebf6ff );
 		}
-		const bool selected = i >= MODEL && i < CANCEL && !fields[ row ]->Icmp( values[ i - MODEL ] );
+		const bool disabled =
+			( i >= OPENER && i < SHARED && fields[ 1 + i - OPENER ]->IsEmpty( ) ) ||
+			( i >= SHARED && i < CANCEL &&
+			  ( !fields[ 3 ]->Cmp( "original" ) || !cvarSystem->GetCVarBool( "jkx_enhancementAvailable" ) ) );
+		const bool selected = !disabled && i >= MODEL && i < CANCEL && !fields[ row ]->Icmp( values[ i - MODEL ] );
 		Plate( renderer, box, i == focus ? 0xffbe55 : selected ? 0x6adbf2 : 0x38536b );
 		Plate( renderer, { box.x + 2, box.y + 2, box.w - 4, box.h - 4 },
-			   selected || i == ACCEPT ? 0x155f76 : 0x142539 );
+			   disabled					 ? 0x09131f
+			   : selected || i == ACCEPT ? 0x155f76
+										 : 0x142539 );
 		if ( i < MODEL ) {
 			const char *path = fields[ i ]->c_str( );
 			path += SDL_max( 0, fields[ i ]->Length( ) - 48 );
@@ -269,7 +303,7 @@ void Draw( SDL_Renderer *renderer, const Catalog &text, idStr *const fields[], i
 		} else {
 			const char *label = i == ACCEPT ? text.accept : i == CANCEL ? text.cancel : text.choices[ i - MODEL ];
 			Label( renderer, box.x + ( box.w - SDL_strlen( label ) * 8 ) / 2, box.y + ( box.h - 8 ) / 2, label,
-				   0xf3fbff );
+				   disabled ? 0x668099 : 0xf3fbff );
 		}
 	}
 	SDL_RenderPresent( renderer );
@@ -288,9 +322,18 @@ void SDLCALL Picked( void *userdata, const char *const *files, int ) {
 	SDL_SetAtomicInt( &picker->ready, 1 );
 }
 
+void UpdateSelection( Settings &settings ) {
+	if ( settings.outcast.IsEmpty( ) != settings.academy.IsEmpty( ) ) {
+		settings.opener = settings.outcast.IsEmpty( ) ? "jk3" : "jk2";
+	}
+	if ( !settings.model.Cmp( "original" ) || !cvarSystem->GetCVarBool( "jkx_enhancementAvailable" ) ) {
+		settings.shared = "no";
+	}
+}
+
 bool Run( SDL_Window *window, SDL_Renderer *renderer, Settings &settings, const Catalog &text ) {
-	idStr			  *fields[] = { &settings.quake4, &settings.outcast,  &settings.academy,
-									&settings.model,  &settings.schedule, &settings.preset };
+	idStr			  *fields[] = { &settings.quake4,	&settings.outcast, &settings.academy, &settings.model,
+									&settings.schedule, &settings.preset,  &settings.opener,  &settings.shared };
 	const SDL_WindowID windowId = SDL_GetWindowID( window );
 	int				   focus	= QUAKE;
 	Picker			   picker	= { };
@@ -310,6 +353,7 @@ bool Run( SDL_Window *window, SDL_Renderer *renderer, Settings &settings, const 
 			return false;
 		}
 		if ( redraw ) {
+			UpdateSelection( settings );
 			const char *title = focus < MODEL && fields[ focus ]->Length( ) ? fields[ focus ]->c_str( ) : text.title;
 			SDL_SetWindowTitle( window, title );
 			Draw( renderer, text, fields, focus );
@@ -370,7 +414,11 @@ bool Run( SDL_Window *window, SDL_Renderer *renderer, Settings &settings, const 
 			SDL_ShowOpenFolderDialog( Picked, &picker, window,
 									  fields[ focus ]->Length( ) ? fields[ focus ]->c_str( ) : nullptr, false );
 		} else {
-			*fields[ focus < SCHEDULE ? 3 : focus < PRESET ? 4 : 5 ] = values[ focus - MODEL ];
+			*fields[ focus < SCHEDULE ? 3
+					 : focus < PRESET ? 4
+					 : focus < OPENER ? 5
+					 : focus < SHARED ? 6
+									  : 7 ] = values[ focus - MODEL ];
 		}
 	}
 }
@@ -417,7 +465,7 @@ bool LocateSource( idStr &folder, bool academy ) {
 
 bool ValidChoices( const Settings &settings ) {
 	const idStr *fields[] = { &settings.model, &settings.schedule, &settings.preset };
-	const int	 limits[] = { MODEL, SCHEDULE, PRESET, CANCEL };
+	const int	 limits[] = { MODEL, SCHEDULE, PRESET, OPENER };
 	for ( int i = 0; i < 3; ++i ) {
 		int choice = limits[ i ];
 		while ( choice < limits[ i + 1 ] && fields[ i ]->Cmp( values[ choice - MODEL ] ) ) {
@@ -441,7 +489,7 @@ SDL_FRect MapRow( int row ) {
 int RunMaps( SDL_Window *window, SDL_Renderer *renderer, const Catalog &text, const idStrList &names ) {
 	const SDL_FRect previous = { 20, 335, 48, 33 };
 	const SDL_FRect next	 = { 165, 335, 48, 33 };
-	const SDL_FRect menu	 = Bounds( ACCEPT );
+	const SDL_FRect menu	 = { 468, 335, 136, 33 };
 	const int		pages	 = ( names.Num( ) + pageSize - 1 ) / pageSize;
 	int				selected = 0;
 	bool			redraw	 = true;
@@ -530,14 +578,17 @@ int Dialog( Settings *settings, const char *error, const idStrList *names ) {
 	}
 	const Catalog &text	 = Language( );
 	const char	  *title = names ? text.maps : text.title;
-	SDL_Rect	   desktop;
+	SDL_Rect	   desktop		= { };
+	const int	   dialogHeight = names ? 388 : height;
 	const bool	   large = SDL_GetDisplayUsableBounds( SDL_GetPrimaryDisplay( ), &desktop ) && desktop.w >= width * 2 &&
-						   desktop.h >= height * 2 + 60;
-	const float	   scale = large ? 2.0f : 1.5f;
-	SDL_Window	 *window = SDL_CreateWindow( title, int( width * scale ), int( height * scale ), SDL_WINDOW_RESIZABLE );
+						   desktop.h >= dialogHeight * 2 + 60;
+	const float	   scale = large ? 2.0f : desktop.h > 0 && desktop.h < dialogHeight * 1.5f + 60 ? 1.0f : 1.5f;
+	SDL_Window	  *window =
+		SDL_CreateWindow( title, int( width * scale ), int( dialogHeight * scale ), SDL_WINDOW_RESIZABLE );
 	SDL_Renderer *renderer = window ? SDL_CreateRenderer( window, nullptr ) : nullptr;
 	int			  result   = -1;
-	if ( renderer && SDL_SetRenderLogicalPresentation( renderer, width, height, SDL_LOGICAL_PRESENTATION_LETTERBOX ) ) {
+	if ( renderer &&
+		 SDL_SetRenderLogicalPresentation( renderer, width, dialogHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX ) ) {
 		if ( error && *error ) {
 			SDL_ShowSimpleMessageBox( SDL_MESSAGEBOX_ERROR, text.title, error, window );
 		}
@@ -566,6 +617,12 @@ int ChooseMap( const idStrList &names ) {
 }
 
 namespace {
+LoadingPresenter presenter;
+const char		*openerName;
+int				 overallTotal;
+int				 overallDone;
+float			 overallFraction;
+
 struct ProgressWindow {
 	SDL_Window	  *window;
 	SDL_Renderer  *renderer;
@@ -607,6 +664,30 @@ bool SDLCALL KeepEngineEvent( void *, SDL_Event *event ) {
 }
 } // namespace
 
+void SetLoadingPresenter( const char *map, LoadingPresenter callback ) {
+	openerName = map;
+	presenter  = callback;
+}
+
+void StartInstallSteps( int count ) {
+	overallTotal	= count;
+	overallDone		= 0;
+	overallFraction = 0;
+}
+
+void AddInstallSteps( int count ) {
+	if ( overallTotal ) {
+		overallTotal += count;
+	}
+}
+
+void CompleteInstallStep( ) {
+	if ( overallDone < overallTotal ) {
+		++overallDone;
+		overallFraction = 0;
+	}
+}
+
 void EndProgress( ) {
 	if ( !progress.window ) {
 		return;
@@ -623,6 +704,10 @@ void EndProgress( ) {
 
 static bool OpenProgress( const char *subject, bool baking, int materials, bool installing ) {
 	EndProgress( );
+	if ( presenter ) {
+		progress.subject = materials ? Language( ).shared : baking ? Language( ).baking : Language( ).converting;
+		return Progress( 0, 0 );
+	}
 	if ( cvarSystem->GetCVarBool( "r_hiddenWindow" ) ) {
 		return true;
 	}
@@ -639,7 +724,7 @@ static bool OpenProgress( const char *subject, bool baking, int materials, bool 
 		progress.title = baking ? progress.text->baking : progress.text->converting;
 	}
 	progress.subject = subject ? subject : "";
-	progress.window	 = SDL_CreateWindow( progress.title, 936, 276, SDL_WINDOW_RESIZABLE );
+	progress.window	 = SDL_CreateWindow( progress.title, 936, overallTotal ? 336 : 276, SDL_WINDOW_RESIZABLE );
 	if ( !progress.window ) {
 		SDL_QuitSubSystem( SDL_INIT_VIDEO );
 		return false;
@@ -648,8 +733,8 @@ static bool OpenProgress( const char *subject, bool baking, int materials, bool 
 	progress.restoreHiddenCursor = !SDL_CursorVisible( );
 	SDL_ShowCursor( );
 	progress.renderer = SDL_CreateRenderer( progress.window, "software" );
-	if ( !progress.renderer ||
-		 !SDL_SetRenderLogicalPresentation( progress.renderer, width, 184, SDL_LOGICAL_PRESENTATION_LETTERBOX ) ) {
+	if ( !progress.renderer || !SDL_SetRenderLogicalPresentation( progress.renderer, width, overallTotal ? 224 : 184,
+																  SDL_LOGICAL_PRESENTATION_LETTERBOX ) ) {
 		EndProgress( );
 		return false;
 	}
@@ -671,6 +756,14 @@ bool BeginProgress( const char *map, bool baking, int materials ) {
 	return OpenProgress( map, baking, materials, false );
 }
 
+bool BeginVerification( ) {
+	return OpenProgress( Language( ).verify, false, 0, true );
+}
+
+bool BeginSharedProgress( ) {
+	return OpenProgress( Language( ).shared, false, 1, false );
+}
+
 bool BeginInstallProgress( const char *title ) {
 	if ( title && !idStr::Cmp( title, "jk2" ) ) {
 		return OpenProgress( "Jedi Outcast", false, 0, true );
@@ -682,6 +775,10 @@ bool BeginInstallProgress( const char *title ) {
 }
 
 bool Progress( int step, int total, const char *item ) {
+	if ( presenter ) {
+		return presenter( openerName, step, total, item && *item ? item : progress.subject.c_str( ), overallDone,
+						  overallTotal );
+	}
 	if ( !progress.window ) {
 		return true;
 	}
@@ -714,6 +811,20 @@ bool Progress( int step, int total, const char *item ) {
 	} else {
 		const float offset = static_cast<float>( ( now - progress.start ) % 2000 ) / 1000;
 		Plate( renderer, { 20 + 500 * ( offset > 1 ? 2 - offset : offset ), 84, 84, 23 }, 0x155f76 );
+	}
+	if ( overallTotal ) {
+		// Subtasks can restart their counters, e.g. geometry followed by lighting.
+		if ( total > 0 ) {
+			const float fraction = static_cast<float>( SDL_clamp( step, 0, total ) ) / total;
+			overallFraction		 = SDL_max( overallFraction, fraction );
+		}
+		const float ratio = SDL_min( 1.0f, ( overallDone + overallFraction ) / overallTotal );
+		Plate( renderer, { 20, 181, 584, 23 }, 0x183048 );
+		if ( ratio > 0 ) {
+			Plate( renderer, { 20, 181, SDL_max( 12.0f, 584 * ratio ), 23 }, 0x815323 );
+		}
+		const char *summary = va( "%s  %d / %d", text.overall, SDL_min( overallTotal, overallDone + 1 ), overallTotal );
+		Label( renderer, ( width - SDL_strlen( summary ) * 8.0f ) * 0.5f, 189, summary, 0xf3fbff );
 	}
 	const int seconds = static_cast<int>( ( now - progress.start ) / 1000 );
 	Label( renderer, 20, 146, va( "%s  %02d:%02d", text.elapsed, seconds / 60, seconds % 60 ), 0xb6e5f5 );

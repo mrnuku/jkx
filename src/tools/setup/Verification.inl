@@ -146,7 +146,7 @@ struct Verification {
 			   !sums.HadError( ) && config == canonical && checksums == lines;
 	}
 
-	bool Check( const idStr &dir, const idStr &installer, int selected ) {
+	bool Check( const idStr &dir, const idStr &installer, int selected, bool report = false ) {
 		if ( !ReadRecord( Join( dir, "installation.cfg" ), config ) ||
 			 !ReadRecord( Join( dir, "installation.sha256" ), checksums ) || !ParseRecords( ) ) {
 			problem = RepairMessage( RepairReason::RECORDS );
@@ -182,6 +182,9 @@ struct Verification {
 			const idStr		 &leaf	= entry->GetKey( );
 			const idStr		  path	= Join( dir, leaf );
 			bool			  hit	= false;
+			if ( report && !Progress( i, packages.GetNumKeyVals( ), leaf ) ) {
+				return false;
+			}
 			if ( openq4::DurableStatusExact( path ) == openq4::DurableReadResult::Missing ) {
 				Report( RepairReason::MISSING, leaf, owners.GetInt( leaf ) );
 				continue;
@@ -193,6 +196,9 @@ struct Verification {
 			hits += int( hit );
 		}
 		if ( !problem.IsEmpty( ) ) {
+			return false;
+		}
+		if ( report && !Progress( packages.GetNumKeyVals( ), packages.GetNumKeyVals( ) ) ) {
 			return false;
 		}
 		cached = hits;
