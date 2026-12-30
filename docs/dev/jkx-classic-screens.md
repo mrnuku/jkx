@@ -10,9 +10,9 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 85 · **Fixture** 6 · **Unverified** 1 · **Separate** 2
+**Live** 89 · **Fixture** 3 · **Unverified** 0 · **Separate** 2
 
-Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
+Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) [overlays](roadmap/jkx.md#ui6-gameplay-overlays) and [qualification](roadmap/jkx.md#ui7-evidence-and-limits). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
 | Scope | Entry or state | Document | State key | Native owner | Evidence and reproduction check |
 |---|---|---|---|---|---|
@@ -50,9 +50,9 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3MP | Solo | `menu/createserver` † | `create.solo` | [SettingsArena](../../src/framework/jkx/SettingsArena.inl) | Live UI4 — Open Solo and exit back to Play. |
 | MP | Connect, transfer and retry | `menu/connect` | `connect.phase` | [Connection](../../src/framework/jkx/Connection.inl) | Live UI4 — Cancel an unanswered connection. Interrupt a transfer separately. |
 | MP | Rejected connection password prompt | `menu/msgbox` † | `jk.retry` | [CampaignMessages](../../src/framework/jkx/CampaignMessages.inl) | Live UI7 — Correcting the password in each title’s retry field admitted the client and loaded FFA Raven or FFA2. |
-| JK2SP | Outcast campaign map load | `menu/outcast_loading` | `jk.shot` | [Loading](../../src/framework/jkx/Loading.inl) | Fixture UI3 — Loading ticks. Check artwork through an actual transition. |
-| JK3SP | Academy campaign map load | `menu/academy_loading` | `jk.briefing` | [Loading](../../src/framework/jkx/Loading.inl) | Fixture UI3 — Loading ticks. Verify briefing at the final progress tick. |
-| MP | Arena map load including Siege | `menu/arena_loading` | `jk.academy` | [Loading](../../src/framework/jkx/Loading.inl) | Fixture UI3 — Loading ticks. Check both arena backgrounds and Siege. |
+| JK2SP | Outcast campaign map load | `menu/outcast_loading` | `jk.shot` | [Loading](../../src/framework/jkx/Loading.inl) | Live UI7 — Kejim Post opening and Pit level artwork stayed visible through the final tick. |
+| JK3SP | Academy campaign map load | `menu/academy_loading` | `jk.briefing` | [Loading](../../src/framework/jkx/Loading.inl) | Live UI7 — Hoth 2 retained the authored briefing. Yavin1b left the text area empty. |
+| MP | Arena map load including Siege | `menu/arena_loading` | `jk.academy` | [Loading](../../src/framework/jkx/Loading.inl) | Live UI7 — FFA Raven, FFA2 and Siege Korriban listen hosts showed distinct artwork and match text through completion. |
 | All | Escape → pause, controls, quit | `hud/classic_controls` | `pause` | [Controls](../../src/game/jkx/hud/Controls.inl) | Live UI3/5 — Open pause in both modes. Check quit independently. |
 | SP | Datapad → scroll objectives | `hud/remastered_objectives` | `mission_last` | [Datapad](../../src/game/jkx/sp/hud/Datapad.cpp) | Live UI5 — Open both datapads and check frame alignment. |
 | MP | Join → current local team | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Live UI5 — Open Join in both arenas. Verify team changes separately. |
@@ -79,7 +79,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | Classic arena join and team selection | `menu/mp_welcome` † | `jk.welcome` | [MultiplayerGame](../../src/game/MultiplayerGame.cpp) | Live UI4/UI7 — Joined both titles. Welcome focused Join Game and opposite team slots produced playing clients on teams 0 and 1. |
 | SP | Wristcomm → Classic datapad | `hud/remastered_objectives` | `datapad_page` | [Datapad](../../src/ui/jkx/Datapad.h) | Live UI5 — Cycle pages and return to play. |
 | SP | Caption lines | `hud/subtitles` | `tint0` | [Subtitles](../../src/game/gamesys/Subtitles.inl) | Live UI6 — Kejim Post only. Compare Academy dialogue and expiry. |
-| All | Startup before title selection | `loading/initialization` | `step` | [RetainedUI](../../src/ui/RetainedUI.cpp) | Unverified — Cold start without title banks and inspect progress. |
+| All | Startup before title selection | `loading/initialization` | `step` | [RetainedUI](../../src/ui/RetainedUI.cpp) | Live UI7 — Startup submitted steps 4–6 on both campaign launches. Repeat without title banks at release setup. |
 | MP | Spectator and follow ownership | `hud/status_duel` | `phase` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Live UI6/7 — Run --foundations on FFA Raven and FFA2. Follow across restart and reconnect. |
 | All | Native Game Options | `menu/settings/game` † | `game.crosshair` | [Session_menu](../../src/framework/Session_menu.cpp) | Separate — Trace the native settings route on desktop and touch. Classic Gameplay uses jk.options. |
 | SP | Strogg wristcomm | `hud/remastered_objectives_strogg` | `hud.width` | [RetainedHud](../../src/ui/RetainedHud.cpp) | Separate — Open both datapads and check the GUI path. Neither campaign requires a Strogg host. |

@@ -286,6 +286,21 @@ individual rows. Two separate hosts
 independent Classic entry. Each row links to the responsible code.
 Run `python tools/tests/jkx_classic_screens.py` to check the register.
 
+Run `tools/tests/jkx_ui_loading.py --q4 <retail-root>` for the seven
+720p Vulkan loading pairs. The four SP processes presented 59–61 startup
+frames each. Retained traces showed geometry and draw calls for steps
+4–6 (interface, game and menus). This covers startup with both title banks
+installed. Repeat with neither bank available during installer qualification.
+
+The engine captured each map at first presentation and full progress.
+Between 480 and 543 columns brightened along the bar while the artwork
+and text above it remained pixel-identical. Kejim Post showed its blue
+opening line and Pit showed the arena. Hoth 2 displayed the full five-line
+English briefing. Yavin1b has no entry in `jk3_presentation` and left the
+briefing blank. Listen hosts showed Raven Software and Korriban FFA with
+their rules, and Korriban Siege without the FFA rules. These captures
+cover map loads. Remote download interruption is a separate check.
+
 - The Windows Release stage passed the UI pack check for 73 JKX and 161
   upstream members. The retained gate passed 2,752 core checks plus
   loading, server card and prompt tests. The native retained fixture

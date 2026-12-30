@@ -50,9 +50,9 @@ FRONT = (
     ("JK3MP", "createserver", "create.solo", "SettingsArena", "Solo", "Live UI4 — Open Solo and exit back to Play."),
     ("MP", "connect", "connect.phase", "Connection", "Connect, transfer and retry", "Live UI4 — Cancel an unanswered connection. Interrupt a transfer separately."),
     ("MP", "msgbox", "jk.retry", "CampaignMessages", "Rejected connection password prompt", "Live UI7 — Correcting the password in each title’s retry field admitted the client and loaded FFA Raven or FFA2."),
-    ("JK2SP", "outcast_loading", "jk.shot", "Loading", "Outcast campaign map load", "Fixture UI3 — Loading ticks. Check artwork through an actual transition."),
-    ("JK3SP", "academy_loading", "jk.briefing", "Loading", "Academy campaign map load", "Fixture UI3 — Loading ticks. Verify briefing at the final progress tick."),
-    ("MP", "arena_loading", "jk.academy", "Loading", "Arena map load including Siege", "Fixture UI3 — Loading ticks. Check both arena backgrounds and Siege."),
+    ("JK2SP", "outcast_loading", "jk.shot", "Loading", "Outcast campaign map load", "Live UI7 — Kejim Post opening and Pit level artwork stayed visible through the final tick."),
+    ("JK3SP", "academy_loading", "jk.briefing", "Loading", "Academy campaign map load", "Live UI7 — Hoth 2 retained the authored briefing. Yavin1b left the text area empty."),
+    ("MP", "arena_loading", "jk.academy", "Loading", "Arena map load including Siege", "Live UI7 — FFA Raven, FFA2 and Siege Korriban listen hosts showed distinct artwork and match text through completion."),
 )
 
 GAMEPLAY = (
@@ -121,7 +121,7 @@ def routes():
     yield "MP", "menu/mp_welcome", "jk.welcome", "game/MultiplayerGame.cpp", "Classic arena join and team selection", "Live UI4/UI7 — Joined both titles. Welcome focused Join Game and opposite team slots produced playing clients on teams 0 and 1."
     yield "SP", "hud/remastered_objectives", "datapad_page", "ui/jkx/Datapad.h", "Wristcomm → Classic datapad", "Live UI5 — Cycle pages and return to play."
     yield "SP", "hud/subtitles", "tint0", "game/gamesys/Subtitles.inl", "Caption lines", "Live UI6 — Kejim Post only. Compare Academy dialogue and expiry."
-    yield "All", "loading/initialization", "step", "ui/RetainedUI.cpp", "Startup before title selection", "Unverified — Cold start without title banks and inspect progress."
+    yield "All", "loading/initialization", "step", "ui/RetainedUI.cpp", "Startup before title selection", "Live UI7 — Startup submitted steps 4–6 on both campaign launches. Repeat without title banks at release setup."
     yield "MP", "hud/status_duel", "phase", "game/jkx/mp/hud/Match.inl", "Spectator and follow ownership", (
         "Live UI6/7 — Run --foundations on FFA Raven and FFA2. Follow across restart and reconnect.")
     yield "All", "menu/settings/game", "game.crosshair", "framework/Session_menu.cpp", "Native Game Options", (
@@ -186,7 +186,7 @@ def render():
         "Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), "
         "[settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), "
         "[arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) "
-        "and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). "
+        "[overlays](roadmap/jkx.md#ui6-gameplay-overlays) and [qualification](roadmap/jkx.md#ui7-evidence-and-limits). "
         "See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.", "",
         "| Scope | Entry or state | Document | State key | Native owner | Evidence and reproduction check |",
         "|---|---|---|---|---|---|", *rows, "",
