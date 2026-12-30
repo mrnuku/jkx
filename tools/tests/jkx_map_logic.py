@@ -205,6 +205,40 @@ def cast_bindings(tool, root, title):
                               for field in ("cast_owner", "cast_profile")}
 
 
+def scene_bindings(tool, root, title):
+    source = (entity(classname="worldspawn", spawnscript="test")
+              + entity(classname="func_static", spawnscript="test", parm16="top")
+              + entity(classname="func_door", usescript="test", target="pulse", closetarget="done")
+              + entity(classname="waypoint", usescript="test")
+              + entity(classname="target_scriptrunner", spawnscript="BS_WANDER")
+              + entity(classname="target_relay", targetname="pulse")
+              + entity(classname="target_relay", targetname="done"))
+    namespace = "jk3::" if title == "jk3" else ""
+    export = (entity(classname="worldspawn")
+              + entity(classname="script_runner", q3_source_entity=0, world_spawn=1,
+                       function=namespace + "icarus_runner_0")
+              + entity(classname="func_mover", q3_source_entity=1, source_parm16="top",
+                       entity_spawn_function=namespace + "icarus_spawn_1")
+              + entity(classname="func_door", q3_source_entity=2, mover_use_function=namespace + "icarus_runner_2",
+                       door_on_opening="pulse", door_on_closed="done")
+              + entity(classname="target_relay", q3_source_entity=5, source_targetname="pulse")
+              + entity(classname="target_relay", q3_source_entity=6, source_targetname="done"))
+    script = "".join(f"void icarus_{entry}(entity owner) {{\n}}\n"
+                     for entry in ("runner_0", "spawn_1", "runner_2"))
+
+    def results(text):
+        return {(r["entity"], r["field"]): r["status"] for r in run(tool, root, title, source, text, script)}
+
+    rows = results(export)
+    assert rows["0", "spawnscript"] == rows["1", "spawnscript"] == rows["2", "usescript"] == "matched", rows
+    assert rows["1", "parm16"] == "matched" and rows["3", "usescript"] == "excluded"
+    assert rows["4", "spawnscript"] == "external"
+    assert rows["2", "target"] == rows["2", "closetarget"] == "matched"
+    assert results(export.replace("door_on_closed", "door_on_opened"))["2", "closetarget"] == "unresolved"
+    broken = results(export.replace("world_spawn", "unused").replace("icarus_spawn_1", "icarus_spawn_9"))
+    assert broken["0", "spawnscript"] == "unsupported" and broken["1", "spawnscript"] == "missing"
+
+
 def trigger_bindings(tool, root, title):
     world = entity(classname="worldspawn")
     # PLAYER_ONLY wins over NPC_ONLY. Keep fire and MULTIPLE separate from
@@ -271,6 +305,7 @@ def main():
     scratch.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="map-logic-", dir=scratch) as work:
         for title in ("jk2", "jk3"):
+            scene_bindings(tool, Path(work), title)
             trigger_bindings(tool, Path(work), title)
             cast_bindings(tool, Path(work), title)
             for direct in (True, False):

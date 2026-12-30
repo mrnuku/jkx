@@ -558,7 +558,8 @@ class logicAudit_t {
 			if ( !ScriptValue( program ) )
 				continue;
 			scripted		   = true;
-			const bool builtin = LogicPrefix( program, "bs_" );
+			// G_ActivateBehavior consults the behavior table only on NPCs.
+			const bool builtin = npc && LogicPrefix( program, "bs_" );
 			const bool exists  = !builtin && index.Available( title, program );
 			available |= exists;
 			const char *f	   = actor ? actor->Get( slot.key ) : Get( id, slot.key );
@@ -568,6 +569,14 @@ class logicAudit_t {
 				BehaviorName( e, *actor, slot, program );
 			if ( legacy )
 				f = actor->Get( "script_init" );
+			if ( !npc && spawn && !*f ) {
+				// Both SP games defer worldspawn to a one-shot script runner.
+				if ( !id && LogicEqual( cls, "worldspawn" ) && LogicEqual( Get( id, "world_spawn" ), "1" ) ) {
+					f = Get( id, "function" );
+				} else {
+					f = Get( id, "entity_spawn_function" );
+				}
+			}
 			if ( !actor && !*f && slot.alternate )
 				f = Get( id, slot.alternate );
 			if ( !actor && !*f && slot.vehicle )
@@ -588,7 +597,8 @@ class logicAudit_t {
 																					   : "unresolved",
 					 valid ? ( legacy ? "legacy direct script_init" : "linked entry" )
 						   : "callback definition not found" );
-			} else if ( LogicEqual( cls, "waypoint_navgoal" ) && LogicEqual( title, "jk3" ) ) {
+			} else if ( LogicEqual( cls, "waypoint" ) || LogicEqual( cls, "waypoint_small" ) ||
+						LogicEqual( cls, "waypoint_navgoal" ) ) {
 				Row( e, slot.source, program, owner, f, "excluded", "temporary navigation entity" );
 			} else {
 				Row( e, slot.source, program, owner, f,
@@ -635,6 +645,29 @@ class logicAudit_t {
 								  : "unresolved",
 				 same ? "retained" : "parameter absent or changed" );
 		}
+	}
+
+	void Edge( const logicEntity_t &e, const char *field, const char *key, const char *fallback ) const {
+		const int	i	   = e.id;
+		const char *target = e.Get( field );
+		if ( !*target )
+			return;
+		bool present = false;
+		for ( int j = 0; j < out.Num( ); ++j )
+			if ( LogicEqual( out[ j ].Get( "source_targetname" ), target ) ) {
+				present = true;
+				break;
+			}
+		const char *actual = key ? Get( i, key ) : "";
+		if ( !*actual )
+			actual = Get( i, fallback );
+		if ( !*actual && !key )
+			actual = Get( i, field );
+		bool ok = present && LogicEqual( actual, target );
+		Row( e, field, target, Get( i, "name" ), actual, ok ? "matched" : "unresolved",
+			 ok			? "target edge"
+			 : !present ? "no explicit destination"
+						: "check translated edge" );
 	}
 
 	// Treat ordinary target fan-out separately from script alias lookup. A
@@ -737,6 +770,14 @@ class logicAudit_t {
 			bool		dispatch = trigger || LogicPrefix( cls, "target_" ) || LogicPrefix( cls, "func_" );
 			if ( !nodes[ i ].seen && ( dispatch || LogicPrefix( cls, "NPC_" ) ) )
 				Row( e, "reachability", nodes[ i ].name, Get( i, "name" ), "", "unresolved", "no static entry path" );
+			if ( LogicEqual( cls, "func_door" ) ) {
+				// UseSourceMover dispatches on departure and on arrival independently.
+				Edge( e, "target", "door_on_opening", "source_target" );
+				Edge( e, "target2", "door_on_closing", "source_target2" );
+				Edge( e, "opentarget", "door_on_opened", "opentarget" );
+				Edge( e, "closetarget", "door_on_closed", "closetarget" );
+				continue;
+			}
 			if ( !dispatch )
 				continue;
 			const char *target = e.Get( "target" );
@@ -751,20 +792,7 @@ class logicAudit_t {
 			}
 			if ( LogicEqual( cls, "target_level_change" ) )
 				continue;
-			bool present = false;
-			for ( int j = 0; j < out.Num( ); ++j )
-				if ( LogicEqual( out[ j ].Get( "source_targetname" ), target ) ) {
-					present = true;
-					break;
-				}
-			const char *actual = Get( i, "source_target" );
-			if ( !*actual )
-				actual = Get( i, "target" );
-			bool ok = present && LogicEqual( actual, target );
-			Row( e, "target", target, Get( i, "name" ), actual, ok ? "matched" : "unresolved",
-				 ok			? "target edge"
-				 : !present ? "no explicit destination"
-							: "check translated edge" );
+			Edge( e, "target", NULL, "source_target" );
 		}
 	}
 

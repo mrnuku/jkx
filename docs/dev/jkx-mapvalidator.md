@@ -72,6 +72,14 @@ loaded profile inventory, skill and dynamic script assignments. Use
 `tools/tests/jkx_trigger_rearm.py` for actual contact, timing and save
 checks on Pit and Yavin1b.
 
+Single-player worldspawn starts through a one-shot `world_spawn` runner.
+For other scene entities, check `entity_spawn_function` independently
+from their use callback. A `BS_*` value is a built-in order only for NPCs.
+The navigation loader frees temporary waypoints before callback dispatch.
+For doors, validate `target`, `target2`, `opentarget` and `closetarget`
+against the corresponding opening, closing, opened and closed destinations.
+A linked function alone cannot establish that a door reached its tag.
+
 The behavior audit follows all 15 SP slots on direct actors and generated
 spawners. It checks the linked entry or native `bs_*` value on the owning
 entity. A separate `scriptName_SET_*` issue records a lost or changed
