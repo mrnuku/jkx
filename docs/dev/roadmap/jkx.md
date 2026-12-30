@@ -464,6 +464,21 @@ with mounted aim between boarding and voluntary release. The captures
 showed the normal dials restored and the exit prompt gone after 3.2 s.
 Both walkers were temporary spawns on unchanged maps.
 
+Run `tools/tests/jkx_ui_popups.py --q4 <retail-root>` for 720p Vulkan
+Team DM listen hosts on FFA Raven and FFA2. Both advanced the roster,
+moved the simulated cursor from Name to Team, clicked Red to Blue and
+canceled. Only the original red host remained. Academy opened Voice
+Chat, entered Attack and released input on Escape. Outcast ignored the
+Academy shortcut. The waiting line cleared the picker and returned on
+cancel. The image check rejected both earlier captures. A countdown
+starting while the picker remains open still needs a second player.
+
+At 125% HUD scale, six local team messages left lines 2–5 in Outcast
+with four rows configured and 1–5 in Academy. Both stacks cleared
+after the 4.5 second lifetime. The test checks the colored body rows
+against the play and expired frames. It does not check remote chat
+delivery or physical pointer input.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes

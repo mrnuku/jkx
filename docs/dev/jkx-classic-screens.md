@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 75 · **Fixture** 10 · **Unverified** 7 · **Separate** 2
+**Live** 78 · **Fixture** 9 · **Unverified** 5 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -61,7 +61,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | Pause → call vote and select target | `hud/classic_controls` | `callTab` | [CallVoteHud](../../src/game/jkx/mp/hud/CallVoteHud.inl) | Live UI5/UI7 — Called warmup from alternating clients. Verified server setting after No and Yes. Player targets remain separate. |
 | SP | Pause → New Save or Load | `hud/classic_controls` | `storage` | [Storage](../../src/game/jkx/sp/hud/Storage.inl) | Live UI3 — Open both panels and resume. |
 | SP | Selected save → overwrite or delete confirmation | `hud/classic_controls` | `storageConfirm` | [StorageHud](../../src/game/jkx/sp/hud/StorageHud.inl) | Live UI3 — Cancel overwrite. Confirm overwrite and delete only on disposable slots. |
-| All | In-game pointer | `hud/classic_cursor` | `stretch` | [MenuCursor](../../src/game/jkx/hud/MenuCursor.inl) | Unverified — Compare visible cursor and physical hit regions at wide aspect. |
+| All | In-game pointer | `hud/classic_cursor` | `stretch` | [MenuCursor](../../src/game/jkx/hud/MenuCursor.inl) | Live UI7 — Both MP bot pickers showed a simulated pointer on Team and changed Red to Blue at 16:9. Check SP and physical mouse alignment separately. |
 | SP | Mission failure and retry | `hud/mission_failed` | `reason` | [Result](../../src/game/jkx/sp/hud/Result.inl) | Live UI3 — Restart Pit and Yavin1b once. Mid-level checkpoint remains unverified. |
 | JK3SP | Tier → briefing and mission | `hud/mission_select` | `foreground` | [Campaign](../../src/game/jkx/jk3sp/script/Campaign.cpp) | Live UI5 — Reject a missing map and reselect Yavin1b. |
 | JK3SP | Mission → Force and weapons | `hud/mission_loadout` | `foreground` | [Campaign](../../src/game/jkx/jk3sp/script/Campaign.cpp) | Live UI5 — Back through allocation and verify equipment on travel. |
@@ -69,7 +69,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | Force allocation and presets | `hud/force_allocation` | `templates` | [ForceMenu](../../src/game/jkx/mp/ForceMenu.inl) | Live UI5 — Cancel and confirm, then verify the acknowledged level after respawn. |
 | MP | In-match player editor | `hud/player_setup` | `art.background_pic` | [PlayerSetup](../../src/game/jkx/common/hud/PlayerSetup.inl) | Live UI7 — Both clients selected a portrait from Pause → Player. Imperial Worker and Alora 2 persisted through respawn. |
 | JK3MP | In-match saber editor | `hud/saber_setup` | `focusCategory` | [SaberMenuHud](../../src/game/jkx/jk3mp/SaberMenuHud.inl) | Live UI7 — Cancel retained single_5. Dual and staff previews changed colors during play. The final staff bound both blades on respawn. |
-| MP | Arena popup, bot and voice actions | `hud/arena_popup` | `panel` | [ArenaPopup](../../src/game/jkx/mp/hud/ArenaPopup.inl) | Unverified — Open bot and voice panels and cancel separately. |
+| MP | Arena popup, bot and voice actions | `hud/arena_popup` | `panel` | [ArenaPopup](../../src/game/jkx/mp/hud/ArenaPopup.inl) | Live UI7 — Both hosts edited a bot and canceled without spawning. Academy opened Attack and canceled voice. Outcast declined the Academy shortcut. |
 | MP | Lag indicator or disconnect icon | `hud/arena_network` | `lag` | [ClassicHud](../../src/game/jkx/mp/hud/ClassicHud.cpp) | Live UI7 — Both clients showed the interruption warning during packet loss. It cleared on recovery and red history bars aged out. |
 | JK3MP | Hacking progress | `hud/arena_hacking` | `fill` | [ClassicHud](../../src/game/jkx/mp/hud/ClassicHud.cpp) | Unverified — Start and interrupt hacking on a compatible objective. |
 | JK3MP | Siege class selection | `hud/classic_siege` | `backdrop` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) | Live UI5 — Request invalid_ui5 and compare with accepted class 33. |
@@ -104,7 +104,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3MP | Siege clock | `hud/status_siege` | `frame.x` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check Siege headings and compare against a running round. |
 | MP | Duel opponents and Power Duel roles | `hud/status_duel` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Academy Power Duel showed 150 health for the lone player and 100 each for the pair. Ordinary Duel opponent display remains fixture-only. |
 | MP | Team status | `hud/status_team` | `top` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Opposing clients showed their own names on red and blue rows in both titles. Mid-match switching remains separate. |
-| MP | Chat lines | `hud/status_chat` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Message spacing. Fill chat and check expiry above scaled dials. |
+| MP | Chat lines | `hud/status_chat` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Six team messages at 125% HUD scale left four configured Outcast rows and five Academy rows above the dials. Both cleared after expiry. |
 | MP | Center print | `hud/status_center` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — On both maps a shorter broadcast replaced a longer one before expiry. The remote view cleared after three seconds. |
 | JK3MP | Vehicle damage indicators | `hud/status_damage` | `pilot.recovery` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Panel geometry only. Live check requires a supported mounted encounter. |
 | MP | Match clock and standings | `hud/status_standings` | `clockruns` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Two score rows per arena. Intermission remains unverified. |
