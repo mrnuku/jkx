@@ -424,16 +424,23 @@ bool mapCoverage_t::Inspect( const coverageTriangle_t &source, const double *poi
 	// compiled leaf at the sample, then verify the rendered surface between
 	// it and the outward visibility probe. A source cluster is insufficient.
 	bool solid = false;
-	if ( !brushPlane && !twoSided && compiledAreas && compiledAreas->Num( ) ) {
-		int child = 0;
-		do {
-			if ( child >= compiledAreas->Num( ) || !Charge( limits, work ) ) {
-				return false;
-			}
-			const procNode_t &node = ( *compiledAreas )[ child ];
-			child				   = node.child[ Dot( node.plane, point ) + node.plane[ 3 ] < 0 ];
-		} while ( child > 0 );
-		solid = child == 0;
+	if ( ( !brushPlane || twoSided ) && compiledAreas && compiledAreas->Num( ) ) {
+		// At a shoreline, only attribute a crossing when the water
+		// sample and its reverse probe are both inside the compiled
+		// solid. Never explain away an opening visible from below.
+		for ( int i = 0; i <= int( twoSided ); ++i ) {
+			int child = 0;
+			do {
+				if ( child >= compiledAreas->Num( ) || !Charge( limits, work ) )
+					return false;
+				const procNode_t &node	 = ( *compiledAreas )[ child ];
+				const double	  offset = i ? AREA_PROBE * Dot( node.plane, base.normal ) : 0;
+				child					 = node.child[ Dot( node.plane, point ) + node.plane[ 3 ] + offset < 0 ];
+			} while ( child > 0 );
+			solid = child == 0;
+			if ( !solid )
+				break;
+		}
 	}
 	int best = 0;
 	for ( int i = 0; i < nodes.Num( ); ) {
@@ -453,10 +460,10 @@ bool mapCoverage_t::Inspect( const coverageTriangle_t &source, const double *poi
 			const coverageTriangle_t &tri = triangles[ j ];
 			frame_t					  frame;
 			const bool				  other = tri.material != source.material;
-			if ( ( other && ( ( !brushPlane && !solid ) || twoSided || best ) ) || !frame.Init( tri, local ) )
+			if ( ( other && ( ( ( !brushPlane || twoSided ) && !solid ) || best ) ) || !frame.Init( tri, local ) )
 				continue;
 			double facing = Dot( frame.normal, base.normal );
-			if ( ( !twoSided && facing < 0 ) || facing * facing * 1.01 < 1 )
+			if ( ( ( !twoSided || other ) && facing < 0 ) || facing * facing * 1.01 < 1 )
 				continue;
 			double delta[ 3 ];
 			for ( int k = 0; k < 3; ++k )

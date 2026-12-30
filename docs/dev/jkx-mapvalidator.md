@@ -43,6 +43,12 @@ of both samples. Moving the probe inward globally would lose the known Yavin1b
 bridge and terrain gaps. Keep the samples and their full missing area. Distance is in game units, with âˆ’1 for no match. A
 neighbor explains only a sample point and never changes measured coverage.
 
+At a shoreline the validator also checks the reverse probe. Both the water
+sample and its reverse probe must be inside a compiled solid before a
+front-facing slope can explain the sample. Yavin Canyon surface 13705
+meets the rendered rock about 0.048 units above the water sample. An
+exposed underside stays eligible for inspection.
+
 An `opposing-solid` sample faces a flush, opaque retail brush. Mapvalidator
 looks just in front of the draw to choose the BSP leaf, then checks the
 original point against every brush plane. All three source vertices must

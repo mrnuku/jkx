@@ -110,6 +110,17 @@ int main( ) {
 		return 1;
 	}
 
+	// A shoreline can cross the front probe, but only a sealed reverse
+	// side distinguishes that case from an exposed two-sided opening.
+	solidTree[ 0 ] = { { 0, 0, -1, -0.05 }, { -1, 0 } };
+	if ( !index.Inspect( source, planePoint, &plane, true, limits, work, neighbor, &solidTree ) ||
+		 strcmp( neighbor.kind, "crossing" ) || !Near( neighbor.distance, 0.05 ) )
+		return 1;
+	solidTree[ 0 ].plane[ 2 ] = 1;
+	if ( !index.Inspect( source, planePoint, &plane, true, limits, work, neighbor, &solidTree ) ||
+		 neighbor.distance >= 0 )
+		return 1;
+
 	// A merged target can tilt away from the source well beyond the
 	// overlapping region. This also covers same-winding water from below.
 	const coverageTriangle_t merged = { { { 0, 0, 0 }, { 128, 0, 1 }, { 0, 128, 0 } }, 17 };
