@@ -356,6 +356,21 @@ At unit HUD scale the Academy graph sits 25 virtual units higher to
 clear the dial. The checks use the steady warning and graph because
 the plug icon blinks. They do not measure its blink period.
 
+Run `python tools/tests/jkx_ui_notices.py --q4 <retail-root>` for two
+hidden 720p Vulkan clients on each arena. The listen host required both
+players to ready up. On FFA Raven and FFA2 the remote tally moved from
+0/2 to 1/2 and back on withdrawal. After both players readied up, the
+remote client showed the mode and countdown. The notice cleared in
+play. The host then triggered two public `target_print` entities within
+one three-second display interval. The remote log recorded both in
+order. The shorter line replaced the first without leftover characters,
+then the center band returned to its pre-message appearance.
+
+With 100 ms latency, 20 ms jitter and 5% configured loss, the remote
+graphs showed 44 and 42 latency columns and 3 and 5 loss columns
+respectively. Both loss histories cleared after delivery returned to
+normal. These observations cover unit HUD scale and English labels.
+
 Run `tools/tests/jkx_ui_listen.py` with `--q4 <retail-root>` and
 `--home jk2mp`, then with `--home jk3mp --touch`. Both staged 720p
 Vulkan clients hosted local DM through Play → Create → Begin on

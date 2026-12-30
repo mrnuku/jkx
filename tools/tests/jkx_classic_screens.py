@@ -97,7 +97,7 @@ STATUS = (
     ("JK3SP", "sight", "actors", "Sight health bars", "Live UI7 — Rank-three Sight tracked a Reborn behind solid cover and removed its meter on release."),
     ("SP", "messages", "phase", "Cinematic bars and scripted text", "Live UI6 — Check Kejim notifications and caption expiry. Inspect cinematic bars separately."),
     ("All", "flash", "clash", "Clash and effect flashes", "Unverified — Clash blades and check flash decay."),
-    ("MP", "network", "chart", "Lagometer samples", "Fixture UI6 — Lagometer alignment. Compare with injected jitter."),
+    ("MP", "network", "chart", "Lagometer samples", "Live UI7 — Both clients showed latency and loss columns at 100 ms delay, 20 ms jitter and 5% loss. The loss columns cleared after recovery."),
     ("MP", "powers", "phase", "Active power icons", "Live UI7 — Both clients showed rank-one Seeing and cleared the icon on expiry. Server and client agreed on the ten-second duration."),
     ("MP", "scores", "rank", "Score display", "Fixture UI6 — Check rank clearance above the network graph."),
     ("JK3MP", "radar", "contacts", "Siege radar and brackets", "Unverified — Enter Siege and track a moving radar contact."),
@@ -105,10 +105,10 @@ STATUS = (
     ("MP", "duel", "phase", "Duel opponents and Power Duel roles", "Live UI7 — Academy Power Duel showed 150 health for the lone player and 100 each for the pair. Ordinary Duel opponent display remains fixture-only."),
     ("MP", "team", "top", "Team status", "Live UI7 — Opposing clients showed their own names on red and blue rows in both titles. Mid-match switching remains separate."),
     ("MP", "chat", "rowCount", "Chat lines", "Fixture UI6 — Message spacing. Fill chat and check expiry above scaled dials."),
-    ("MP", "center", "rowCount", "Center print", "Unverified — Trigger two center prints and verify replacement and expiry."),
+    ("MP", "center", "rowCount", "Center print", "Live UI7 — On both maps a shorter broadcast replaced a longer one before expiry. The remote view cleared after three seconds."),
     ("JK3MP", "damage", "pilot.recovery", "Vehicle damage indicators", "Fixture UI6 — Panel geometry only. Live check requires a supported mounted encounter."),
     ("MP", "standings", "clockruns", "Match clock and standings", "Live UI6 — Two score rows per arena. Intermission remains unverified."),
-    ("MP", "notices", "readyScale", "Ready and match notices", "Unverified — Toggle ready and verify the match-start notice clears."),
+    ("MP", "notices", "readyScale", "Ready and match notices", "Live UI7 — Both clients showed the ready tally change and revert. The countdown cleared on entering play."),
     ("SP", "credits", "lines", "Campaign credits", "Live UI7 — Triggered the closing rolls on Pit and Yavin1b, captured the first card and checked the ending movie policy and New Game focus."),
 )
 

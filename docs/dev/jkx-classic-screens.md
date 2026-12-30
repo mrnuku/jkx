@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 70 · **Fixture** 11 · **Unverified** 11 · **Separate** 2
+**Live** 73 · **Fixture** 10 · **Unverified** 9 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -97,7 +97,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3SP | Sight health bars | `hud/status_sight` | `actors` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Rank-three Sight tracked a Reborn behind solid cover and removed its meter on release. |
 | SP | Cinematic bars and scripted text | `hud/status_messages` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Check Kejim notifications and caption expiry. Inspect cinematic bars separately. |
 | All | Clash and effect flashes | `hud/status_flash` | `clash` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Clash blades and check flash decay. |
-| MP | Lagometer samples | `hud/status_network` | `chart` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Lagometer alignment. Compare with injected jitter. |
+| MP | Lagometer samples | `hud/status_network` | `chart` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both clients showed latency and loss columns at 100 ms delay, 20 ms jitter and 5% loss. The loss columns cleared after recovery. |
 | MP | Active power icons | `hud/status_powers` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both clients showed rank-one Seeing and cleared the icon on expiry. Server and client agreed on the ten-second duration. |
 | MP | Score display | `hud/status_scores` | `rank` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check rank clearance above the network graph. |
 | JK3MP | Siege radar and brackets | `hud/status_radar` | `contacts` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Enter Siege and track a moving radar contact. |
@@ -105,8 +105,8 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | Duel opponents and Power Duel roles | `hud/status_duel` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Academy Power Duel showed 150 health for the lone player and 100 each for the pair. Ordinary Duel opponent display remains fixture-only. |
 | MP | Team status | `hud/status_team` | `top` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Opposing clients showed their own names on red and blue rows in both titles. Mid-match switching remains separate. |
 | MP | Chat lines | `hud/status_chat` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Message spacing. Fill chat and check expiry above scaled dials. |
-| MP | Center print | `hud/status_center` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Trigger two center prints and verify replacement and expiry. |
+| MP | Center print | `hud/status_center` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — On both maps a shorter broadcast replaced a longer one before expiry. The remote view cleared after three seconds. |
 | JK3MP | Vehicle damage indicators | `hud/status_damage` | `pilot.recovery` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Panel geometry only. Live check requires a supported mounted encounter. |
 | MP | Match clock and standings | `hud/status_standings` | `clockruns` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Two score rows per arena. Intermission remains unverified. |
-| MP | Ready and match notices | `hud/status_notices` | `readyScale` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Toggle ready and verify the match-start notice clears. |
+| MP | Ready and match notices | `hud/status_notices` | `readyScale` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both clients showed the ready tally change and revert. The countdown cleared on entering play. |
 | SP | Campaign credits | `hud/status_credits` | `lines` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Triggered the closing rolls on Pit and Yavin1b, captured the first card and checked the ending movie policy and New Game focus. |
