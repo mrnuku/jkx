@@ -1,4 +1,13 @@
 {
+	"#str_104321"	"Wpisz hasło, aby dołączyć do serwera"
+	"#str_104343"	"WCZYTYWANIE..."
+	"#str_104346"	"INICJALIZACJA DŹWIĘKU..."
+	"#str_104347"	"INICJALIZACJA SIECI..."
+	"#str_104348"	"INICJALIZACJA RENDEROWANIA..."
+	"#str_104349"	"INICJALIZACJA INTERFEJSU..."
+	"#str_104350"	"WCZYTYWANIE GRY..."
+	"#str_104351"	"INICJALIZACJA MENU..."
+	"#str_107000"	"Naciśnij dowolny klawisz..."
 	"#str_981108" "Klucz bezpieczeństwa"
 	"#str_981109" "Klucz bezpieczeństwa 2"
 	"#str_981110" "Klucz bezpieczeństwa 3"

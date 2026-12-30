@@ -120,7 +120,8 @@ def validate(build: Path) -> dict:
     renderer = (ROOT / "src/renderer/RenderModuleAPI.h").read_text(encoding="utf-8")
     check_renderer_slots(renderer, (ROOT / "src/renderer/RenderSystem.h").read_text(encoding="utf-8"))
     renderer_api = int(re.search(r"(?m)^#define\s+RENDER_API_VERSION\s+(\d+)$", renderer).group(1))
-    if (expected_api, renderer_api) != (73, 49):
+    # Game 75 dropped the transient ICARUS converter import added in 74.
+    if (expected_api, renderer_api) != (75, 49):
         raise RuntimeError(f"Review the merged game and renderer ABIs: found {expected_api}, {renderer_api}")
     if result["apiVersion"] != expected_api:
         raise RuntimeError("The JKX module was built for a different native game API")
@@ -152,12 +153,19 @@ def validate_languages(archive: ZipFile) -> None:
     supplements_by_locale = {"french": {"90064366", "90064371", "90067028", "90067048"},
                              "german": {"90064366", "90000566", "90000567", "90067048"},
                              "spanish": {"90000566", "90000567", "90067048"}}
+    # Startup phases, password and binding prompts absent from these base tables.
+    for locale in ("chinese", "japanese", "korean", "polish"):
+        supplements_by_locale[locale] = {str(n) for n in (104321, 104343, *range(104346, 104352), 107000)}
     rank_ids = {str(first + i) for first in (90000565, 91205138) for i in range(5)}
     # All supplemental languages ship the same Classic catalog. Use their
     # union so a missing entry in the first language is attributed correctly.
     supplements = {language: read_ids(f"strings/{language}_jkx_classic.lang")
                    for language in languages if language not in retail_objective_languages}
-    classic_ids = set().union(*supplements.values())
+    # CJK Classic banks also supply legacy engine captions absent from
+    # those base packs. Compare those IDs within the CJK group only.
+    cjk = {"chinese", "japanese", "korean"}
+    classic_ids = {key for ids in supplements.values() for key in ids if key.startswith("9")}
+    cjk_ids = set().union(*(supplements[lang] for lang in cjk)) - classic_ids
     for language in languages:
         expected = items | supplements_by_locale.get(language, set())
         actual = read_ids(f"strings/{language}_jkx.lang")
@@ -168,6 +176,8 @@ def validate_languages(archive: ZipFile) -> None:
             if actual & classic:
                 raise RuntimeError(f"Duplicate JKX localization IDs for {language}: {sorted(actual & classic)}")
             expected |= objective_ids | classic_ids | rank_ids
+            if language in cjk:
+                expected |= cjk_ids
             actual |= classic
         if actual != expected:
             raise RuntimeError(f"Incomplete JKX localization for {language}: "

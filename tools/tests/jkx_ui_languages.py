@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 KEY = re.compile(r"#str_\d+")
 ENTRY = re.compile(r'^\s*"(#str_\d+)"\s+"((?:[^"\\\r\n]|\\.)*)"', re.M)
 BANK = re.compile(r"strings/([a-z]+)_(.+)\.lang$")
-DOCS = ("guis/menu/", "guis/hud/")
+DOCS = ("guis/menu/", "guis/hud/", "guis/loading/")
 
 
 def mounted(stage, stack):
@@ -95,7 +95,11 @@ def inventory(files):
             bound[binding.get("node")].add(binding.get("property"))
         boxes.extend(labels(doc["root"], name, bound))
     if not all(any(box[0].startswith(prefix) for box in boxes) for prefix in DOCS):
-        raise ValueError("Missing staged JKX menu or HUD labels")
+        raise ValueError("Missing staged JKX menu, HUD or loading labels")
+    # Common.cpp supplies the phase names after initialization.rui loads.
+    # RetainedUI_DrawInitialization maps these six messages to steps 1–6.
+    for phase in range(104346, 104352):
+        keys[f"#str_{phase}"].add("guis/loading/initialization.rui")
     return keys, boxes
 
 

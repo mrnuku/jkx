@@ -161,6 +161,7 @@ runtime_data = [
   ['effects', 'small_explosion.fx'],
   ['materials', 'droid_shock.mtr'],
   ['materials', 'charge_light.mtr'],
+  ['materials', 'cinematic_dissolve.mtr'],
   ['materials', 'classic_hud.mtr'],
   ['materials', 'hud_model.mtr'],
   ['def', 'classic_hud.def'],
