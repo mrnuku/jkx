@@ -724,7 +724,8 @@ def launch(args, role, options, commands):
     if args.kick and role != "server":
         settings.update(s_noSound=0, s_showStartSound=1)
     settings.update(options)
-    if role.startswith("client") and (getattr(args, "hud_only", False) or getattr(args, "foundations", None)):
+    mutual = getattr(args, "guard", None) in ("mutual", "flash")
+    if role.startswith("client") and (mutual or getattr(args, "hud_only", False) or getattr(args, "foundations", None)):
         # Leave room for connect under the engine's 64-command limit.
         # Dedicated rules arrive from the server. These hidden clients use
         # window dimensions and never enter a custom fullscreen mode.
@@ -1141,16 +1142,18 @@ def check_lock_preview(client, outcome, start, end, event="PREVIEW", slot=1):
     print("Lock break", event, rows)
 
 
-def check_clash_frames(owner, start, end):
+def check_clash_frames(owner, start, end, *, require_decay=False):
     """JK2MP cg_event.c overwrites one g_saberFlashPos before CG_SaberClashFlare."""
     latest = None
     clock = None
     draws = 0
     shown = 0
+    shrinking = False
+    previous = None
     for event in re.finditer(r"JKX_CLASH_RECEIPT contact=(\d+) present=(\d+)\s+"
                              r"JKX_CLASH slot=\d+ life=\d+ contact=\1 point=([^\r\n]+)"
-                             r"|JKX_CLASH_DRAW age=(\d+) point=([^\r\n]+)", owner):
-        contact, present, point, age, rendered = event.groups()
+                             r"|JKX_CLASH_DRAW age=(\d+) size=([.\d]+) point=([^\r\n]+)", owner):
+        contact, present, point, age, size, rendered = event.groups()
         if contact:
             if latest and not shown and int(present) != clock:
                 raise RuntimeError(f"No clash flash at {latest} before the next presentation tick")
@@ -1158,17 +1161,23 @@ def check_clash_frames(owner, start, end):
                 break
             if int(contact) >= start:
                 latest, clock, shown = point, int(present), 0
+                previous = None
         elif latest:
-            if rendered != latest or not 0 <= int(age) < 100:
+            if rendered != latest or not 0 <= int(age) < 100 or float(size) <= 0:
                 raise RuntimeError(f"Stale clash flash at {rendered}, age {age}, expected {latest}")
+            if previous and int(age) > previous[0] and float(size) < previous[1]:
+                shrinking = True
+            previous = int(age), float(size)
             shown += 1
             draws += 1
     if not shown:
         raise RuntimeError(f"No clash flash for the last received point {latest}")
+    if require_decay and not shrinking:
+        raise RuntimeError("No visible shrink between redraws of the same clash")
     return draws
 
 
-def check_clash_delivery(authority, peers, start, end):
+def check_clash_delivery(authority, peers, start, end, *, require_decay=False):
     # The other blade can take an independent idle sample 16 ms after a
     # strike. Require a separate trace for every impact, including idle ones.
     impacts = [int(t) for t in re.findall(r"SABER_CLASH t=(\d+)", authority) if start <= int(t) < end]
@@ -1190,10 +1199,22 @@ def check_clash_delivery(authority, peers, start, end):
         if sent != received:
             raise RuntimeError(f"Slot {slot} clash delivery {received} vs {sent}")
         for _, _, _, point in received:
-            if not re.search(rf"SABER_HILT_SOUND .*sample=saber_block origin={re.escape(point)} duration=", owner):
+            if not re.search(rf"SABER_HILT_SOUND .*sample=sound/jk2/weapons/saber/saberblock[1-9]\.wav "
+                             rf"origin={re.escape(point)} duration=", owner):
                 raise RuntimeError(f"Slot {slot} missing block sound request at {point}")
-        draws = check_clash_frames(owner, start, end)
+        draws = check_clash_frames(owner, start, end, require_decay=require_decay)
         print("Impact feedback", slot, received, "drawn frames", draws)
+
+
+def check_clash_hud(authority, peers):
+    # The flash follows confirmed contact, including idle blade crossings.
+    # Mutual guard independently requires a damaging cut and both recoils.
+    contact = re.search(r"SABER_CLASH t=(\d+)", authority)
+    if not contact or any("Vulkan: created swapchain 1280x720" not in peer or
+                          "RETAINED_GUI_LOADED guis/hud/status_flash.rui" not in peer for peer in peers):
+        raise RuntimeError("Missing server contact or client flash document")
+    start = int(contact[1])
+    check_clash_delivery(authority, peers, start, start + 100, require_decay=True)
 
 
 def check_recoil_receipt(slot, owner, start, end):
@@ -4624,14 +4645,19 @@ def run(args):
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.guard:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
-                if args.guard == "mutual":
+                if args.guard in ("mutual", "flash"):
                     (game / "mutual.cfg").write_text("waitMsec 16\nexec mutual.cfg\n")
-                    commands.extend(["exec mutual.cfg", "set in_movementProbe _moveLeft",
-                                     "set in_presentationViewProbeAttack 1", "waitMsec 32",
-                                     'set in_movementProbe ""', "waitMsec 176",
-                                     "set in_presentationViewProbeAttack 0",
-                                     "set in_movementProbe _forward", "waitMsec 80",
-                                     'set in_movementProbe ""'])
+                    commands[0:0] = ["cg_hudStyle classic", "cg_draw2D 1", "com_showFPS 1", "com_showLightCount 1"]
+                    commands.append("exec mutual.cfg")
+                    if args.guard == "mutual":
+                        commands.extend(["set in_movementProbe _moveLeft", "set in_presentationViewProbeAttack 1",
+                                         "waitMsec 32", 'set in_movementProbe ""', "waitMsec 176",
+                                         "set in_presentationViewProbeAttack 0"])
+                    else:
+                        # Cross the idle blades without a strike knocking the players apart.
+                        commands.extend(["set in_movementProbe _moveLeft", "waitMsec 32",
+                                         'set in_movementProbe ""', "waitMsec 300"])
+                    commands.extend(["set in_movementProbe _forward", "waitMsec 80", 'set in_movementProbe ""'])
                 elif i == 2:
                     # Contact during approach can put the cut on cooldown before its strike.
                     # Keep that input separately and start the bounce probes out of reach.
@@ -5104,7 +5130,7 @@ def run(args):
                     "waitMsec 2000\n" + equip + "waitMsec 1500\necho PREDICT_START\n"
                     "exec challenge.cfg\necho PREDICT_END\n")
             proc, path = launch(args, role, dict(appearance, net_port=28990+i, ui_name=role, ui_spectate="Play",
-                                d_saberBattleLog=int(args.guard == "mutual" or args.shock_respawn),
+                                d_saberBattleLog=int(args.guard in ("mutual", "flash") or args.shock_respawn),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
                                 g_autoExecAfterMapLoad="actions.cfg", g_autoExecAfterMapLoadDelayMs=500),
@@ -5219,7 +5245,7 @@ def run(args):
             pending.write_text("echo BACTA_START\n")
             pending.replace(victim / "bacta.cfg")
             wait(jobs[1], victim / "logs/prediction.log", "PREDICT_END", server=server)
-        if args.guard == "mutual":
+        if args.guard in ("mutual", "flash"):
             for peer in ("client1", "client2"):
                 pending = OUT / peer / "jkx/pending.cfg"
                 pending.write_text("echo MUTUAL_START\n")
@@ -6752,6 +6778,9 @@ def run(args):
             authority = log.read_text(errors="replace")
             defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
+            if args.guard == "flash":
+                check_clash_hud(authority, (defender, attacker))
+                return
             if args.guard == "mutual":
                 check_mutual_guard(authority, (defender, attacker))
                 return
@@ -7009,7 +7038,7 @@ if __name__ == "__main__":
     parser.add_argument("--ctf-hud", action="store_true", help="Capture Academy CTF team HUD and flag transitions")
     scenario.add_argument("--saber-menu", action="store_true", help="Check Academy FFA2 saber previews and pending userinfo")
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
-    scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
+    scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual", "flash"))
     parser.add_argument("--paired-contact", choices=("dual", "staff"))
     parser.add_argument("--limb-contact", action="store_true", help="Require a replicated lethal saber cut")
     parser.add_argument("--academy-contact", action="store_true", help="Run the Pit contact fixture with Academy FFA gear")

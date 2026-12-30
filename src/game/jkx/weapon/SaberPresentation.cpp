@@ -828,9 +828,6 @@ void DrawBladeClash( const renderView_t &view ) {
 		320.0f * ( 1.0f - ( delta * view.viewaxis[ 1 ] ) / ( depth * idMath::Tan( DEG2RAD( view.fov_x * 0.5f ) ) ) );
 	const float y =
 		240.0f * ( 1.0f - ( delta * view.viewaxis[ 2 ] ) / ( depth * idMath::Tan( DEG2RAD( view.fov_y * 0.5f ) ) ) );
-	if ( gameLocal.isClient && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_CLASH_DRAW age=%d point=%s\n", age, clashPoint.ToString( 2 ) );
-	}
 	const float size = SaberClashSize( gameLocal.GameVariant( ) == gameVariant_t::JK3MP, age, delta.Length( ) );
 	if ( size <= 0 ) {
 		return;
@@ -849,5 +846,8 @@ void DrawBladeClash( const renderView_t &view ) {
 	renderSystem->SetUseUIViewportFor2D( false );
 	gui->Redraw( now );
 	renderSystem->SetUseUIViewportFor2D( viewport );
+	if ( gameLocal.isClient && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_CLASH_DRAW age=%d size=%.3f point=%s\n", age, size, clashPoint.ToString( 2 ) );
+	}
 }
 }
