@@ -1768,6 +1768,52 @@ static void DontSeparateIslands( optimizeGroup_t *opt ) {
 	OptimizeIsland( &island );
 }
 
+// A closed exterior can become an open chain when nearly collinear edges
+// collapse. Validate the proposed triangulation before retiring the input.
+// Check each face separately so an extension elsewhere cannot hide a hole.
+static bool CoversGroupFaces( const optimizeGroup_t *group ) {
+	const idVec3 &normal = dmapGlobals.mapPlanes[ group->planeNum ].Normal( );
+	for ( const mapTri_t *source = group->triList; source; source = source->next ) {
+		idVec3	 points[ 3 ];
+		idBounds bounds;
+		bounds.Clear( );
+		float longest = 0.0f;
+		for ( int i = 0; i < 3; i++ ) {
+			points[ i ] = source->v[ i ].xyz;
+			bounds.AddPoint( points[ i ] );
+			longest = Max( longest, ( points[ i ] - source->v[ ( i + 1 ) % 3 ].xyz ).Length( ) );
+		}
+		// Allow the same thin slivers as RemoveIfColinear.
+		float missing = MapTriArea( source ) - 0.5f * COLINEAR_EPSILON * longest;
+		for ( const mapTri_t *tri = group->regeneratedTris; tri && missing > 0; tri = tri->next ) {
+			idBounds candidate( tri->v[ 0 ].xyz, tri->v[ 0 ].xyz );
+			candidate.AddPoint( tri->v[ 1 ].xyz );
+			candidate.AddPoint( tri->v[ 2 ].xyz );
+			if ( !candidate.IntersectsBounds( bounds ) ) {
+				continue;
+			}
+			// Regenerated triangles have disjoint interiors. Clip in the
+			// group's plane so snapping along the normal has no effect.
+			idFixedWinding overlap( points, 3 );
+			for ( int i = 0; i < 3; i++ ) {
+				const idVec3 &start = tri->v[ i ].xyz;
+				idPlane		  edge;
+				edge.SetNormal( ( tri->v[ ( i + 1 ) % 3 ].xyz - start ).Cross( normal ) );
+				edge.FitThroughPoint( start );
+				if ( !overlap.ClipInPlace( edge, 0.0f ) ) {
+					break;
+				}
+			}
+			if ( overlap.GetNumPoints( ) >= 3 ) {
+				missing -= overlap.GetArea( );
+			}
+		}
+		if ( missing > 0 ) {
+			return false;
+		}
+	}
+	return true;
+}
 
 /*
 ====================
@@ -1802,6 +1848,13 @@ static	void OptimizeOptList( optimizeGroup_t *opt ) {
 
 	// now free the hash verts
 	FreeTJunctionHash();
+
+	if ( !CoversGroupFaces( opt ) ) {
+		DmapTraceGroup( opt, "preserve-boundary" );
+		FreeTriList( opt->regeneratedTris );
+		opt->regeneratedTris = NULL;
+		return;
+	}
 
 	// free the original list and use the new one
 	FreeTriList( opt->triList );
