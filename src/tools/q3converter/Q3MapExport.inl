@@ -119,9 +119,10 @@ static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t
 		facets.offsets[ i ] = -1;
 	for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
 		skip[ i ] = true;
-		if ( ( *settings.projectedSurfaces )[ i ] ) {
+		const brushProjection_t &projection = ( *settings.projectedSurfaces )[ i ];
+		if ( projection.brush >= 0 ) {
 			bspSurface_t face;
-			if ( !bsp.ReadSurface( i, face ) || !siblings.SelectFacets( bsp, i, face, work, facets ) )
+			if ( !bsp.ReadSurface( i, face ) || !siblings.SelectFacets( bsp, i, face, projection, work, facets ) )
 				return false;
 			if ( facets.offsets[ i ] >= 0 ) {
 				skip[ i ] = false;
@@ -216,8 +217,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		if ( materials == NULL || materialCount != bsp.RecordCount( LUMP_SHADERS ) ) {
 			return false;
 		}
-		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
-					 ( 4 * sizeof( bool ) + 8 * sizeof( int ) + 2 * sizeof( unsigned char ) );
+		extraHeld +=
+			( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
+			( 3 * sizeof( bool ) + 8 * sizeof( int ) + sizeof( brushProjection_t ) + 2 * sizeof( unsigned char ) );
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_INDICES ) ) / 3 + 16 ) * sizeof( bool );
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_BRUSH_SIDES ) ) + 16 ) * 3 * sizeof( int );
 		extraHeld +=
@@ -420,7 +422,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
 	brushSiblingIndex_t brushSiblings;
 	idList<siblingUV_t> siblingMaterials;
-	idList<bool>		projectedSurfaces;
+	idList<brushProjection_t> projectedSurfaces;
 	lwoFacetSelection_t facets;
 	idList<bool>		nativeSurfaces;
 	if ( brushWorld ) {
@@ -429,7 +431,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.projectedSurfaces = &projectedSurfaces;
 		for ( int i = 0; i < nativeSurfaces.Num( ); ++i ) {
 			nativeSurfaces[ i ]	   = false;
-			projectedSurfaces[ i ] = false;
+			projectedSurfaces[ i ] = { -1, -1 };
 		}
 		siblingMaterials.SetNum( materialCount );
 		for ( int shader = 0; shader < materialCount; ++shader ) {

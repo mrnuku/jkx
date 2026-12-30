@@ -844,13 +844,13 @@ public:
 				return false;
 			points[ j ].Set( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
 		}
-		return CheckPoints( bsp, face.shader, points, face.vertexCount, false, work, supported );
+		return CheckPoints( bsp, face.shader, points, face.vertexCount, NULL, work, supported );
 	}
 
 	// A single RBSP draw can combine an editable wall and the curved
 	// spandrels above a doorway. Only retain triangles outside every hull.
-	bool SelectFacets( const bspView_t &bsp, int id, const bspSurface_t &face, uint64_t &work,
-					   lwoFacetSelection_t &facets ) const {
+	bool SelectFacets( const bspView_t &bsp, int id, const bspSurface_t &face, const brushProjection_t &projection,
+					   uint64_t &work, lwoFacetSelection_t &facets ) const {
 		const int start = facets.include.Num( );
 		if ( face.indexCount % 3 || face.indexCount / 3 > bsp.RecordCount( LUMP_INDICES ) / 3 - start ||
 			 work < uint64_t( face.indexCount ) )
@@ -878,7 +878,7 @@ public:
 				continue;
 			}
 			bool supported;
-			if ( !CheckPoints( bsp, face.shader, points, 3, true, work, supported ) )
+			if ( !CheckPoints( bsp, face.shader, points, 3, &projection, work, supported ) )
 				return false;
 			facets.include.Append( !supported );
 			hasBrush |= supported;
@@ -894,11 +894,17 @@ public:
 
 	// Allow welded vertices to stray from the drawing plane. Mere contact
 	// with an adjacent edge cannot cover a triangle on the other side.
-	bool CheckPoints( const bspView_t &bsp, int shader, const idVec3 *points, int count, bool facet, uint64_t &work,
-					  bool &supported ) const {
+	bool CheckPoints( const bspView_t &bsp, int shader, const idVec3 *points, int count,
+					  const brushProjection_t *projection, uint64_t &work, bool &supported ) const {
 		supported = true;
-		for ( int at = supportHead[ shader ]; at >= 0; at = supports[ at ].next ) {
-			const support_t &candidate = supports[ at ];
+		// Usually the fitted brush already covers this triangle. Only
+		// search siblings when the batch extends beyond that brush.
+		const bool		facet  = projection != NULL;
+		const int		head   = supportHead[ shader ];
+		const support_t fitted = { facet ? projection->brush : -1, facet ? projection->plane : -1, head };
+		for ( int at = facet ? -2 : head; at != -1; ) {
+			const support_t &candidate = at == -2 ? fitted : supports[ at ];
+			at						   = candidate.next;
 			bspPlane_t		 plane;
 			if ( !work || !bsp.ReadPlane( candidate.plane, plane ) )
 				return false;
