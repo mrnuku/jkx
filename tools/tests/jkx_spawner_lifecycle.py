@@ -197,10 +197,59 @@ def verify(log, title):
     print(f"{title} passed failure, final use, saved retries, AFFECT replacement and {delay[0]}s delay: {log}")
 
 
+def cast_check(profile, q4):
+    """Keep the live Kyle and three independently addressable doubles on different banks."""
+    label = f"ib5_cast_{time.time_ns()}"
+    cfg = profile / "jkx/configs" / f"{label}.cfg"
+    driver = cfg.with_suffix(".script")
+    commands = [
+        "developer 1", "d_animation 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+        "com_showFPS 1", "com_showLightCount 1", "g_char_model jedi_hf", "g_char_skin_head head_a1",
+        "g_char_skin_torso torso_a1", "g_char_skin_legs lower_a1", "devmap jk2/pit", "waitMsec 1000",
+        "god", "notarget", "remove tavion", "wait 5",
+    ]
+    actors = (("jk2", "cinematic2_kyle", 96, ""), ("jk3", "cin_academy1_jaden", 96, ""),
+              ("jk3", "academy_player_double", 64, "cin_hoth2_"))
+    script = ["scriptEvent entity jkxAffectReceiver(string target);", "void inspectCast(){", "entity a;",
+              'sys.println("IB_PLAY " + $player1.getKey("model"));']
+    for i, (title, role, flags, prefix) in enumerate(actors):
+        gate = "cinematic" if flags & 32 else "combat"
+        origin = f"{312 + i * 64} -1080 217"
+        commands.append(
+            f'spawn {gate}_actor_spawner name ib5_gate{i} title {title} def_spawn_actor {role} spawn_on_start 1 '
+            f'spawn_actor_alias ib5_double{i} source_spawnflags {flags} source_origin "{origin}" origin "{origin}" '
+            'actor_z_offset "-24"' + (f" cinematic_model_prefix {prefix}" if prefix else ""))
+        script.extend([f'a=$player1.jkxAffectReceiver("ib5_double{i}");', 'if(!a) {return;}',
+                       f'if(a!=$player1) {{sys.println("IB_CAST{i} "+a.getKey("model")+" "+a.getKey("skin")+" "'
+                       '+a.getKey("behavior")+" "+a.getKey("npc_type"));}'])
+    commands.extend(["waitMsec 1500", f"testMission call inspectCast configs/{driver.name}", "wait 10", "quit"])
+    try:
+        driver.write_text("\n".join(script + ["}", ""]), encoding="ascii")
+        cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
+        native_run(CLIENT, RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache", label,
+                   ["+set", "sys_allowMultipleInstances", "1", "+set", "win_allowMultipleInstances", "1",
+                    "+set", "in_mouse", "0", "+set", "in_joystick", "0", "+set", "r_mode", "-1",
+                    "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720", "+set", "r_screen", "1",
+                    "+exec", "configs/" + cfg.name], 240, render_api="vulkan", script_quits=True)
+    finally:
+        driver.unlink(missing_ok=True)
+        cfg.unlink(missing_ok=True)
+    log = profile / "jkx/logs" / f"{label}.log"
+    text = log.read_text(encoding="utf-8", errors="replace")
+    skin = "jk3/jedi_hf/head_a1_torso_a1_lower_a1"
+    for expected in ("IB_PLAY kyle_saber_style_model", "IB_CAST0 cinematic2_kyle_model  bs_cinematic kyle",
+                     f"IB_CAST1 cin_academy1_jedi_hf_model {skin} bs_cinematic player",
+                     f"IB_CAST2 cin_hoth2_jedi_hf_model {skin}  player"):
+        if expected not in text.splitlines():
+            raise RuntimeError(f"Missing {expected} in {log}")
+    print(f"Distinct player and cast identities verified in {log}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
+    parser.add_argument("--cast", action="store_true", help="Exercise IB5 cast identity on Pit only")
     args = parser.parse_args()
     profile = args.profile.resolve(strict=True)
     if not profile.is_relative_to((ROOT / ".tmp").resolve()) or not (profile / "jkx").is_dir():
@@ -208,6 +257,8 @@ def main():
     configs = profile / "jkx/configs"
     configs.mkdir(exist_ok=True)
     with isolated_saves(profile):
+        if args.cast:
+            return cast_check(profile, args.q4.resolve(strict=True))
         for title, model in (("jk2", "stormtrooper"), ("jk3", "academy_stormtrooper")):
             label = f"ib3_{title}_{time.time_ns()}"
             cfg = configs / f"{label}.cfg"

@@ -160,11 +160,17 @@ void UpdatePlayerVoiceJK3SP( idPlayer &player, bool restoring ) {
 	charSound.ClearModified( );
 }
 
+// Scripted movement can use a scene's clip library without SFB_CINEMATIC.
+// Validate the same bank that will actually be bound to this actor.
+static const char *CharacterModelPrefix( const idDict &args ) {
+	return args.GetString( "cinematic_model_prefix", args.GetBool( "cinematic" ) ? "cin_" : "" );
+}
+
 void characterSelection_t::Apply( idEntity &actor ) const {
 	idDict	  &args		 = actor.spawnArgs;
 	const bool cinematic = args.GetBool( "cinematic" );
 	Write( args );
-	args.Set( "model", ( cinematic ? args.GetString( "cinematic_model_prefix", "cin_" ) : "" ) + model + "_model" );
+	args.Set( "model", CharacterModelPrefix( args ) + model + "_model" );
 	args.Set( "skin", SkinName( ) );
 	args.Set( "sex", sex );
 	args.SetVector( "_color", color / 255.0f );
@@ -291,6 +297,13 @@ const char *CharacterSound( const idEntity &actor, const char *name ) {
 }
 
 void InitPlayerFromCvars( idEntity &actor ) {
+	// NPC_ParseParms substitutes the model independently of NPC_type. Only
+	// the latter enables ongoing weapon matching in NPC_Spawn_Go.
+	if ( actor.IsType( idActor::Type ) && !actor.IsType( idPlayer::Type ) &&
+		 GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP &&
+		 !idStr::Icmp( actor.spawnArgs.GetString( "playerModel" ), "player" ) ) {
+		actor.spawnArgs.SetBool( "custom_character", true );
+	}
 	if ( !UsesAcademyCharacter( actor ) ) {
 		return;
 	}
@@ -307,7 +320,7 @@ void InitPlayerFromCvars( idEntity &actor ) {
 			selection.Read( saved );
 		}
 	}
-	if ( !selection.Resolve( actor.spawnArgs.GetString( "cinematic_model_prefix", "cin_" ) ) ) {
+	if ( !selection.Resolve( CharacterModelPrefix( actor.spawnArgs ) ) ) {
 		gameLocal.Warning( "Cannot resolve Academy character %s", selection.SkinName( ).c_str( ) );
 		return;
 	}
@@ -720,7 +733,8 @@ bool characterSelection_t::Resolve( const char *cinematicPrefix ) {
 	voice = profile->GetString( "voice" );
 	sex	  = profile->GetString( "sex" );
 	const idDeclModelDef *body = NULL;
-	for ( int i = 0; i < 2; ++i ) {
+	const int			  banks = *cinematicPrefix ? 2 : 1;
+	for ( int i = 0; i < banks; ++i ) {
 		const idStr			  role = ( i ? cinematicPrefix : "" ) + model + "_model";
 		const idDeclModelDef *def =
 			static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, role, false ) );

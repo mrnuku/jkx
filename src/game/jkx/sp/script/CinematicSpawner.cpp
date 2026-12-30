@@ -280,6 +280,10 @@ void jkxCinematicSpawner::Event_BeginSpawn( const char *selected, int reserved, 
 	}
 	if ( variant == jkx::gameVariant_t::JK2SP ) {
 		jkx::CopySpawnerFullName( args, spawnArgs, definition );
+	} else if ( variant == jkx::gameVariant_t::JK3SP ) {
+		if ( const idKeyValue *bank = spawnArgs.FindKey( "cinematic_model_prefix" ) ) {
+			args.Set( bank->GetKey( ), bank->GetValue( ) );
+		}
 	}
 	for ( const jkx::campaignBehaviorField_t &slot : jkx::campaignBehaviorFields ) {
 		for ( const char *key : { slot.original, slot.binding } ) {
@@ -290,7 +294,7 @@ void jkxCinematicSpawner::Event_BeginSpawn( const char *selected, int reserved, 
 	}
 	// NPC_SetMiscDefaultData assigns BS_CINEMATIC to SFB_CINEMATIC
 	// duelists too. Keep explicit BSET_SPAWN assignments authoritative.
-	if ( variant == jkx::gameVariant_t::JK2SP && combatSpawn && ( flags & 32 ) ) {
+	if ( !gameLocal.isMultiplayer && combatSpawn && ( flags & 32 ) ) {
 		args.SetBool( "cinematic", true );
 		args.Set( "behavior", "bs_cinematic" );
 	}

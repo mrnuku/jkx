@@ -40,6 +40,28 @@ entityDef combat_actor_spawner {
 	"combat_spawn" "1"
 }
 
+entityDef academy_player_double {
+	"spawnclass" "jkxNPC"
+	"title" "jk3"
+	"npc_type" "player"
+	"npc_class" "player"
+	"playerModel" "player"
+	"npc_team" "team_free"
+	"npc_enemy_team" "team_free"
+	"custom_character" "1"
+	"model" "jedi_tf_model"
+	"team" "0"
+	"health" "100"
+	"mins" "-16 -16 0"
+	"maxs" "16 16 64"
+	"use_aas" "aas32"
+	"blaster_attachment" "academy_pistol_held"
+	"cinematic_hand_props" "1"
+	"cinematic_datapad_model" "cin_datapad_model"
+	"cinematic_hand_left_joint" "lhang_tag_bone"
+	"cinematic_hand_left_angles" "0 -90 0"
+}
+
 entityDef cinematic_hand_prop {
 	"spawnclass" "idAnimatedEntity"
 	"noclipmodel" "1"

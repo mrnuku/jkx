@@ -953,11 +953,16 @@ void jkxNPC::Event_PostSpawn( ) {
 void jkxNPC::InitAllyBehavior( ) {
 	// NPC_SetMiscDefaultData leaves seekers on their own behavior and assigns other player allies a leader.
 	const char *npcClass = spawnArgs.GetString( "npc_class" );
-	if ( team != TEAM_MARINE || !idStr::Icmp( npcClass, "seeker" ) ) {
+	const bool	academy	 = AcademyBehavior( );
+	// A TEAM_FREE player double can share the native marine team without
+	// inheriting the playable character as its leader.
+	if ( team != TEAM_MARINE || ( academy && ActorSideSP( *this ) != AITEAM_MARINE ) ||
+		 !idStr::Icmp( npcClass, "seeker" ) ) {
 		return;
 	}
 	const int SFB_CINEMATIC = 32;
-	if ( ( spawnArgs.GetInt( "spawnflags" ) & SFB_CINEMATIC ) || !idStr::Icmp( npcClass, "kyle" ) ||
+	if ( ( spawnArgs.GetInt( "spawnflags" ) & SFB_CINEMATIC ) ||
+		 !idStr::Icmp( npcClass, academy ? "player" : "kyle" ) || ( academy && !idStr::Icmp( npcClass, "vehicle" ) ) ||
 		 ( cinematic && spawnArgs.GetBool( "passive" ) ) ) {
 		if ( !spawnArgs.FindKey( "behavior" ) ) {
 			spawnArgs.Set( "behavior", "bs_cinematic" );
