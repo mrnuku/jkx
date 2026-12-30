@@ -179,6 +179,15 @@ static void TraceWorldPoints( node_t *root, const char *phase ) {
 		}
 		common->Printf( "dmap probe %s (%s) depth=%d opaque=%d occupied=%d\n", phase, point.ToString( 4 ), depth,
 						leaf->opaque, leaf->occupied );
+		for ( uPortal_t *p = leaf->portals; p; ) {
+			const int	  side	= p->nodes[ 1 ] == leaf;
+			const node_t *other = p->nodes[ side ^ 1 ];
+			if ( !other->opaque && p->onnode ) {
+				common->Printf( "  open portal plane %d normal %s distance %.5f area %.4f\n", p->onnode->planenum,
+								p->plane.Normal( ).ToString( 5 ), p->plane.Distance( point ), p->winding->GetArea( ) );
+			}
+			p = p->next[ side ];
+		}
 		for ( uBrush_t *part = leaf->brushlist; part; part = part->next ) {
 			const uBrush_t *source = part->original;
 			if ( !source || !part->opaque ) {
@@ -188,6 +197,12 @@ static void TraceWorldPoints( node_t *root, const char *phase ) {
 			for ( int i = 0; i < source->numsides; ++i ) {
 				const idPlane &plane = dmapGlobals.mapPlanes[ source->sides[ i ].planenum ];
 				outside				 = Max( outside, plane.Distance( point ) );
+				if ( idMath::Fabs( plane.Distance( point ) ) < 1 ) {
+					const side_t &side = source->sides[ i ];
+					common->Printf( "  boundary %d plane %d normal %s distance %.5f drawn %d\n", source->brushnum,
+									side.planenum, plane.Normal( ).ToString( 5 ), plane.Distance( point ),
+									side.material && side.material->IsDrawn( ) );
+				}
 			}
 			common->Printf( "  opaque brush %d maximum outside distance %.6f\n", source->brushnum, outside );
 		}
