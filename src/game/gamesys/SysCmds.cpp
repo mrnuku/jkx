@@ -3503,11 +3503,13 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 	}
 	if ( ent->GetAnimator() ) {
 		const idAnimBlend *torso = ent->GetAnimator()->CurrentAnim( ANIMCHANNEL_TORSO );
+		const idAnimBlend *body			 = ent->GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL );
+		const bool		   scriptedDeath = ent->spawnArgs.GetBool( "authored_kill" );
 		gameLocal.Printf(
-			"testMissionAnim: name=%s anim=%s torso=%s time=%d start=%d end=%d legsClip=%s torsoClip=%s\n",
-			ent->name.c_str( ), ent->GetAnimator( )->CurrentAnim( ANIMCHANNEL_ALL )->AnimName( ), torso->AnimName( ),
-			gameLocal.time, torso->GetStartTime( ), torso->GetEndTime( ),
-			ent->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), torso->AnimFullName( ) );
+			"testMissionAnim: name=%s anim=%s torso=%s time=%d start=%d end=%d legsClip=%s torsoClip=%s%s%s\n",
+			ent->name.c_str( ), body->AnimName( ), torso->AnimName( ), gameLocal.time, torso->GetStartTime( ),
+			torso->GetEndTime( ), ent->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ),
+			torso->AnimFullName( ), scriptedDeath ? " allClip=" : "", scriptedDeath ? body->AnimFullName( ) : "" );
 	}
 	if ( ent->IsType( idLight::GetClassType() ) ) {
 		idVec3 color;

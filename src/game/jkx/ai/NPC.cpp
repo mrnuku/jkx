@@ -4807,8 +4807,18 @@ void jkxNPC::Event_HoldUpperAnim( ) {
 	idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, HoldAnimation( true ), true, false, true ) );
 }
 
+static bool ScriptedCorpsePose( const idAnim *clip ) {
+	// Raven's BOTH_DEAD poses are single frames. Never use a death transition
+	// or a moving BOTH_DEADFLOP as a replacement for the held corpse.
+	return clip && clip->NumFrames( ) == 1 && !idStr::Icmpn( clip->FullName( ), "BOTH_DEAD", 9 );
+}
+
 bool jkxNPC::HoldAnimation( bool upperOnly ) {
 	const idDeclModelDef *model		  = animator.ModelDef( );
+	if ( aifl.dead && !upperOnly && model && !gameLocal.isMultiplayer && spawnArgs.GetBool( "authored_kill" ) ) {
+		// FinishAuthoredDeath already holds the last frame on the full body.
+		return ScriptedCorpsePose( model->GetAnim( spawnArgs.GetInt( "death_anim_index" ) ) );
+	}
 	const idAnimBlend	 *animation	  = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const int			  torsoJoints = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_TORSO ) : 0;
 	const int			  legJoints	  = model != NULL ? model->NumJointsOnChannel( ANIMCHANNEL_LEGS ) : 0;
@@ -5068,6 +5078,18 @@ bool jkxNPC::PlayAnimation( const char *clip, bool upperOnly ) {
 									 spawnArgs.GetBool( "force_speed" ) );
 	}
 	const idDeclModelDef *model = animator.ModelDef( );
+	if ( aifl.dead && !upperOnly && model && spawnArgs.GetBool( "authored_kill" ) && !af.IsActive( ) ) {
+		// Q3_Kill can be followed immediately by SET_ANIM_BOTH. State_Killed
+		// clears the live channels next tick, so give the pose to its owner
+		// without starting another death or returning the corpse to AI control.
+		const int pose = model->GetSpecificAnim( clip );
+		if ( ScriptedCorpsePose( model->GetAnim( pose ) ) ) {
+			spawnArgs.SetInt( "death_anim_index", pose );
+			const frameBlend_t frame = { 0, 0, 0, 1.0f, 0.0f };
+			animator.SetFrame( ANIMCHANNEL_ALL, pose, frame );
+			return true;
+		}
+	}
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 model == NULL || GetAnim( ANIMCHANNEL_TORSO, clip ) == 0 ) {
 		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (clip '%s')", GetName( ), clip );
@@ -5842,6 +5864,13 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	if ( !gameLocal.isMultiplayer && GetGameTitle( ) != jkx::TITLE_UNSET && !idStr::Icmp( field, "SET_WEAPON" ) ) {
 		// Q3_SetWeapon overrides matching even when the requested weapon cannot be equipped.
 		spawnArgs.SetBool( "matchPlayerWeapon", false );
+	}
+	if ( !gameLocal.isMultiplayer && aifl.dead && spawnArgs.GetBool( "authored_kill" ) &&
+		 !idStr::Icmp( field, "SET_IGNOREENEMIES" ) && ( value == 0.0f || value == 1.0f ) ) {
+		// The common dead scripts finish by setting this flag after KILL.
+		combat.fl.ignoreEnemies = value != 0.0f;
+		idThread::ReturnInt( 1 );
+		return;
 	}
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || aifl.dead || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		idThread::ReturnInt( 0 );
