@@ -200,6 +200,15 @@ page at the final Vulkan drawable size. E8 owns in-map qualification.
 
 ### E8 encounter qualification
 
+Artus Detention exhausted the converter's remaining 6,464,455 reference
+checks during compiled-face selection. Grouping brush sides by shader and
+exact BSP plane lets a failed plane test skip all coplanar candidates.
+Keep the original work limit, hull tests and tolerances. The Release
+export now preserves all 2,321 entity records on the compared fields
+and emits 16/32/45 cumulative sites. Re-exporting Kejim Post and Yavin1b
+produced byte-identical maps, compiled-face models and scripts across
+this optimization.
+
 The Release Vulkan admission check in `tools/tests/jkx_reinforcements.py`
 reserved the available entity budget with a pending finite wave. The
 original Academy snowtrooper still spawned, the extra was rejected for

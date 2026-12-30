@@ -755,7 +755,7 @@ class brushSiblingIndex_t {
 	const siblingUV_t	 *uvModes = NULL;
 
 	struct support_t {
-		int brush, plane, next;
+		int brush, plane, next, nextPlane;
 	};
 
 	idList<support_t> supports;
@@ -828,7 +828,7 @@ public:
 					return false;
 				if ( count >= supports.Num( ) || side.shader < 0 || side.shader >= supportHead.Num( ) )
 					return false;
-				supports[ count ]		   = { world.firstBrush + i, side.plane, supportHead[ side.shader ] };
+				supports[ count ]		   = { world.firstBrush + i, side.plane, supportHead[ side.shader ], -1 };
 				supportHead[ side.shader ] = count++;
 				const int id = side.surface;
 				if ( id <= 0 || id < world.firstSurface || id >= world.firstSurface + world.surfaceCount ||
@@ -852,6 +852,38 @@ public:
 				if ( NonBlockingWorldBrush( material ) )
 					links[ id ] |= NONBLOCKING;
 			}
+		}
+		// A repeated wall material can have thousands of sides on relatively
+		// few BSP planes. Group each shader's list by exact plane index so a
+		// failed distance test skips every coplanar hull in one step.
+		idList<int> first;
+		first.SetNum( bsp.RecordCount( LUMP_PLANES ) );
+		if ( work < uint64_t( first.Num( ) ) + 2ull * count )
+			return false;
+		work -= uint64_t( first.Num( ) ) + 2ull * count;
+		for ( int i = 0; i < first.Num( ); ++i )
+			first[ i ] = -1;
+		for ( int shader = 0; shader < supportHead.Num( ); ++shader ) {
+			int head = -1;
+			for ( int i = supportHead[ shader ]; i != -1; ) {
+				support_t &side = supports[ i ];
+				const int  next = side.next;
+				if ( side.plane < 0 || side.plane >= first.Num( ) )
+					return false;
+				int &group = first[ side.plane ];
+				if ( group == -1 ) {
+					side.next = side.nextPlane = head;
+					group = head = i;
+				} else {
+					side.next			   = supports[ group ].next;
+					side.nextPlane		   = supports[ group ].nextPlane;
+					supports[ group ].next = i;
+				}
+				i = next;
+			}
+			supportHead[ shader ] = head;
+			for ( int i = head; i != -1; i = supports[ i ].nextPlane )
+				first[ supports[ i ].plane ] = -1;
 		}
 		return true;
 	}
@@ -928,7 +960,7 @@ public:
 		// search siblings when the batch extends beyond that brush.
 		const bool		facet  = projection != NULL;
 		const int		head   = supportHead[ shader ];
-		const support_t fitted = { facet ? projection->brush : -1, facet ? projection->plane : -1, head };
+		const support_t fitted = { facet ? projection->brush : -1, facet ? projection->plane : -1, head, head };
 		for ( int at = facet ? -2 : head; at != -1; ) {
 			const support_t &candidate = at == -2 ? fitted : supports[ at ];
 			at						   = candidate.next;
@@ -942,8 +974,10 @@ public:
 				if ( idMath::Fabs( points[ j ] * normal - plane.distance ) > ( facet ? 0.5f : 0.125f ) )
 					break;
 			}
-			if ( j < count )
+			if ( j < count ) {
+				at = candidate.nextPlane;
 				continue;
+			}
 			bspBrush_t brush;
 			if ( !bsp.ReadBrush( candidate.brush, brush ) )
 				return false;

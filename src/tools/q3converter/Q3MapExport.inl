@@ -221,7 +221,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
 			( 3 * sizeof( bool ) + 8 * sizeof( int ) + sizeof( brushProjection_t ) + 2 * sizeof( unsigned char ) );
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_INDICES ) ) / 3 + 16 ) * sizeof( bool );
-		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_BRUSH_SIDES ) ) + 16 ) * 3 * sizeof( int );
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_BRUSH_SIDES ) ) + 16 ) * 4 * sizeof( int );
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_PLANES ) ) + 16 ) * sizeof( int );
 		extraHeld +=
 			( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( 2 * sizeof( int ) + sizeof( siblingUV_t ) );
 	}
@@ -522,8 +523,15 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 				settings.geometry.limits.maximumReferences -= mapReport.references;
 			}
 			if ( success && brushWorld && withModel && modelIndex == 0 ) {
+				const uint64_t beforeSelection = settings.geometry.limits.maximumReferences;
 				success = SelectCompiledFaces( bsp, brushSiblings, settings, sprites, skipFaces, compiledFaces, facets,
 											   settings.geometry.limits.maximumReferences );
+				if ( !success ) {
+					common->Warning(
+						"jkxQ3Convert: compiled face selection failed for %s (%llu of %llu references left)", stem,
+						static_cast<unsigned long long>( settings.geometry.limits.maximumReferences ),
+						static_cast<unsigned long long>( beforeSelection ) );
+				}
 				if ( success && compiledFaces ) {
 					const idStr entity =
 						va( "\n{\n\"classname\" \"func_static\"\n\"name\" \"q3_compiled_faces\"\n"
@@ -627,6 +635,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 										: uint64_t( file->Tell( ) );
 			success = file->Sync( );
 		}
+		if ( !success ) {
+			common->Warning( "jkxQ3Convert: failed writing %s (%llu references left)", outputs[ i ].c_str( ),
+							 static_cast<unsigned long long>( settings.geometry.limits.maximumReferences ) );
+		}
 	}
 	if ( success && projectorAreas != NULL ) {
 		idMapFile generated;
@@ -657,6 +669,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			continue;
 		}
 		success = fileSystem->PromoteFile( pending[ i ], outputs[ i ] );
+		if ( !success ) {
+			common->Warning( "jkxQ3Convert: failed promoting %s", pending[ i ].c_str( ) );
+		}
 		if ( success ) {
 			promoted[ i ] = true;
 		}
