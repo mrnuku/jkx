@@ -119,7 +119,7 @@ def _encounters(doc):
         doc.state[state] = {"type": "number", "initial": start}
         box = absolute(left=82, top=90 + i*50, width=495, height=30)
         # Leave space before the value column at x=282, even for long translations.
-        text = caption(name + "-caption", 989984+i, absolute(left=12, top=0, width=264, height=27), ink, 16, "left")
+        text = caption(name + "-caption", 989984+i, absolute(left=12, top=0, width=264, height=27), ink, 14 if field == "variety" else 16, "left")
         children = [classic_menu.highlight(name + "-light", {**FULL, "opacity": number(0)}), text]
         if keys:
             entries = [(f"#str_{key}", index) for index, key in enumerate(keys, start)]
@@ -806,10 +806,10 @@ def _creation(doc, rect, image, navigation, *, arena=False):
              text("weapon-hilts", "#str_91200531", (240, 96, 160, 24)),
              button("weapon-cycle", "#str_91200505", (210, 130, 210, 20), "hilt", field="hiltName"),
              text("weapon-tint", "#str_91200507", (446, 96, 160, 24)),
-             text("weapon-style", "#str_91200533", (240, 190, 160, 24), [.65, .65, 1, 1]),
+             text("weapon-style", "#str_91200533", (175, 190, 225, 24), [.65, .65, 1, 1]),
              text("weapon-medium", "#str_91200535", (400, 190, 160, 24), [.65, .65, 1, 1]),
              button("weapon-back", "#str_91200540", (59, 444, 130, 24), "back"),
-             button("weapon-begin", "#str_91210913", (455, 444, 130, 24), "begin")]
+             button("weapon-begin", "#str_91210913", (428, 444, 167, 24), "begin")]
     for i, color in enumerate(("blue", "green", "orange", "purple", "yellow")):
         saber.append(button("weapon-" + color, "#str_91200507", (446 + i*34, 124, 24, 24), "blade", i,
                             icon="q4-decl/jk3/saber_menu/saber_icon_" + color))
@@ -889,8 +889,8 @@ def load_browser(doc, rows, chosen, root):
         load = "#str_91210002" if academy else "#str_90070000"
         white = [1, 1, 1, 1]
         if not academy:
-            desc = caption(prefix + "desc", "#str_90070001", rect(150, 161, 52, 16), white, 16)
-            comment = caption(prefix + "comment", "#str_200001", rect(202, 161, 398, 16), white, 16)
+            desc = caption(prefix + "desc", "#str_90070001", rect(150, 161, 106, 16), white, 16)
+            comment = caption(prefix + "comment", "#str_200001", rect(256, 161, 344, 16), white, 16)
             for item in (desc, comment):
                 item["properties"]["text-align"] = keyword("left")
             doc.bind(prefix + "comment.text", comment["id"], "text", _s("jk.comment"))
@@ -902,8 +902,8 @@ def load_browser(doc, rows, chosen, root):
             name = prefix + route
             guarded = route in ("save", "delete", "checkpoint")
             glow = art(route + "-glow", "menu_blendbox2" if guarded else "menu_buttonback", {**FULL, "opacity": number(0)})
-            text = caption(name + "-label", key, rect(0, 1, 175, 16) if guarded else
-                           {**FULL, "margin-top": length((h * 1.5 - 24) / 2)}, ink, 16 if guarded else 19)
+            text = caption(name + "-label", key, rect(0, 1, min(w, 180), 16) if guarded else
+                           {**FULL, "margin-top": length((h * 1.5 - 24) / 2)}, ink, 13 if route == "checkpoint" else 16 if guarded else 19)
             if guarded:
                 text["properties"]["text-align"] = keyword("right")
             states = doc.states(name, {
@@ -951,7 +951,7 @@ def load_browser(doc, rows, chosen, root):
             button("back", "#str_91210000", 59, 444)
         button("save", load, 440, 360 if academy else 350, 190 if academy else 175, 20 if academy else 25)
         button("delete", "#str_91210004" if academy else "#str_90070003", 440, 385 if academy else 375, 175, 25)
-        button("checkpoint", "#str_91210006" if academy else "#str_90070005", 440, 410 if academy else 400, 175, 25)
+        button("checkpoint", "#str_91210006" if academy else "#str_90070005", 435, 410 if academy else 400, 180, 25)
         name = prefix + "art"
         parts.append(group(name, FULL, nodes))
         shown(name, visible)
@@ -1120,13 +1120,13 @@ def video_warning(doc, live, can_apply, setup=False):
             first, second = (230, 250) if arena else (240, 260)
         else:
             box = rect(100 + inset, 120 + inset, 440, 320)
-            strip = rect(210 + inset, 149 + inset, 220, 20)
+            strip = rect(195 + inset, 149 + inset, 250, 20)
             first, second = 230 + inset, 300 + inset
         body = (gold if arena else white) if ja else [1, 1, 0, 1]
         nodes = [art(name + "-box", "menu_boxred", box),
                  art(name + "-strip", "menu_blendbox", strip),
                  text(0, strip, [.549, .854, 1, 1] if ja and not arena else white, 16),
-                 text(1, rect(115, first, 410, 20 if ja else 60), body),
+                 text(1, rect(115, first, 410, 20 if ja else 60), body, 17 if ja else 19),
                  text(2, rect(115, second, 410, 60), body)]
         for index, event in ((3, "discard"), (5, "applyExit")):
             button = name + "-" + event
@@ -1279,7 +1279,7 @@ def campaign_bindings(doc, root):
         edge = 174 if ja else 151
         key = base + offset
         box = rect(260 if ja else 305, y, 340 if ja else 300, pitch)
-        caption = text(name + "-label", f"#str_{key}", rect(0, 0, edge, pitch), idle, "right", 16)
+        caption = text(name + "-label", f"#str_{key}", rect(0, 0, edge, pitch), idle, "right", 16 if ja else 14)
         parts = [caption]
         threshold = 5 if mp else 6
         slider = i in (threshold, 2 if ja and not mp else 1)
@@ -1415,10 +1415,17 @@ def campaign_bindings(doc, root):
             for row, line in enumerate(lines):
                 index = 15 * section + row
                 name = f"jk-bind-{index}-{game}{suffix}"
-                # Give localized weapon names the same space in both campaigns.
-                width = 174 if ja or not mp else 151
+                # Movement needs space for simultaneous keyboard and pad bindings.
+                # Weapon names combine both melee choices in a single row.
+                width, size = (174, 16) if ja else (151, 13)
+                if section == 2:
+                    width, size = 210, 12
+                elif section in (1, 3, 4):
+                    width, size = 174, 14
+                elif section not in (0, 5):
+                    size = 16
                 key = f"#str_{base + (heading if mp else first + row * 2)}"
-                caption = text(name + "-label", key, rect(0, 0, width, pitch), idle, "right", 16)
+                caption = text(name + "-label", key, rect(0, 0, width, pitch), idle, "right", size)
                 if mp:
                     # Reuse the converter's localized MP labels. The row
                     # sequence differs from the string bank in both games.
@@ -1622,9 +1629,9 @@ def _sound_panel(doc, prefix, ja, art, caption, rect, detail):
     for i, setting in enumerate(("volume", "music", "dialogue", "quality", "eax")):
         name = panel + "-" + setting
         y = 188 + 28 * i if ja else (191, 211, 231, 271, 311)[i]
-        edge = 174 if ja else 165 if setting == "quality" else 120
+        edge = 174 if ja else 165 if setting == "quality" else 154 if i < 3 else 120
         key = base + 2 * i
-        text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, 18), idle, 18, "right")
+        text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, 18), idle, 18 if ja else 16, "right")
         children = [text]
         states = doc.states(name, {
             state: [(text["id"], "color", colour(hot if active else idle))]
@@ -1708,7 +1715,7 @@ def _driver_info(doc, prefix, ja, art, caption, rect, detail):
             props["detail"] = detail(name, hint)
         return group(name, rect(*box), [back, text], control=props)
 
-    opener = button(panel + "-open", (260, 393, 340, 14) if ja else (355, 391, 200, 20),
+    opener = button(panel + "-open", (260, 393, 340, 14) if ja else (320, 391, 270, 20),
                     key, normal, "jkDriver", key + 1)
     if ja:
         doc.bind(panel + ".driver-y", opener["id"], "top", _sel(_s("jk.arena"), 384*1.5, 393*1.5))
@@ -1723,7 +1730,7 @@ def _driver_info(doc, prefix, ja, art, caption, rect, detail):
                      "pointer-events": keyword("none")})
         doc.bind(ident + ".value", ident, "text", _s(field))
         layers.append(line)
-    layers.append(button(panel + "-done", (250, 413, 140, 24) if ja else (280, 413, 40, 24),
+    layers.append(button(panel + "-done", (250, 413, 140, 24),
                          done, ink, "jkDriverDone"))
     doc.bind(panel + ".show", panel, "display", _sel(_s("jk.driver"), "block", "none"))
     return opener, group(panel, {**FULL, "display": keyword("none")}, layers,
@@ -1740,7 +1747,7 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
         name = panel + suffix
         glow = art(name + "-glow", "menu_blendbox2" if suffix == "-apply" else "menu_buttonback",
                    {**FULL, "opacity": number(0)})
-        text = caption(name + "-label", key, rect(0, (box[3]-16)/2, box[2], 20), tint, 17)
+        text = caption(name + "-label", key, rect(0, (box[3]-16)/2, box[2], 20), tint, 16 if suffix == "-apply" and not ja else 17)
         states = doc.states(name, {
             state: [(glow["id"], "opacity", number(1 if hot else 0)),
                     (text["id"], "color", colour([1, 1, 1, 1] if hot else tint))]
@@ -1798,7 +1805,7 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
     nodes = [art(panel + "-grey", "greyscale", rect(290, 198, 280, 36) if ja else rect(310, 171, 280, 36))]
     for line in range(2):
         nodes.append(caption(panel + "-instruction" + str(line), base + 1 - line,
-                             rect(x, (234 if ja else 211) + line * 14, w, 18), idle, 16))
+                             rect(x, (234 if ja else 211) + line * 14, w, 18), idle, 14 if ja else 13))
     toggle = (9, 10) if ja else (4, 5)
     options = ([(36, 267, 2, None), (38, 287, 7, (4, 5, 6)), (37, 301, 11, toggle),
                 (39, 343, 17, toggle), (40, 359, 19, None)] if ja else
@@ -1814,7 +1821,7 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
     for row, y, offset, choices in options:
         name = f"{panel}-{row}"
         key = base + offset
-        text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, height + 4), idle, 16, "right")
+        text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, height + 4), idle, 12 if row == 41 else 14, "right")
         children = [text]
         control = {"role": "button", "label": "#str_" + str(key), "detail": detail(name, key + 1)}
         if choices:
@@ -2165,7 +2172,7 @@ def setup_pages(doc, stock_nodes):
             glow = art(name + "-glow", "menu_blendbox2" if side else "menu_buttonback",
                        {**(rect(-40, -1, 220, 26) if ja and side else FULL), "opacity": number(0)})
             text = caption(name + "-label", key, rect(0, (box[3] - 16) / 2, box[2], 16), ink,
-                           20 if side else 19, "right" if side else "center")
+                           20 if side else 17 if not ja and route == "native" else 19, "right" if side else "center")
             states = doc.states(name, {
                 state: [(glow["id"], "opacity", number(1 if hot else 0)),
                         (text["id"], "color", colour(white if hot else ink))]
@@ -2219,7 +2226,7 @@ def setup_pages(doc, stock_nodes):
         button("exit", bar + 8, bar + 9, (255 if ja else 115, 444, 130, 24))
         nodes[-1]["properties"]["display"] = keyword("block")
         doc.bind(prefix + "exit.scope", prefix + "exit", "display", _sel(_s("jk.paused"), "none", "block"))
-        button("display", 229900, None, (31, 353, 210, 26) if ja else (298, 444, 152, 24), action="settingsDisplay")
+        button("display", 229900, None, (31, 353, 210, 26) if ja else (250, 444, 152, 24), action="settingsDisplay")
         if not ja:
             button("player", 90071229, 90071230, (120, 173, 170, 30), side=True)
             nodes[-1]["properties"]["display"] = keyword("none")
@@ -2245,7 +2252,7 @@ def setup_pages(doc, stock_nodes):
                 doc.bind(prefix + route + ".slot", prefix + route, "top",
                          _sel(_s("jk.arena"), (203 + 30 * i) * 1.5, (173 + 30 * i) * 1.5))
         # Keep the engine's accessibility and device-specific game options available.
-        button("native", 41087 if ja else 200065, 200084, (430, 444, 188, 24) if ja else (456, 444, 155, 24), action="settingsGame")
+        button("native", 41087 if ja else 200065, 200084, (430, 444, 188, 24) if ja else (407, 444, 208, 24), action="settingsGame")
         if ja:
             # Navigation sits above transparent page containers and below
             # confirmation dialogs. Keep the tab order within each group.
@@ -2293,7 +2300,7 @@ def setup_pages(doc, stock_nodes):
             for i, key in enumerate(keys):
                 box = rect(260, slots[i], 340, 20) if ja else rect(305, slots[i], 300, 20)
                 line = caption(prefix + ("reset-mp" if arena else "reset") + str(i), key, box,
-                               ink if arena else [1, 0, 0, 1] if ja else [1, 1, 0, 1], 17)
+                               ink if arena else [1, 0, 0, 1] if ja else [1, 1, 0, 1], 17 if ja else 14)
                 if ja:
                     line["properties"]["display"] = keyword("none")
                     doc.bind(line["id"] + ".scope", line["id"], "display",

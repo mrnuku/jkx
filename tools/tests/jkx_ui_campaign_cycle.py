@@ -27,9 +27,9 @@ def verify(path, log, shots):
     return re.findall(r"RETAINED_GUI path=guis/menu/(\S+) focus=(\S+)", log)
 
 
-def campaign(q4, home):
+def campaign(q4, home, language="english"):
     title = home[:3]
-    label = f"campaign-{home}-{time.time_ns()}"
+    label = f"campaign-{home}-{language}-{time.time_ns()}"
     shots = []
 
     def capture(stage):
@@ -37,7 +37,7 @@ def campaign(q4, home):
         shots.append(shot)
         return [f'screenshot "{shot}"', "wait 6"]
 
-    commands = ["disconnect", "waitMsec 2000", *activate(home + "-front-newGame"),
+    commands = ["disconnect", "waitMsec 2000", "sys_lang", *activate(home + "-front-newGame"),
                 "waitMsec 1800", *activate(title + "-rank3"), "g_skill", "handicap", *capture("rank"),
                 *activate(title + "-modifiers"), "waitMsec 500", REPORT, *capture("modifiers"),
                 *activate("encounters-density"), 'openq4_retainedGui widget "encounters-density"',
@@ -53,14 +53,31 @@ def campaign(q4, home):
                      *press("back"), "waitMsec 700", REPORT, "g_skill"]
         expected += ["jaden-species", "weapon-cycle", "jaden-species", "jk3-rank1"]
     commands += [*press("back"), "waitMsec 1000", REPORT]
-    path, log = run(q4, 1280, "english", label, commands, home, False)
+    path, log = run(q4, 1280, language, label, commands, home, False)
     focus = verify(path, log, shots)
-    if (focus != [("singleplayer.rui", row) for row in expected] + [("jedi.rui", home + "-front-newGame")]
+    if (f'"sys_lang" is:"{language}"' not in log
+            or focus != [("singleplayer.rui", row) for row in expected] + [("jedi.rui", home + "-front-newGame")]
             or not re.search(r"RETAINED_GUI_WIDGET id=encounters-density .*?popup=1\b", log)
             or re.findall(r'"g_skill" is:"([^"]+)"', log) != (["3", "1"] if title == "jk3" else ["3"])
             or '"handicap" is:"50"' not in log
             or (title == "jk3" and '"g_saber_color" is:"purple"' not in log.lower())):
         raise ValueError(f"{path}: inspect campaign rank, modifiers and creation focus {focus}")
+    print(f"Passed {path}", flush=True)
+
+
+def browser(q4, home, language, touch):
+    """Check localized captions without creating or changing any saves."""
+    interface = "touch" if touch else "desktop"
+    label = f"browser-{home}-{language}-{interface}-{time.time_ns()}"
+    shot = f"screenshots/{label}.png"
+    commands = ["disconnect", "waitMsec 2000", "sys_lang", "ui_interfaceVariantActive",
+                *activate(home + "-front-loadGame"), "waitMsec 1500", REPORT,
+                f'screenshot "{shot}"', "wait 6", *press("back"), "waitMsec 1300", REPORT]
+    path, log = run(q4, 1280, language, label, commands, home, touch, interface=interface)
+    focus = verify(path, log, [shot])
+    if (f'"sys_lang" is:"{language}"' not in log or f'"ui_interfaceVariantActive" is:"{interface}"' not in log
+            or len(focus) != 2 or focus[0][0] != "loadgame.rui" or focus[1] != ("jedi.rui", home + "-front-loadGame")):
+        raise ValueError(f"{path}: inspect localized browser {focus}")
     print(f"Passed {path}", flush=True)
 
 
@@ -137,8 +154,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--home", choices=MAPS, action="append")
-    parser.add_argument("--source", choices=("home", "pause", "retry"), default="home")
+    parser.add_argument("--source", choices=("home", "pause", "retry", "browser"), default="home")
+    parser.add_argument("--language", default="english")
+    parser.add_argument("--touch", action="store_true")
     args = parser.parse_args()
+    if args.touch and args.source != "browser":
+        parser.error("--touch selects the reduced-motion browser")
+    if args.language != "english" and args.source not in ("home", "browser"):
+        parser.error("--language requires the home or browser route")
     if not PROFILE.resolve(strict=True).is_relative_to((ROOT / ".tmp").resolve()):
         parser.error("Use an isolated test profile")
     for variant in args.home or MAPS:
@@ -146,4 +169,10 @@ if __name__ == "__main__":
             storage(args.q4.resolve(strict=True), variant)
         else:
             with preserve_profile():
-                (retry if args.source == "retry" else campaign)(args.q4.resolve(strict=True), variant)
+                q4 = args.q4.resolve(strict=True)
+                if args.source == "retry":
+                    retry(q4, variant)
+                elif args.source == "browser":
+                    browser(q4, variant, args.language, args.touch)
+                else:
+                    campaign(q4, variant, args.language)

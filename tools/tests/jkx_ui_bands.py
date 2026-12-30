@@ -66,6 +66,14 @@ class AcademyBands(unittest.TestCase):
                 self.assertIn("motion_reduced", str(page["events"]["onActivate"]))
                 self.assertIn(timeline["id"], str(page["events"]["onActivate"]))
 
+    def test_outcast_settings_footer(self):
+        source = (ROOT / "menu/settings.rui").read_text(encoding="utf-8")
+        nodes = {item["id"]: item["properties"] for item in walk(json.loads(source[source.index("{"):])["root"])}
+        for left, right in (("exit", "display"), ("back", "display"), ("display", "native")):
+            button = nodes["jk2-setup-" + left]
+            self.assertLessEqual(button["left"]["value"] + button["width"]["value"],
+                                 nodes["jk2-setup-" + right]["left"]["value"])
+
     def test_control_key_columns(self):
         for stem in ("settings/controls", "touch/controls"):
             source = (ROOT / ("menu/" + stem + ".rui")).read_text(encoding="utf-8")

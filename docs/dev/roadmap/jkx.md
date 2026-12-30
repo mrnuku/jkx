@@ -357,10 +357,20 @@ cover map loads. Remote download interruption is a separate check.
   format argument order are checked across all audited documents.
   Include the engine's unbound-key label in the local language banks.
   The static report includes inactive routes and omits dynamic placeholder
-  widths. Widening Outcast SP binding captions reduced width warnings
-  from 446 to 392 across languages and layouts. These are candidates
-  for inspection before wrapping, fitting or scrolling. Check per-key
-  consumers in `.tmp/jkx/ui-languages.json`.
+  widths. The subsequent layout pass reduced the 392 single-line
+  warnings to 155 in Advanced before reviewing line breaks. Keep
+  movement bindings wide enough for the four-key Crouch sample. Use
+  a separate column for combined weapon names. Check the Outcast
+  Display and Advanced hit boxes with `jkx_ui_bands.py`.
+- At 720p Vulkan, `jkx_ui_campaign_cycle.py --source browser` checked
+  German Outcast and Ukrainian Academy (`--touch`) from Load Game
+  through Back. The Italian Academy home run exercised character
+  changes and the saber screen. These checks cover localized layouts,
+  independently of the save/load tests. The settings cycle captured
+  More Video, driver details and audio before the five Display tabs
+  on Brazilian Portuguese Outcast MP and Italian Academy SP touch.
+  The controls fixture exercised Polish and Spanish Outcast SP,
+  Brazilian Portuguese Outcast MP and Spanish Academy MP touch.
 - At 720p Vulkan, `jkx_ui_bindings.py --language japanese` exercised
   Outcast SP desktop and touch and Academy MP touch. The Outcast weapon
   group now fits both the baton/saber and bowcaster captions and displays

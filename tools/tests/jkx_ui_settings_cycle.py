@@ -20,7 +20,13 @@ def localized(q4, home, language, touch):
     setup = home[:3] + "-setup-"
     commands = ["disconnect", "waitMsec 2000", "sys_lang", "ui_interfaceVariantActive",
                 *activate(home + "-front-settings"), "waitMsec 1400", *activate(setup + "video"),
-                "waitMsec 450", *activate(setup + "display"), "waitMsec 1500"]
+                "waitMsec 450"]
+    panels = ("more", "driver-open", "audio")
+    for panel in panels:
+        commands += [*activate(setup + panel), "waitMsec 500", f'screenshot "screenshots/{label}-{panel}.png"', "wait 6"]
+        if panel == "driver-open":
+            commands += [*activate(setup + "driver-done"), "waitMsec 400"]
+    commands += [*activate(setup + "video"), "waitMsec 450", *activate(setup + "display"), "waitMsec 1500"]
     tabs = ("graphics", "screen", "image", "effects", "experimental")
     for tab in tabs:
         commands.extend(activate("touch-tab-" + tab) if touch else ["openq4_retainedGui event tab_" + tab])
@@ -35,7 +41,7 @@ def localized(q4, home, language, touch):
             or focus[1] not in ("settings_display_device", "settings_multiscreen", "settings_window_mode")
             or focus[2:] != ["settings_brightness", "settings_shadows", "settings_volumetrics"]):
         raise ValueError(f"{path}: unexpected display tabs {focus}")
-    for tab in tabs:
+    for tab in panels + tabs:
         shot = f"screenshots/{label}-{tab}.png"
         if "Wrote " + shot not in log or not (PROFILE / "jkx" / shot).is_file():
             raise ValueError(f"Missing {shot}")
