@@ -231,9 +231,9 @@ static bool ExportInstalledTurret( const char *base, assetSet_t &assets, uint64_
 }
 
 static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const char *stem, bool multiplayer,
-								assetSet_t &assets, idList<mapVolumeCue_t> &volumeCues, campaignRunners_t &campaign,
-								uint64_t held, uint64_t &work, uint64_t &output, uint64_t &imageWork,
-								idList<idStr> &owned ) {
+								assetSet_t &assets, const shaderLibrary_t &library, idList<mapVolumeCue_t> &volumeCues,
+								campaignRunners_t &campaign, uint64_t held, uint64_t &work, uint64_t &output,
+								uint64_t &imageWork, idList<idStr> &owned ) {
 	bool needed[ TURRET_COUNT ] = { };
 	bool shot					= false;
 	bool chair					= false;
@@ -259,8 +259,8 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			   !ExportArenaNPCs( entities, base, stem, assets, work, output, owned ) ) ||
 			 ( multiplayer && outputNamespace.academy &&
 			   !ExportRotors( entities, base, stem, assets, campaign, volumeCues, held, work, output, owned ) ) ||
-			 ( !multiplayer && !ExportCampaignChunks( entities, base, stem, assets, campaign, volumeCues, held, work,
-													  output, owned ) ) ||
+			 ( !multiplayer && !ExportCampaignChunks( entities, base, stem, assets, library, campaign, volumeCues, held,
+													  work, output, owned ) ) ||
 			 ( multiplayer && !outputNamespace.academy &&
 			   !ExportDebrisJK2MP( entities, base, stem, assets, campaign, volumeCues, held, work, output, owned ) ) ||
 			 ( !multiplayer && !ExportGhoulMedia( entities, assets, stem, work, output, owned ) ) ||

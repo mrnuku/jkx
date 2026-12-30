@@ -13,7 +13,7 @@ static bool RotorCue( idList<mapVolumeCue_t> &cues, int i, const char *key, cons
 
 static bool ExportChunkBank( const char *base, const idStr &root, const idStr &name, assetSet_t &assets, uint64_t held,
 							 uint64_t &work, uint64_t &output, idList<idStr> &owned, bool arena,
-							 bool campaignBank = false ) {
+							 bool campaignBank = false, const shaderLibrary_t *library = NULL ) {
 	idStr			  def  = "entityDef " + name + "\n{\n";
 	mapScriptRunner_t pose = { };
 	for ( float &factor : pose.placedScale ) {
@@ -28,7 +28,7 @@ static bool ExportChunkBank( const char *base, const idStr &root, const idStr &n
 	for ( const char *const( &group )[ 2 ] : groups ) {
 		for ( int i = 1; i <= 4; ++i ) {
 			const idStr				source = va( "models/chunks/%s_%d.md3", group[ 1 ], i );
-			const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output };
+			const placedMd3Export_t placed = { pose, assets, held + PathMemory( owned ), work, output, NULL, library };
 			if ( !ExportStaticMd3( base, source, NULL, &owned, NULL, &placed, true ) ) {
 				return false;
 			}
@@ -251,8 +251,9 @@ static bool ExportInstalledChunks( const char *base, assetSet_t &assets, uint64_
 #endif
 
 static bool ExportCampaignChunks( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,
-								  const campaignRunners_t &campaign, idList<mapVolumeCue_t> &cues, uint64_t held,
-								  uint64_t &work, uint64_t &output, idList<idStr> &owned ) {
+								  const shaderLibrary_t &library, const campaignRunners_t &campaign,
+								  idList<mapVolumeCue_t> &cues, uint64_t held, uint64_t &work, uint64_t &output,
+								  idList<idStr> &owned ) {
 	const bool	installed = InstalledCampaignEffects( assets );
 	const idStr title	  = outputNamespace.assets;
 	const idStr name	  = installed ? title + "_chunks" : title + "_" + scene + "_chunks";
@@ -293,7 +294,11 @@ static bool ExportCampaignChunks( const entityView_t &entities, const char *base
 		}
 		needed = true;
 	}
-	return !needed || installed || ExportChunkBank( base, root, name, assets, held, work, output, owned, false );
+	// Loose scenes already own the shader index for these same archives.
+	// ExportStaticMd3 accounts for its resident bytes on each of the 32 meshes.
+	return !needed || installed ||
+		   ( held >= library.MemoryBytes( ) && ExportChunkBank( base, root, name, assets, held - library.MemoryBytes( ),
+																work, output, owned, false, false, &library ) );
 }
 
 static bool ExportDebrisJK2MP( const entityView_t &entities, const char *base, const char *scene, assetSet_t &assets,

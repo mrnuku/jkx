@@ -971,7 +971,8 @@ static void ExportLitScene( const bspView_t &original, const unsigned char *orig
 				ExportWeatherMedia( bsp, stem, !arena.longName.IsEmpty( ), assets, weatherMedia,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, owned ) &&
-				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, volumeCues, campaign,
+				ExportMapEquipment( bsp, retailBase, stem, !arena.longName.IsEmpty( ), assets, library, volumeCues,
+									campaign,
 									baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
 									remainingWork, remainingOutput, remainingImageWork, owned );
 		} else if ( success && modelIndex == 0 && !refreshMap ) {
