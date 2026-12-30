@@ -2,9 +2,9 @@
 """Classic multiplayer.menu, rules.menu and quit.menu in the retained front end."""
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, track, transform, typeface)
-from academy import movie_window, projector, sky, wings
-from classic_menu import canvas as menu_canvas, wide_frame
-from retained_jedi import ARENA_EMBLEMS, ACADEMY_TITLE_ART, classic_name_field, _emblem, _logo_state, _creation
+from academy import header, movie_window, projector, sky, wings
+from classic_menu import canvas as menu_canvas, dropdown, entrance, focus_states, highlight, outcast_sky
+from retained_jedi import ACADEMY_TITLE_ART, classic_name_field, outcast_art, _logo_state, _creation
 from retained_join_game import _and, _eq, _ne, _not, _or, _s, _sel
 from retained_saves import PLACEHOLDER
 
@@ -75,15 +75,9 @@ def classic_play(doc, stock, returns):
         node["properties"] = {"display": keyword("block"), **node["properties"]}
         doc.bind(node["id"]+".stock", node["id"], "display", _sel(visible, "none", "block"))
     outcast = _not(academy)
-    for shader, box in (("menu1", (0, 0, 640, 480)), ("menu3", (15, 0, 60, 480)),
-                        ("menu3r", (75, 0, 60, 480)), ("menu4", (143, 12, 470, 93)),
-                        ("menu2", (-255, -50, 600, 600)), ("menu2r", (-195, 35, 600, 600))):
-        art(shader, shader, box, outcast, "jk2")
-    for i, box in enumerate(ARENA_EMBLEMS):
-        panels.append(_emblem(doc, f"play-logo{i}", _and(visible, outcast), rect(*box)))
-    for shader, box in (("menu2b", (-155, 50, 400, 400)), ("menu2br", (-95, 135, 400, 400)),
-                        ("menu_line", (125, 136, 500, 4)), ("menu_blendbox", (150, 145, 450, 16))):
-        art(shader, shader, box, _and(outcast, _not(landing)) if shader == "menu_blendbox" else outcast, "jk2")
+    put(group("play-outcast", {**FULL, "pointer-events": keyword("none")},
+              outcast_art(doc, "play", _and(visible, outcast), mp=True)), outcast)
+    art("menu_blendbox", "menu_blendbox", (150, 145, 450, 16), _and(outcast, _not(landing)), "jk2")
 
     # The arena title uses the same movie and ring as campaign main.menu.
     # Clearing the source releases the decoder when Play replaces this page.
@@ -99,10 +93,9 @@ def classic_play(doc, stock, returns):
             art("front-"+shader, shader, (x, y, w, h), ring, "jk3")
     frame = _and(academy, _not(ring))
     for shader, box in (("main_centerblue", (156, 154, 320, 240)), ("menu_side_text", (0, 0, 160, 480)),
-                        ("menu_side_text_right", (480, 0, 160, 480)), ("main_background", (0, 0, 640, 480)),
-                        ("jediacademy", (107, 8, 428, 112)), ("menu_boxes_left", (0, 50, 320, 160)),
-                        ("menu_boxes_right", (320, 50, 320, 160))):
-        art(shader, shader, box, _and(frame, _not(moves)) if shader in ("jediacademy", "menu_boxes_right") else frame, "jk3")
+                        ("menu_side_text_right", (480, 0, 160, 480)), ("jediacademy", (107, 8, 428, 112))):
+        art(shader, shader, box, _and(frame, _not(moves)) if shader == "jediacademy" else frame, "jk3")
+    put(header("play-rail"), _and(frame, _not(moves)))
     art("heading-glow", "menu_buttonback", (150, 162, 340, 20), _and(academy, playing), "jk3")
 
 
@@ -230,9 +223,10 @@ def classic_play(doc, stock, returns):
            _and(demos, {"op": "<", "args": [{"op": "+", "args": [first, 64]}, count]}))
     doc.events["pagedOlder"] = [{"op": "focus", "control": "play-recording0"}]
     doc.events["pagedNewer"] = [{"op": "focus", "control": "play-recording63"}]
+    demo_status = _and(demos, _or(_ne(_s("demos.error"), ""), _and(_not(_s("demos.canPlay")), _ne(count, 0))))
     put(ink("play-recording-error", _sel(_ne(_s("demos.error"), ""), _s("demos.error"), _s("demos.status")),
             geometry("play-recording-error", (130,425,490,18), (20,423,600,18)), 15),
-        _and(demos, _or(_ne(_s("demos.error"), ""), _and(_not(_s("demos.canPlay")), _ne(count, 0)))))
+        demo_status)
 
     for field in ("body", "anim", "skin", "typesTitle", "movesTitle"):
         doc.state["play."+field] = {"type": "string", "initial": ""}
@@ -283,11 +277,23 @@ def classic_play(doc, stock, returns):
         body["properties"].pop("text-overflow")
         put(group(ident, {**geometry(ident, jo, ja), "overflow": keyword("auto"),
                           "background-color": colour([0, 0, .35, .9])}, [body]), current)
-    for i in range(6):
-        box = (25, 77, 255, 20)
-        button(f"stance{i}", _s(f"play.type{i}"), click("select", 100+(i+1)%6), box, box,
-               _and(moves, _eq(_s("play.stance"), i)))
-        doc.events[f"onRightClick::play-stance{i}"] = request("select", 100+(i+5)%6)
+    def choice(name, key, box, action, entries, value, show, hint=None):
+        def caption(ident, label_key, bounds, color, size, align):
+            return label(ident, "#str_" + str(label_key), {**bounds, **typeface("profont", size, 24, color),
+                         "text-align": keyword("center"), "white-space": keyword("nowrap"),
+                         "overflow": keyword("hidden"), "pointer-events": keyword("none")})
+        light = highlight(name + "-light", {**FULL, "opacity": number(0)})
+        children = [light]
+        control = dropdown(doc, "play-panel", name, action, [(entry, i) for i, entry in enumerate(entries)],
+                           _s(value), children, caption, bounds=(2, box[2] - 22))
+        control.update(label=key, states=focus_states(doc, name, children[1], [.4, .94, 1, 1], light=light["id"]))
+        if hint:
+            control["detail"] = 100 + len(hints)
+            hints.append(hint)
+        put(group(name, rect(*box), children, control=control), show)
+
+    choice("play-stance", PLACEHOLDER, (25, 77, 255, 20), "jkMoveStyle",
+           [_s(f"play.type{i}") for i in range(6)], "play.stance", moves)
     for i in range(2):
         name = f"play.icon{i}"
         ident = f"play-icon{i}"
@@ -326,9 +332,8 @@ def classic_play(doc, stock, returns):
         put(label("roster-"+name+"-title","#str_"+str(key),{**rect(*box),**typeface("profont",19,25,
                   [.615,.615,.956,1] if name=="skin" else [.549,.854,1,1]),"pointer-events":keyword("none"),
                   "text-align":keyword("left" if name=="skin" else "center")}), roster)
-    button("skin", _s("jk.teamText"), profile_event("skin",1), (165,204,160,20), (165,204,160,20), roster,
-           "#str_91208005", 17, align="left")
-    doc.events["onRightClick::play-skin"] = doc.events[profile_event("skin",-1)]
+    choice("play-skin", "#str_91208004", (165,204,160,20), "jkTeamSkin",
+           ["#str_91208037", "#str_91208038", "#str_91208039"], "jk.teamSkin", roster, "#str_91208005")
     put(group("roster-frame",{**rect(30,224,404,194), "background-color":colour([0,0,0,1]),
               "border-color":colour([.5,.5,.5,1]), "border-width":length(1.5),
               "box-sizing":keyword("border-box"),"pointer-events":keyword("none")},[]),roster)
@@ -362,6 +367,8 @@ def classic_play(doc, stock, returns):
     for delta, pos, direction in ((-1,225,"up"),(1,401,"down")):
         tile("roster-"+direction,(417,pos,16,16),"q4-decl/jk3/controls/scrollbar_arrow_"+("up_a" if delta < 0 else "dwn_a"),
              "#str_91208006",profile_event("scrollHeads",delta),roster)
+        doc.bind("roster-" + direction + ".enabled", "roster-" + direction, "enabled",
+                 {"op": ">" if delta < 0 else "<", "args": [_s("jk.row"), 0 if delta < 0 else _s("jk.rowMax")]})
     for name, leaf, y, height in (("rail","scrollbar",241,160),("thumb","scrollbar_thumb",241,16)):
         put(profile_image("roster-"+name, "q4-decl/jk3/controls/"+leaf,rect(417,y,16,height),roster),roster)
     doc.bind("roster-thumb.top","roster-thumb","top",_s("jk.thumbY"))
@@ -394,12 +401,19 @@ def classic_play(doc, stock, returns):
     for i, hint in enumerate(hints):
         name = f"play-tip{i}"
         put(ink(name, hint, geometry(name, (126,418,506,22), (10,424,620,20)), 15, (.549,.854,1,1)),
-            _eq(_s("summary.section"), 100+i))
+            _and(_not(demo_status), _eq(_s("summary.section"), 100+i)))
 
     home = [{"op": "if", "condition": title, "then": [
         {"op": "if", "condition": academy, "then": [{"op":"focus", "control":"play-front-play"}],
          "else": [{"op":"focus", "control":"play-home"}]}],
-         "else": [{"op":"focus", "control":"play-join"}]}]
+         "else": [{"op":"if", "condition": playing, "then": [{"op":"focus", "control":"play-join"}]}]}]
+    home.append({"op": "if", "condition": demos, "then": [
+        {"op": "if", "condition": _eq(_s("demos.count"), 0), "then": [{"op": "focus", "control": "play-back"}],
+         "else": [{"op": "focus", "control": "play-recording0"}]}]})
+    for index, target in enumerate(("chapter0", "rule1-0", "rule2-0", "rule3-0", "rule4-0", "stance")):
+        home.append({"op": "if", "condition": _eq(page, index),
+                     "then": [{"op": "focus", "control": "play-" + target}]})
+    doc.events["jkPlayShow"] = list(home)
     for ident in ("join", "create", "demos"):
         home.append({"op":"if", "condition":_s("from_"+ident), "then":[{"op":"focus", "control":"play-"+ident}]})
     doc.events["jkRosterShow"] = [
@@ -408,7 +422,10 @@ def classic_play(doc, stock, returns):
     doc.events["onActivate"] = doc.events["onActivate"][:2] + [
         {"op":"if", "condition":classic, "then":home, "else":doc.events["onActivate"][2:]}]
     doc.events["setupClose"][-1] = {"op":"if", "condition":classic,
-                                    "then":[{"op":"focus", "control":"play-profile"}], "else":doc.events["setupClose"][-1:]}
+                                    "then":[{"op":"if", "condition":academy,
+                                             "then":[{"op":"focus", "control":"play-profile"}],
+                                             "else":[{"op":"focus", "control":"play-settings"}]}],
+                                    "else":doc.events["setupClose"][-1:]}
     # Profile panels need the viewport, while their controls retain the original canvas.
     # Bring the four main.menu commands into the top bar on multiplayer.menu.
     # Their final rectangles are also used by the Outcast layout bindings.
@@ -426,6 +443,14 @@ def classic_play(doc, stock, returns):
         "condition": _and(_and(visible, academy), _and(playing, _not(_s("motion_reduced")))),
         "then": [{"op": "playTimeline", "timeline": "arenaNavigation"}]})
     panel = group("play-panel", menu_canvas(clip=False), panels)
-    screen = group("play-screen", {**FULL, "display": keyword("none"), "background-color": colour([0,0,0,1])}, wide_frame(doc, panel, academy, sky) + editors)
+    backgrounds = []
+    for name, show, factory in (("jk2-play-sky", outcast, outcast_sky), ("jk3-play-sky", academy, sky)):
+        background = factory(name)
+        background["properties"]["display"] = keyword("none")
+        doc.bind(name + ".show", name, "display", _sel(show, "block", "none"))
+        backgrounds.append(background)
+    entrance(doc, panel, visible, ("onActivate", "jkPlayShow", "jkRosterShow"))
+    screen = group("play-screen", {**FULL, "display": keyword("none"), "background-color": colour([0,0,0,1])},
+                   backgrounds + [panel] + editors)
     doc.bind("play-screen.show", "play-screen", "display", _sel(visible, "block", "none"))
     return screen

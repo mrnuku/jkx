@@ -20974,6 +20974,7 @@ void idMultiplayerGame::PublishRetainedWelcome( idUserInterface *card, bool &cha
 	const auto publish = [&]( const char *key, const char *value ) { changed |= PublishRetainedValue( card, key, value ); };
 	const idDict &si = gameLocal.serverInfo;
 	// Welcome header stays current on every Welcome tab.
+	publish( "jk.welcome", jkxClassicHud::MultiplayerActive( ) ? "1" : "0" );
 	publish( "mp.welcome.title", va( common->GetLocalizedString( "#str_231034" ), MPRetainedColoredText( si.GetString( "si_name" ), 64, 1 ).c_str() ) );
 	publish( "mp.welcome.players", va( common->GetLocalizedString( "#str_42810" ), NumActualClients( true ), si.GetInt( "si_maxPlayers" ) ) );
 	if ( !retainedMenuFullPublish && card->State().GetInt( "card.tab" ) != 0 ) {

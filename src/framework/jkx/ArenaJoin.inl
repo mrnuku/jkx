@@ -19,8 +19,32 @@ static bool Session_ArenaBrowserRequest( idSessionLocal &session, idUserInterfac
 	return false;
 }
 
+static void Session_SetArenaFilter( idSessionLocal &session, idUserInterface *gui, idServerScan &servers, bool academy,
+									int mode ) {
+	if ( servers.GetGameTypeFilter( ) ) {
+		cvarSystem->SetCVarInteger( "gui_filter_gameType", 0 );
+		servers.ApplyFilter( );
+	}
+	gui->SetStateBool( "join.arenaAcademy", academy );
+	gui->SetStateInt( "join.arenaMode", mode );
+	session.retainedJoinFirst = 0;
+}
+
 static bool Session_ArenaLookup( idSessionLocal &session, idUserInterface *gui, idServerScan &servers,
 								 const char *request ) {
+	static const char *const verbs[] = { "jkJoinMode" };
+	int						 field, option;
+	if ( Session_RetainedValueRequest( request, verbs, 1, field, option ) ) {
+		const int title = Session_ClassicArenaTitle( );
+		if ( title && option >= 0 && !gui->State( ).GetBool( "join.extended" ) ) {
+			const int mode = ArenaModeChoices( gui, title == 3, true, option );
+			if ( mode >= 0 ) {
+				Session_SetArenaFilter( session, gui, servers, title == 3, mode );
+				session.PublishRetainedJoinGame( gui );
+			}
+		}
+		return true;
+	}
 	const bool openLookup	 = !idStr::Icmp( request, "joinLookupOpen" );
 	const bool search		 = !idStr::Icmp( request, "joinLookupSearch" );
 	const bool selectResult	 = !idStr::Icmp( request, "joinLookupPick" );
@@ -279,13 +303,7 @@ static void Session_StepArenaFilter( idSessionLocal &session, idUserInterface *g
 		} else if ( current == ( previous ? jkx::hostMode_t::Free : last ) ) {
 			next = jkx::hostMode_t::Automatic;
 		}
-		if ( servers.GetGameTypeFilter( ) ) {
-			cvarSystem->SetCVarInteger( "gui_filter_gameType", 0 );
-			servers.ApplyFilter( );
-		}
-		gui->SetStateBool( "join.arenaAcademy", academy );
-		gui->SetStateInt( "join.arenaMode", static_cast<int>( next ) );
-		session.retainedJoinFirst = 0;
+		Session_SetArenaFilter( session, gui, servers, academy, static_cast<int>( next ) );
 	} else {
 		gui->SetStateInt( "join.arenaMode", 0 );
 		servers.StepGameTypeFilter( previous ? -1 : 1 );

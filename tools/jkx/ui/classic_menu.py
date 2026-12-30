@@ -33,11 +33,13 @@ def highlight(name, bounds):
                   ((0, 0), (.24, .8), (.5, 1), (.76, .8), (1, 0)))
 
 
-def dropdown(doc, panel, name, verb, entries, selected, children, caption, gameplay=False):
+def dropdown(doc, panel, name, verb, entries, selected, children, caption, gameplay=False, bounds=None):
     doc.actions[verb] = {"operation": "session.menuValue", "input": "number",
                          "arguments": {"command": verb, "value": {"input": "value"}}}
-    popup, options = choice_popup(name, entries, 380 if gameplay else 224)
-    popup["properties"].update(left=ui.length(110 if gameplay else 268), top=ui.length(21 if gameplay else 27))
+    left, width = bounds or ((181, 141) if gameplay else (188, 120))
+    popup, options = choice_popup(name, entries, (width + 20) * 1.5 if bounds else 380 if gameplay else 224)
+    popup["properties"].update(left=ui.length(left * 1.5 if bounds else 110 if gameplay else 268),
+                               top=ui.length(21 if gameplay else 27))
     for part in ui.walk_nodes(popup):
         props = part["properties"]
         if part["id"].endswith("-label"):
@@ -50,8 +52,9 @@ def dropdown(doc, panel, name, verb, entries, selected, children, caption, gamep
             if path["id"] == "body":
                 path.update(fill=ui.solid(ui.rgb("#06092c")),
                             stroke=ui.stroke(ui.solid(ui.rgb("#6773ed")), 1))
-    children.append(caption(name + "-value", 229974, rect(181, 0, 141, 18) if gameplay else rect(188, 0, 120, 18), [.4, .94, 1, 1], 13 if gameplay else 16, "left" if gameplay else "right"))
-    children.append(ui.vector(name + "-arrow", {**rect(325 if gameplay else 314, 6, 9, 6), "pointer-events": ui.keyword("none")},
+    children.append(caption(name + "-value", 229974, rect(left, 0, width, 18), [.4, .94, 1, 1],
+                            13 if gameplay else 16, "left" if gameplay else "right"))
+    children.append(ui.vector(name + "-arrow", {**rect(left + width + (3 if gameplay else 6), 6, 9, 6), "pointer-events": ui.keyword("none")},
                               [ui.path("down", [(0, 0), (12, 0), (6, 7)], fill=ui.solid([1, .7, .12, 1]))]))
     children.append(popup)
     control = {"role": "choice", "action": verb, "value": selected,

@@ -1,5 +1,32 @@
 // Copyright (C) 2026 JKX
 bool idSessionLocal::HandleClassicMultiplayerRequest( idUserInterface *gui, const char *request ) {
+	const char *const choices[] = { "jkTeamSkin", "jkMoveStyle" };
+	int				  field, option;
+	if ( Session_RetainedValueRequest( request, choices, 2, field, option ) ) {
+		const auto &state = gui->State( );
+		if ( !state.GetBool( "play.classic" ) || !state.GetBool( "play.academy" ) || state.GetBool( "play.extended" ) ||
+			 state.GetBool( "play.leaving" ) || state.GetBool( "setup.open" ) || option < 0 ) {
+			return true;
+		}
+		if ( !field ) {
+			const int current = state.GetInt( "jk.teamSkin" );
+			if ( state.GetInt( "play.page" ) != 7 || state.GetInt( "jk.stage" ) || option >= 3 || current == option ) {
+				return true;
+			}
+			// ProfileHeads filters by family during a skin change. Any other
+			// entry in a three-way list is exactly one step in either direction.
+			gui->SetStateString( "play.command", "profile" );
+			gui->SetStateString( "jk.action", "skin" );
+			gui->SetStateInt( "jk.option", option == ( current + 1 ) % 3 ? 1 : -1 );
+		} else {
+			if ( state.GetInt( "play.page" ) != 5 || option >= 6 || state.GetInt( "play.stance" ) == option ) {
+				return true;
+			}
+			gui->SetStateString( "play.command", "select" );
+			gui->SetStateInt( "play.pick", 100 + option );
+		}
+		request = "multiplayerPanel";
+	}
 	if ( !idStr::Icmp( request, "multiplayerPanel" ) ) {
 		if ( !gui->State( ).GetBool( "play.classic" ) || gui->State( ).GetBool( "setup.open" ) ) {
 			return true;
@@ -92,6 +119,8 @@ bool idSessionLocal::HandleClassicMultiplayerRequest( idUserInterface *gui, cons
 				// The title opens the roster after the Play document has activated.
 				if ( action == "roster" ) {
 					gui->HandleNamedEvent( "jkRosterShow" );
+				} else if ( page != gui->State( ).GetInt( "play.page" ) ) {
+					gui->HandleNamedEvent( "jkPlayShow" );
 				}
 				return true;
 			}
@@ -184,6 +213,9 @@ bool idSessionLocal::HandleClassicMultiplayerRequest( idUserInterface *gui, cons
 			gui->SetStateString( "play.body", "" );
 		}
 		gui->StateChanged( common->GetPresentationTime( ) );
+		if ( page != gui->State( ).GetInt( "play.page" ) && !gui->State( ).GetBool( "play.leaving" ) ) {
+			gui->HandleNamedEvent( "jkPlayShow" );
+		}
 		return true;
 	}
 	if ( !idStr::Icmp( request, "multiplayerSetup" ) && gui->State( ).GetBool( "play.classic" ) &&

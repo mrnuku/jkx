@@ -28,7 +28,7 @@ static void Session_CampaignDriver( idUserInterface *gui ) {
 
 // Outcast PC setup.menu shares FEEDER_Q3HEADS with the in-game editor.
 // Rows are relative to the selected skin. Only converted names can enter userinfo.
-static bool Session_OutcastProfile( idUserInterface *gui, int action ) {
+static bool Session_OutcastProfile( idUserInterface *gui, int action, int selection = -1 ) {
 	const idDeclEntityDef *decl = static_cast<const idDeclEntityDef *>(
 		declManager->FindType( DECL_ENTITYDEF, "jk2/hud/player_setup", false, true ) );
 	if ( !decl ) {
@@ -50,7 +50,7 @@ static bool Session_OutcastProfile( idUserInterface *gui, int action ) {
 	}
 	const bool changeSkin = action == 2 || action == -2;
 	if ( changeSkin ) {
-		skin = ( skin + ( action < 0 ? 2 : 1 ) ) % 3;
+		skin = selection >= 0 ? selection : ( skin + ( action < 0 ? 2 : 1 ) ) % 3;
 	}
 	int			selected = -1;
 	idList<int> heads;
@@ -101,13 +101,15 @@ static bool Session_OutcastProfile( idUserInterface *gui, int action ) {
 	}
 	int saber = cvarSystem->GetCVarInteger( "color1" );
 	if ( action == 1 || action == -1 ) {
-		saber += action;
+		saber = selection >= 0 ? selection : saber + action;
 		saber = saber > 5 ? 0 : saber < 0 ? 5 : saber;
 		cvarSystem->SetCVarInteger( "color1", saber );
 	}
 	gui->SetStateString( "jk.playerName", cvarSystem->GetCVarString( "ui_name" ) );
 	gui->SetStateInt( "jk.skin", skin );
+	gui->SetStateInt( "jk.bladeColor", saber );
 	gui->SetStateInt( "jk.firstHead", first );
+	gui->SetStateInt( "jk.lastHead", last );
 	gui->SetStateInt( "jk.thumb", 347 * 3 / 2 + ( last ? 288 * first / last : 0 ) );
 	gui->SetStateInt( "jk.selectedHead", selected - first );
 	gui->SetStateString( "jk.blade", va( "q4-decl/%s", page.GetString( va( "saber%d", saber ) ) ) );
@@ -480,6 +482,19 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 				}
 				Session_CampaignOptions( gui, setupTitle == 3, 0 );
 				gui->StateChanged( common->GetPresentationTime( ) );
+				return true;
+			}
+		}
+		if ( setupTitle == 2 && arenaSetup && gui->State( ).GetBool( "jk.player" ) ) {
+			const char *const verbs[] = { "jkBladeColor", "jkTeamSkin" };
+			int				  field, option;
+			if ( Session_RetainedValueRequest( request, verbs, 2, field, option ) ) {
+				if ( option >= 0 && option < ( field ? 3 : 6 ) && Session_OutcastProfile( gui, field + 1, option ) ) {
+					gui->StateChanged( common->GetPresentationTime( ) );
+					if ( menuSoundWorld ) {
+						menuSoundWorld->PlayShaderDirectly( buttonSound );
+					}
+				}
 				return true;
 			}
 		}

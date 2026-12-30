@@ -1899,7 +1899,7 @@ def _outcast_player(doc, prefix, caption, rect, detail):
     doc.session("jkPlayer", "jkPlayer")
     for field in ("playerName", "blade", "head0", "head1", "head2", "head3"):
         doc.state["jk." + field] = {"type": "string", "initial": ""}
-    for field in ("firstHead", "thumb", "selectedHead", "skin", "playerAction"):
+    for field in ("firstHead", "lastHead", "thumb", "selectedHead", "skin", "bladeColor", "playerAction"):
         doc.state["jk." + field] = {"type": "number", "initial": 0}
 
     def event(ident, action):
@@ -1921,8 +1921,6 @@ def _outcast_player(doc, prefix, caption, rect, detail):
 
     def choice(suffix, action, key, hint, box, children):
         ident = name + "-" + suffix
-        if abs(action) <= 2:
-            event("onRightClick::" + ident, -action)
         border = {"border-width": length(1.5), "border-color": colour([0, 0, 0, 0]),
                   "box-sizing": keyword("border-box")}
         states = doc.states(ident, {
@@ -1933,15 +1931,22 @@ def _outcast_player(doc, prefix, caption, rect, detail):
             "role": "button", "label": "#str_" + str(key), "detail": detail(ident, hint),
             "event": event(ident, action), "states": states}))
 
-    choice("saber", 1, 90068007, 90068008, rect(335, 231, 245, 20), [
-        caption(name + "-saber-caption", 90068007, rect(0, 0, 132, 20), white, 17, "left"),
-        image(name + "-blade", _s("jk.blade"), rect(132, 0, 106, 16))])
-    colors = [caption(name + "-team-label", 90068004, rect(0, -5, 120, 20), white, 17, "left")]
-    for index, key in enumerate((234004, 981139, 981140)):
-        ident = name + "-team-" + str(index)
-        colors.append(caption(ident, key, {**rect(120, -5, 116, 20), "display": keyword("none")}, white, 17, "left"))
-        doc.bind(ident + ".visible", ident, "display", _sel(_eq(_s("jk.skin"), index), "block", "none"))
-    choice("team", 2, 90068004, 90068005, rect(335, 291, 240, 20), colors)
+    # color1 skips cyan and ends in purple, unlike the stock text palette.
+    blades = [("#str_41213", i) for i in (0, 1, 2, 3, 5)] + ["#str_990001"]
+    for suffix, y, key, hint, verb, state, items in (
+        ("saber", 231, 90068007, 90068008, "jkBladeColor", "bladeColor", blades),
+        ("team", 291, 90068004, 90068005, "jkTeamSkin", "skin", ["#str_234004", "#str_981139", "#str_981140"]),
+    ):
+        ident = name + "-" + suffix
+        light = classic_menu.highlight(ident + "-light", {**FULL, "opacity": number(0)})
+        title = caption(ident + "-label", key, rect(0, 0, 128, 20), white, 17, "left")
+        children = [light, title]
+        control = classic_menu.dropdown(doc, name, ident, verb, [(item, i) for i, item in enumerate(items)],
+                                        _s("jk." + state), children, caption, bounds=(130, 102))
+        control.update(label="#str_" + str(key), detail=detail(ident, hint),
+                       states=classic_menu.focus_states(doc, ident, title, white, light=light["id"]))
+        nodes.append(group(ident, rect(335, y, 250, 20), children, control=control))
+    nodes.append(image(name + "-blade", _s("jk.blade"), rect(467, 252, 106, 16)))
     for slot in range(4):
         ident = name + "-head" + str(slot)
         active = ident + "-selected"
@@ -1961,6 +1966,8 @@ def _outcast_player(doc, prefix, caption, rect, detail):
     for direction, x, step in (("left", 331, -3), ("right", 555, 3)):
         choice(direction, step, 90068003, 90068006, rect(x, 374, 16, 16),
                [image(name + "-arrow-" + direction, base + "_arrow_" + direction, FULL)])
+        doc.bind(name + "." + direction, name + "-" + direction, "enabled",
+                 {"op": ">" if step < 0 else "<", "args": [_s("jk.firstHead"), 0 if step < 0 else _s("jk.lastHead")]})
     doc.bind(name + ".visible", name, "display", _sel(live, "block", "none"))
     return group(name, {**FULL, "display": keyword("none")}, nodes)
 
@@ -2196,7 +2203,6 @@ def setup_pages(doc, stock_nodes):
             button("player", 90071229, 90071230, (120, 173, 170, 30), side=True)
             nodes[-1]["properties"]["display"] = keyword("none")
             doc.bind(prefix + "player.scope", prefix + "player", "display", _sel(_s("jk.arena"), "block", "none"))
-            nodes.append(_outcast_player(doc, prefix, caption, rect, description))
         sidebar = []
         mods = 91211229 if ja else 90071231
         for i, route, action in ((0, "video", None), (1, "more", None), (2, "audio", "jkMixer"),
@@ -2231,6 +2237,8 @@ def setup_pages(doc, stock_nodes):
                 "box-sizing": keyword("border-box"), "pointer-events": keyword("none")}, []))
         else:
             nodes.append(art(prefix + "background", "menu_box1", rect(290, 171, 344, 250)))
+            # menu_box1 is opaque. Draw the profile above it like the other setup pages.
+            nodes.append(_outcast_player(doc, prefix, caption, rect, description))
         opener, driver = _driver_info(doc, prefix, ja, art, caption, rect, description)
         second = _more_video(doc, prefix, ja, art, caption, rect, description)
         second["children"].append(opener)

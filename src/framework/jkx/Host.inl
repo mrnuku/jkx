@@ -25,8 +25,39 @@ static void CheckServerNameJK3( ) {
 	}
 }
 
+// Publish and resolve the same ordered feeder. The GUI sends a row, never a
+// raw game type. Only the join filter prepends All and Solo excludes Siege.
+static int ArenaModeChoices( idUserInterface *gui, bool academy, bool browser, int requested = -1 ) {
+	const bool		solo	= !browser && gui->State( ).GetBool( "create.solo" );
+	const char	   *prefix	= browser ? "join.jkMode" : "create.jkMode";
+	const int		current = gui->State( ).GetInt( browser ? "join.arenaMode" : "create.host.mode" );
+	jkx::hostMode_t mode	= browser ? jkx::hostMode_t::Automatic : jkx::hostMode_t::Free;
+	int				index	= 0;
+	do {
+		if ( index == requested ) {
+			return static_cast<int>( mode );
+		}
+		if ( requested < 0 ) {
+			const int key =
+				mode == jkx::hostMode_t::Automatic ? ( academy ? 41502 : 231299 ) : jkx::HostModeLabel( academy, mode );
+			const idStr label = common->GetLanguageDict( )->GetString( va( "#str_%d", key ) );
+			gui->SetStateString( va( "%s%d", prefix, index ), label );
+			if ( current == static_cast<int>( mode ) ) {
+				gui->SetStateInt( va( "%sIndex", prefix ), index );
+			}
+		}
+		++index;
+		mode = jkx::NextHostMode( mode, academy, solo, false );
+	} while ( mode != jkx::hostMode_t::Free || ( browser && index == 1 ) );
+	if ( requested < 0 ) {
+		gui->SetStateInt( va( "%sCount", prefix ), index );
+	}
+	return -1;
+}
+
 static void PublishHostMode( idUserInterface *gui, bool academy, jkx::hostMode_t mode ) {
 	gui->SetStateInt( "create.host.mode", static_cast<int>( mode ) );
+	ArenaModeChoices( gui, academy, false );
 	const idStr token = va( "#str_%d", jkx::HostModeLabel( academy, mode ) );
 	const idStr label = common->GetLanguageDict( )->GetString( token );
 	if ( !label.IsEmpty( ) && label != token ) {
@@ -34,12 +65,13 @@ static void PublishHostMode( idUserInterface *gui, bool academy, jkx::hostMode_t
 	}
 }
 
-static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
+static void PublishArenaSlots( idUserInterface *gui, int change = 0, int direct = -1 ) {
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
 		return;
 	}
 	gui->SetStateString( "create.host.modeLabel", "" );
 	gui->SetStateBool( "create.draft", false );
+	gui->SetStateInt( "create.botCount", 0 );
 	gui->SetStateBool( "create.draft.numeric", false );
 	gui->SetStateBool( "create.draft.duelChoice", false );
 	gui->SetStateBool( "create.draft.quick", false );
@@ -95,16 +127,27 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		}
 		// In both createserver menus a duel counts wins. The one frag
 		// that ends each round is set by StartMenuServer, independently.
+		// A disconnected SP session leaves si_gameType at singleplayer. Use
+		// the same retained selection as the map list until createStart
+		// commits the multiplayer type. Opening the page must not change it.
+		const idStr type	  = cvarSystem->GetCVarString( "si_gameType" );
+		const bool	retained  = type.IsEmpty( ) || !type.Icmp( "singleplayer" );
+		const int	selection = gui->State( ).GetInt( "create.gametype" );
+		const bool	freeMode  = retained ? selection == jkx::HostGameType( jkx::hostMode_t::Free ) : !type.Icmp( "DM" );
+		const bool	teamMode =
+			retained ? selection == jkx::HostGameType( jkx::hostMode_t::Team ) : !type.Icmp( "Team DM" );
+		const bool captureMode =
+			retained ? selection == jkx::HostGameType( jkx::hostMode_t::Capture ) : !type.Icmp( "CTF" );
+		const bool duelMode = retained ? selection == jkx::HostGameType( jkx::hostMode_t::Duel ) : !type.Icmp( "Duel" );
 		const char *profile = cvarSystem->GetCVarString( "g_matchProfile" );
 		if ( numeric && ( !*profile || !idStr::Icmp( profile, "casual" ) ) ) {
 			// ui_netGameType is the retail list index. Academy's Advanced
 			// page shows the challenge switch in Team FFA too, even though
 			// Cmd_EngageDuel_f refuses challenges during team games.
-			const idStr mode	  = cvarSystem->GetCVarString( "si_gameType" );
-			const bool	ffa		  = !siege && !mode.Icmp( "DM" ) && decl->GetBool( "DM" );
-			const bool	team	  = !siege && !mode.Icmp( "Team DM" ) && decl->GetBool( "DM" );
-			const bool	capture	  = !siege && !mode.Icmp( "CTF" ) && decl->GetBool( "CTF" );
-			const bool	duel	  = !siege && !mode.Icmp( "Duel" ) && decl->GetBool( "Duel" );
+			const bool	ffa		  = !siege && freeMode && decl->GetBool( "DM" );
+			const bool	team	  = !siege && teamMode && decl->GetBool( "DM" );
+			const bool	capture	  = !siege && captureMode && decl->GetBool( "CTF" );
+			const bool	duel	  = !siege && duelMode && decl->GetBool( "Duel" );
 			const bool	force	  = ( ffa && !cvarSystem->GetCVarInteger( "si_jkRules" ) ) || team || capture || duel;
 			const int	rules	  = cvarSystem->GetCVarInteger( "si_jkRules" );
 			const bool	holocrons = !academy && ffa && rules == 1;
@@ -320,8 +363,7 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 				gui->SetStateString( va( "create.draft.%sHint", fieldsMP[ row ] ), hint );
 			}
 		}
-		if ( !siege && ( !*profile || !idStr::Icmp( profile, "casual" ) ) &&
-			 !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "Duel" ) && decl->GetBool( "Duel" ) ) {
+		if ( !siege && ( !*profile || !idStr::Icmp( profile, "casual" ) ) && duelMode && decl->GetBool( "Duel" ) ) {
 			const char *key	  = academy ? "#str_91209617" : "#str_90069616";
 			const idStr label = common->GetLanguageDict( )->GetString( key );
 			if ( !label.IsEmpty( ) && label != key ) {
@@ -364,20 +406,19 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			}
 		}
 		if ( numeric ) {
-			const idStr		type = cvarSystem->GetCVarString( "si_gameType" );
 			jkx::hostMode_t mode = jkx::hostMode_t::Free;
 			if ( siege ) {
 				mode = jkx::hostMode_t::Siege;
-			} else if ( !type.Icmp( "Team DM" ) ) {
+			} else if ( teamMode ) {
 				mode = jkx::hostMode_t::Team;
-			} else if ( !type.Icmp( "Duel" ) ) {
+			} else if ( duelMode ) {
 				mode = academy && cvarSystem->GetCVarBool( "si_powerDuel" ) ? jkx::hostMode_t::PowerDuel
 																			: jkx::hostMode_t::Duel;
-			} else if ( !type.Icmp( "CTF" ) ) {
+			} else if ( captureMode ) {
 				mode = !academy && decl->GetBool( "CTY" ) && cvarSystem->GetCVarBool( "si_jkCTY" )
 						   ? jkx::hostMode_t::Ysalamiri
 						   : jkx::hostMode_t::Capture;
-			} else if ( !academy && !type.Icmp( "DM" ) ) {
+			} else if ( !academy && freeMode ) {
 				const int rules = cvarSystem->GetCVarInteger( "si_jkRules" );
 				mode			= rules == 1   ? jkx::hostMode_t::Holocron
 								  : rules == 2 ? jkx::hostMode_t::Master
@@ -442,13 +483,26 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 		difficultyText += "  ";
 		difficultyText += level;
 		gui->SetStateString( "create.draft.level", difficultyText );
+		// Share a single picker across the two slot lists. Extended mod rosters
+		// beyond its capacity keep the existing unbounded cycle operation.
+		if ( count > 0 && count <= 64 ) {
+			gui->SetStateInt( "create.botCount", count + 1 );
+			gui->SetStateString( "create.bot1", common->GetLanguageDict( )->GetString( "#str_989926" ) );
+			for ( int i = 0; i < count; ++i ) {
+				idStr bot = roster->GetString( va( "bot%d", i ) );
+				bot.RemoveColors( );
+				gui->SetStateString( va( "create.bot%d", i + 2 ), bot );
+			}
+		}
 		for ( int slot = 1; slot <= 16; ++slot ) {
 			const bool	enabled = slot <= limit && count > 0;
 			const idStr key		= ArenaSlotName( slot );
 			int			value	= cvarSystem->GetCVarInteger( key );
 			if ( enabled && ( change == slot || change == -slot ) ) {
-				value = jkx::CycleArenaSlot( value, count, change < 0 );
-				cvarSystem->SetCVarInteger( key, value, CVAR_ARCHIVE );
+				if ( direct < 0 || direct == 1 || jkx::ArenaBotIndex( direct, count ) >= 0 ) {
+					value = direct < 0 ? jkx::CycleArenaSlot( value, count, change < 0 ) : direct;
+					cvarSystem->SetCVarInteger( key, value, CVAR_ARCHIVE );
+				}
 			}
 			const int	index = jkx::ArenaBotIndex( value, count );
 			const char *label = common->GetLanguageDict( )->GetString( slot > limit ? "#str_989927" : "#str_989926" );
@@ -460,6 +514,7 @@ static void PublishArenaSlots( idUserInterface *gui, int change = 0 ) {
 			gui->SetStateString( va( "create.draft%d.number", slot ), va( "%d.", slot ) );
 			caption.RemoveColors( );
 			gui->SetStateString( va( "create.draft%d", slot ), caption );
+			gui->SetStateInt( va( "create.draft%d.index", slot ), index >= 0 ? value : 1 );
 			gui->SetStateBool( va( "create.draft%d.enabled", slot ), enabled );
 		}
 		return;

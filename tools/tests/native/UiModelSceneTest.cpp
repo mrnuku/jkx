@@ -701,8 +701,8 @@ static void ClassicRuntime( const char *path ) {
 								   { "play.anim", std::string( "BOTH_ROLL_F" ) },
 								   { "play.skin", std::string( "jk3/jedi_tf/head_a1_torso_a1_lower_a1" ) } },
 								 error, .35 ) &&
-				   runtime.Frame( view, .35 ) && at( "play-character-frame", 285, 38 ) &&
-				   at( "play-stance2", 25, 77 ) && !runtime.CanActivateControl( "play-rule2-0", .35 ),
+				   runtime.Frame( view, .35 ) && at( "play-character-frame", 285, 38 ) && at( "play-stance", 25, 77 ) &&
+				   !runtime.CanActivateControl( "play-rule2-0", .35 ),
 			   "Moves replaces the Force list with the Academy character and stance panels" );
 		Check( runtime.SetState( { { "play.page", 6.0 },
 								   { "demos.count", 65.0 },

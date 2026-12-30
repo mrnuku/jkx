@@ -1219,6 +1219,10 @@ static void TestMenuHome( ) {
 
 static void TestMenuSession( ) {
 	idDict page;
+	page.Set( "jedi.variant", "jk3mp" );
+	Check( jkx::ClassicNoticeTitle( "jkx", "classic", &page, "jk2/pit" ) == 3,
+		   "disconnected home overrides previous server" );
+	page.Clear( );
 	page.SetInt( "jk.load", 3 );
 	Check( jkx::ClassicNoticeTitle( "jkx", "classic", &page, "jk2/pit" ) == 3, "modal follows page before map" );
 	page.SetInt( "jk.load", 0 );

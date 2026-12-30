@@ -3237,6 +3237,14 @@ int main() {
                 vars["cg_hudStyle"] = "classic"; vars["si_gameType"] = "DM"; vars["g_matchProfile"] = "casual";
                 vars["si_jkRules"] = "1"; vars["g_maxHolocronCarry"] = "5";
                 fileSystemObject.maps.back().Set("DM", "1");
+                // A disconnected campaign must expose Advanced for the
+                // selected multiplayer map before a mode change or Start.
+                vars["si_gameType"] = "singleplayer"; vars["gui_createServerGameType"] = "DM";
+                s.PublishRetainedCreateServer(create);
+                CHECK(vars["si_gameType"] == "singleplayer" && create->state["create.gametype"] == "0");
+                CHECK(create->state["create.draft.advanced"] == "1" &&
+                      create->state["create.host.mode"] == std::to_string(int(jkx::hostMode_t::Holocron)));
+                vars["si_gameType"] = "DM";
                 create->state["create.slot"] = "23"; s.HandleRetainedSessionRequest(create, "createDraft");
                 CHECK(vars["g_maxHolocronCarry"] == "0" && create->state["create.draft.holocronsValue"] == "Unlimited");
                 CHECK(create->state["create.draft.challengeAvailable"] == "1");
@@ -8011,7 +8019,12 @@ def check_jkx_documents(adapter, menu):
         assert settings_document['actions'][verb] == audio_document['actions'][verb]
 
     host = {node['id']: node['control'] for node in page_nodes(documents['createserver']['root']) if 'control' in node}
-    assert all(host[f'host-slot{i}']['event'] == f'draft{i}Next' for i in range(1, 17))
+    for i in range(1, 17):
+        event = f'jkBotPick{i}'
+        assert host[f'host-slot{i}']['event'] == host[f'quick-bot{i}']['event'] == event
+        picker, = documents['createserver']['events'][event]
+        assert picker['then'][0]['event'] == f'draft{i}Next'
+        assert picker['else'][0]['values']['create.botSlot'] == i
     for key in ('host-password', 'advanced-password', 'arena-password'):
         assert host[key]['masked'] and host[key]['maxBytes'] == 8 and host[key]['allowEmpty']
     assert host['host-name']['maxBytes'] == 32 and not host['host-name'].get('allowEmpty', False)

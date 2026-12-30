@@ -79,6 +79,9 @@ static jkx::hostMode_t VisibleArenaServers( idUserInterface *gui, idServerScan &
 }
 
 static void Session_PublishArenaMode( idUserInterface *gui, idServerScan &servers, jkx::hostMode_t arenaMode ) {
+	if ( Session_ClassicArenaTitle( ) && !gui->State( ).GetBool( "join.extended" ) ) {
+		ArenaModeChoices( gui, gui->State( ).GetBool( "join.arenaAcademy" ), true );
+	}
 	gui->SetStateBool( "join.hasFilters", servers.HasActiveFilters( ) || arenaMode != jkx::hostMode_t::Automatic );
 	gui->SetStateInt( "join.gameType", servers.GetGameTypeFilter( ) );
 	gui->SetStateString( "join.gameTypeName", idServerScan::GameTypeFilterName( servers.GetGameTypeFilter( ) ) );

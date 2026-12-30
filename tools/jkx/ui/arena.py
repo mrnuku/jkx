@@ -8,11 +8,11 @@ from build_retained_screens import (ASPECT_STATE, CANVAS_W, FULL, U, Document, a
                                     fit_narrow, font, group, keyword, label, length, number, path,
                                     picture, solid, text_times, typeface, variant_is, vector, walk_nodes)
 from academy import sky
-from classic_menu import canvas as menu_canvas, wide_frame
+from classic_menu import canvas as menu_canvas, dropdown, entrance, focus_states, highlight as classic_highlight, outcast_sky
 from composition import extend, match_number_row, text_row
 from retained_create_server import (CAPTURE_TYPES, CREATE_TABS, FRAG_TYPES, MAP_ROWS, OPTIONS, ROW_PITCH,
                                     SETTINGS, VALUE_X, among, create_server_document, show_when)
-from retained_join_game import (DETAIL_SETTINGS, FAVORITE_KEYS, FILTER_ALL_TYPES, JOIN_ROWS, KEY_FAVORITES,
+from retained_join_game import (DETAIL_SETTINGS, FAVORITE_KEYS, JOIN_ROWS, KEY_FAVORITES,
                                 KEY_SEARCH_HINT, _and, _eq, _ne, _not, _or, _s, _sel, join_game_document)
 from retained_mp_menus import CROSSHAIRS, dedupe_symbols, stack_row, welcome_document
 from retained_mp_page import DEEPER, multiplayer_document
@@ -679,6 +679,40 @@ def arena_limits(doc: Document, width: float, value_x: float, row_h: float, rows
     arena_number_fields(doc, width, row_h, rows, by_state, wins)
 
 
+def _arena_layers(doc, panel, visible, academy):
+    panel["properties"].pop("background-color", None)
+    layers = []
+    for backdrop, title in ((sky, academy), (outcast_sky, _not(academy))):
+        image = backdrop(panel["id"] + "-sky" + str(len(layers)))
+        image["properties"]["display"] = keyword("none")
+        doc.bind(image["id"] + ".show", image["id"], "display", _sel(_and(visible, title), "block", "none"))
+        layers.append(image)
+    entrance(doc, panel, visible)
+    return [*layers, panel]
+
+
+def _choice_caption(name, key, props, tint, size, align):
+    return label(name, f"#str_{key}", {**props, **typeface("profont", size, 24, tint),
+                 "text-align": keyword(align), "white-space": keyword("nowrap"),
+                 "overflow": keyword("hidden"), "pointer-events": keyword("none")})
+
+
+def _mode_choice(doc, node, *, join=False):
+    prefix = "join.jkMode" if join else "create.jkMode"
+    count = 8 if join else 7
+    doc.state[prefix + "Count"] = {"type": "number", "initial": 0}
+    doc.state[prefix + "Index"] = {"type": "number", "initial": 0}
+    for i in range(count):
+        doc.state[prefix + str(i)] = {"type": "string", "initial": ""}
+    choice = dropdown(doc, "arena-browser" if join else "host-panel", node["id"],
+                      "jkJoinMode" if join else "jkHostMode",
+                      [(_s(prefix + str(i)), i) for i in range(count)], _s(prefix + "Index"),
+                      node["children"], _choice_caption, bounds=(60, 101) if join else (92, 144))
+    control = node["control"]
+    control.pop("event", None)
+    control.update(choice, optionCount=_s(prefix + "Count"))
+
+
 def _classic_host(doc: Document, visible: dict) -> dict:
     """Retail createserver.menu coordinates in the 640 by 480 menu space."""
 
@@ -724,7 +758,6 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         image("host-center", "", "main_centerblue", rect(156, 154, 320, 240)),
         image("host-left", "", "menu_side_text", rect(0, 0, 160, 480)),
         image("host-right", "", "menu_side_text_right", rect(480, 0, 160, 480)),
-        image("host-frame", "menu1", "", FULL),
     ]
     shared = nodes
     nodes = [
@@ -747,7 +780,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         art = image(ident + "-art", "menu_blendbox3" if jo[3] < 30 else "menu_buttonback",
                     "menu_buttonback", {**FULL, "opacity": number(0)})
         controls = [art]
-        split = 35 if ident == "host-mode" else 62 if suffix else 100
+        split = 35 if ident in ("host-mode", "solo-mode") else 62 if suffix else 100
         props = {**absolute(left=0, top=3, bottom=0), "width": length(split, "%")}
         prompt = text(ident + "-prompt", value, props, 16 if jo[3] < 30 else 19, tint or [.65, .65, 1, 1])
         controls.append(prompt)
@@ -773,10 +806,10 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         doc.state["create.host."+key] = {"type": "number", "initial": 0}
     doc.state["create.host.outcast"] = {"type": "boolean", "initial": False}
     doc.state["create.host.modeLabel"] = {"type": "string", "initial": ""}
-    mode_name = _sel(_not(_eq(_s("create.host.modeLabel"), "")), _s("create.host.modeLabel"), _s("create.summary_mode"))
     has_selection = _and({"op": ">=", "args": [_s("create.map_selected"), 0]},
                     {"op": "<", "args": [_s("create.map_selected"), _s("create.map_count")]})
-    button("host-mode", "hostNext", (10, 20, 300, 32), (5, 25, 255, 26), caption(1), mode_name, prev="hostPrev")
+    button("host-mode", "hostNext", (10, 20, 300, 32), (5, 25, 255, 26), caption(1), prev="hostPrev")
+    _mode_choice(doc, nodes[-1])
     button("host-view", "hostExtended", (574, 23, 60, 24), (574, 23, 60, 24), "#str_234133")
 
     def field(name, jo, ja, title, action, state, maximum, minimum=None, key="#str_200052", error=None, prefix="host-"):
@@ -930,7 +963,8 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         group("solo-mat", {**rect(280, 104, 340, 280), "background-color": colour([0, 0, .6, .5]),
                            "border-width": length(1.5), "border-color": colour([0, 0, .6, 1])}, []),
     ]
-    button("solo-mode", "hostNext", (170,60,300,32), (170,60,300,32), caption(1), mode_name, prev="hostPrev")
+    button("solo-mode", "hostNext", (170,60,300,32), (170,60,300,32), caption(1), prev="hostPrev")
+    _mode_choice(doc, nodes[-1])
     show("solo-mode", _not(rules))
     nodes.append(text("solo-listing", solo_label(1), rect(30,105,200,24), 17, heading))
     show("solo-listing", _not(rules))
@@ -980,7 +1014,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
     doc.bind("solo-settings.show", "solo-settings", "display", _sel(solo, "block", "none"))
     panel = group("host-panel", menu_canvas(clip=False), [*shared, host, quick, preview, maps, map_bar])
     return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
-                 wide_frame(doc, panel, _and(visible, academy), sky))
+                 _arena_layers(doc, panel, visible, academy))
 
 
 def _classic_browser(doc: Document, visible: dict) -> dict:
@@ -1023,7 +1057,6 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         image("arena-center", "", "main_centerblue", rect(156, 154, 320, 240)),
         image("arena-left", "", "menu_side_text", rect(0, 0, 160, 480)),
         image("arena-right", "", "menu_side_text_right", rect(480, 0, 160, 480)),
-        image("arena-frame", "menu1", "", FULL),
         image("arena-band", "menu_blendbox", "menu_blendbox", rect(50, 4, 540, 16)),
         text("arena-heading", caption(0), rect(50, 4, 540, 16), 19),
     ]
@@ -1044,7 +1077,7 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         controls = [art]
         for game, tint in (("jo", [.65, .65, 1, 1]), ("ja", [1, .682, 0, 1])):
             lid = ident + "-" + game
-            props = {**absolute(left=0, top=0, bottom=0), "width": length(split if suffix else 100, "%"),
+            props = {**absolute(left=0, top=0, bottom=0), "width": length(split if suffix or ident == "arena-mode" else 100, "%"),
                      "top": length(3 if small else 6)}
             controls.append(text(lid, value, props, 15 if small else 18, tint))
             doc.bind(lid + ".show", lid, "display", _sel(academy if game == "ja" else _not(academy), "block", "none"))
@@ -1081,8 +1114,8 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
     doc.events["onRightClick::arena-source"] = [{"op": "call", "event": "onTabPrevious"}]
     doc.events["onRightClick::arena-mod"] = [{"op": "action", "action": "joinModPrevious"}]
     doc.events["onRightClick::arena-mode"] = [{"op": "action", "action": "joinGameTypePrevious"}]
-    button("arena-mode", caption(2), "joinGameTypeNext", (250, 72, 200, 24), (250, 62, 180, 18), 21,
-           suffix=_sel(_eq(_s("join.gameType"), 0), _sel(academy, "#str_41502", FILTER_ALL_TYPES), _s("join.gameTypeName")))
+    button("arena-mode", caption(2), "joinGameTypeNext", (250, 72, 200, 24), (250, 62, 180, 18), 21)
+    _mode_choice(doc, nodes[-1], join=True)
     for i, key in enumerate(("Empty", "Full", "Rate")):
         # Q4 stores an exclusion mask. Both retail checkboxes mean include.
         suffix = _s("join.browser.rate") if i == 2 else _sel(_s("join.filter" + key), caption(17), caption(16))
@@ -1153,7 +1186,7 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + 100 + slot), "block", "none"))
     panel = group("arena-browser", menu_canvas(clip=False), nodes)
     return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
-                 wide_frame(doc, panel, _and(visible, academy), sky))
+                 _arena_layers(doc, panel, visible, academy))
 
 
 def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
@@ -1633,7 +1666,7 @@ def _retry(doc, academy):
     else:
         art("box", "menu_box_ingame", FULL)
     band = absolute(15, 7.5, 330, 30)
-    art("strip", "menu_blendbox", band)
+    pieces.append(classic_highlight(name + "-strip", band))
     pieces.append(label(name + "-title", "#str_91210972" if academy else "#str_90070964",
                         {**band, **typeface("profont", 19, 30, [.549, .854, 1, 1] if academy else [1]*4),
                          "text-align": keyword("center")}))
@@ -1659,7 +1692,8 @@ def _retry(doc, academy):
     for role, y, key, event in buttons:
         button = name + "-" + role
         bounds = absolute(30, y * U, 300, 45)
-        glow = art(role + "-glow", "menu_buttonback", absolute(-15, 3 * U, 360, 39) if academy else FULL)
+        glow = button + "-glow"
+        pieces.append(classic_highlight(glow, absolute(-15, 3 * U, 360, 39) if academy else FULL))
         pieces[-1]["properties"]["opacity"] = number(0)
         states = doc.states(button, {state: [(glow, "opacity", number(1 if hot else 0))]
                             for state, hot in (("default", False), ("hover", True), ("focus", True),
@@ -1681,7 +1715,8 @@ def connection_document() -> dict:
     doc.state["connect.requests"] = {"type": "number", "initial": 0}
     doc.session("connectAbort", "connectAbort")
     doc.events["onBack"] = [{"op": "action", "action": "connectAbort"}]
-    layers = [picture("connect-frame", "", {**FULL, "pointer-events": keyword("none")}, fit="fill")]
+    frame = picture("connect-frame", "", {**FULL, "pointer-events": keyword("none")}, fit="cover")
+    layers = []
     doc.bind("connect.frame", "connect-frame", "image", _sel(_eq(_s("jk.bindTitle"), 3),
              "q4-decl/jk3/controls/unknownmap_mp", "q4-decl/jk2/controls/unknownmap"))
     # Q4 has no global master MOTD in this handshake. Do not substitute
@@ -1694,7 +1729,7 @@ def connection_document() -> dict:
             offset = 2 * U if shadow else 0
             ink = [0, 0, 0, 1] if shadow else [1, 1, 1, 1]
             layers.append(label(name, PLACEHOLDER, {
-                **absolute(12 + offset, y * U + offset, CANVAS_W - 24, 156 if slot == "status" else 44),
+                "display": keyword("block"), **absolute(12 + offset, y * U + offset, CANVAS_W - 24, 156 if slot == "status" else 44),
                 **typeface("profont", 24, 33, ink), "text-align": keyword("center"),
                 "white-space": keyword("pre-wrap"), "overflow": keyword("hidden")}))
             doc.bind(name + ".text", name, "text", _s(key))
@@ -1704,9 +1739,7 @@ def connection_document() -> dict:
     # UI_DisplayDownloadInfo offsets are relative to the PC yStart of 130.
     # Only Academy shades the already painted connection artwork.
     shade = group("transfer-shade", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .5])}, [])
-    doc.bind("transfer.shade", "transfer-shade", "display",
-             _sel(_eq(_s("jk.bindTitle"), 3), "block", "none"))
-    transfer = [shade]
+    transfer = []
     for slot, y, caption in (("heading", 242, "#str_989950"), ("file", 266, ""),
                              ("bytes", 290, ""), ("remaining", 322, "#str_989951"),
                              ("eta", 346, ""), ("speed", 378, "#str_989952"), ("rate", 402, "")):
@@ -1728,10 +1761,20 @@ def connection_document() -> dict:
     layers.append(group("transfer", {**FULL, "display": keyword("none")}, transfer))
     active = _and(_s("connect.transfer"), _not(_s("transfer.cancelled")))
     doc.bind("transfer.open", "transfer", "display", _sel(active, "block", "none"))
-    page = group("connect-page", {**absolute(top=0, width=CANVAS_W, height=720),
-                 "left": length(50, "%"), "margin-left": length(-CANVAS_W / 2)}, layers)
+    doc.bind("transfer.shade", "transfer-shade", "display",
+             _sel(_and(active, _eq(_s("jk.bindTitle"), 3)), "block", "none"))
+    doc.bind("transfer.status", "connect-status", "display", _sel(active, "none", "block"))
+    light = classic_highlight("connect-cancel-light", {**FULL, "opacity": number(0)})
+    tint = [.63, .85, 1, 1]
+    caption = label("connect-cancel-label", "#str_104340", {
+        **FULL, **typeface("profont", 24, 38, tint), "pointer-events": keyword("none"),
+        "text-align": keyword("center")})
+    layers.append(group("connect-cancel", absolute(350, 628, 260, 39), [light, caption], control={
+        "role": "button", "action": "connectAbort", "label": "#str_104340",
+        "states": focus_states(doc, "connect-cancel", caption, tint, light=light["id"])}))
+    page = group("connect-page", menu_canvas(), layers)
     return fit_narrow(doc.build(group("screen", {**FULL, "background-color": colour([0, 0, 0, 1]),
-                       "font-family": font("marine"), "font-size": length(16), "color": colour([1]*4)}, [page])))
+                       "font-family": font("marine"), "font-size": length(16), "color": colour([1]*4)}, [frame, shade, page])))
 
 
 def _hero(doc, nodes, bindings, vr_cond):
@@ -1862,6 +1905,55 @@ def _initial_focus(doc, stock, visible, classic):
     steps[index] = {"op": "if", "condition": visible, "then": classic, "else": [steps[index]]}
 
 
+def _bot_picker(doc, nodes):
+    # One roster for all sixteen host slots and Academy's Quick Bots.
+    doc.state["create.botOpen"] = {"type": "boolean", "initial": False}
+    for key in ("create.botCount", "create.botSlot", "create.botValue"):
+        doc.state[key] = {"type": "number", "initial": 0}
+    for i in range(1, 66):
+        doc.state[f"create.bot{i}"] = {"type": "string", "initial": ""}
+    for slot in range(1, 17):
+        key = f"create.draft{slot}.index"
+        doc.state[key] = {"type": "number", "initial": 1}
+        event = f"jkBotPick{slot}"
+        for prefix in ("host-slot", "quick-bot"):
+            nodes[prefix + str(slot)]["control"]["event"] = event
+        doc.events[event] = [{"op": "if", "condition": _eq(_s("create.botCount"), 0),
+                              "then": [{"op": "call", "event": f"draft{slot}Next"}],
+                              "else": [{"op": "setState", "values": {"create.botSlot": slot,
+                                        "create.botValue": _s(key), "create.botOpen": True}}]}]
+    doc.events["jkBotDone"] = [{"op": "setState", "values": {"create.botOpen": False, "create.botSlot": 0}}]
+    # Quick Bots is itself a modal. Its picker must be a descendant so
+    # closing it restores the exact slot and leaves that popup active.
+    quick = _s("quickBots.visible")
+    nodes["quick-bots"]["children"].append(_bot_sheet(doc, "quick-picker", quick))
+    return _bot_sheet(doc, "jk-bot", _not(quick))
+
+
+def _bot_sheet(doc, prefix, visible):
+    name = prefix + "-choice"
+    parts = []
+    control = dropdown(doc, prefix + "-sheet", name, "jkBot",
+                       [(_s(f"create.bot{i}"), i) for i in range(1, 66)], _s("create.botValue"),
+                       parts, _choice_caption, bounds=(5, 176))
+    control.update(optionCount=_s("create.botCount"), label="#str_231231")
+
+    def row(ident, top, children, spec):
+        spec["states"] = doc.states(ident, {state: [(ident, "opacity", number(alpha))] for state, alpha in
+                                    (("default", .82), ("disabled", .45), ("hover", 1), ("focus", 1), ("pressed", 1))})
+        return group(ident, {**absolute(top=top, width=300, height=32), "left": length(50, "%"),
+                             "margin-left": length(-150), "opacity": number(1),
+                             "background-color": colour([.08, .15, .41, 1])}, children, control=spec)
+
+    accept = _choice_caption(prefix + "-close-label", 42926, FULL, [1, .7, .12, 1], 17, "center")
+    sheet = group(prefix + "-sheet", {**FULL, "background-color": colour([0, 0, .1, .76])},
+                  [row(name, 265, parts, control), row(prefix + "-close", 480, [accept],
+                   {"role": "button", "event": "jkBotDone", "label": "#str_42926"})],
+                  modal={"initialFocus": name, "back": "jkBotDone"})
+    show_when(doc, sheet, _and(visible, _s("create.botOpen")))
+    return sheet
+
+
 def _create():
     result = create_server_document()
     doc = extend(result)
@@ -1885,13 +1977,14 @@ def _create():
           _declare_before(doc.events, "cyclePick0")):
         _settings(doc, nodes)
     result["detail"] = doc.detail
-    modals = _or(_s("quickBots.visible"), _s("advanced.visible"))
+    modals = _or(_s("create.botOpen"), _or(_s("quickBots.visible"), _s("advanced.visible")))
     for event in ("onTabNext", "onTabPrevious", "onViewButton"):
         condition = doc.events[event][0]["condition"]
         condition["args"][0] = _or(condition["args"][0], modals)
     with _before(doc, "text.crumb.font-size", "arrive"), _declare_before(doc.events, "onActivate"):
         popups = [arena_popup(doc), arena_popup(doc, advanced=True), arena_popup(doc, advanced=True, outcast=True)]
-    doc.events["onActivate"][-2]["values"].update({"quickBots.visible": False, "advanced.visible": False})
+    doc.events["onActivate"][-2]["values"].update({"quickBots.visible": False, "advanced.visible": False,
+                                                  "create.botOpen": False, "create.botSlot": 0})
     children = result["root"]["children"]
     index = children.index(nodes["banModal"])
     stock = children[:index]
@@ -1927,6 +2020,7 @@ def _create():
 
     children.insert(index, host)
     children.extend(popups)
+    children.append(_bot_picker(doc, _nodes(result)))
     return dedupe_symbols(result)
 
 
@@ -2012,6 +2106,33 @@ def _play():
 def _welcome(touch=False):
     result = touch_mp_welcome() if touch else welcome_document()
     _insert_before(result["state"], {"mp.settings.name": {"mp.crosshair_count": {"type": "number", "initial": CROSSHAIRS}}})
+    # Keep native tab state, team eligibility and touch hit areas on the same
+    # controls. Only substitute the frame and focus artwork in Classic.
+    doc = extend(result)
+    doc.state["jk.welcome"] = {"type": "boolean", "initial": False}
+    for ident, node in _nodes(result).items():
+        if node["type"] != "vector":
+            continue
+        if ident == "card-frame":
+            props = {"background-color": colour([0, .02, .19, .94]), "border-width": length(U),
+                     "border-color": colour([.24, .52, .87, 1]), "box-sizing": keyword("border-box")}
+        elif ident in ("header-rule", "header-wash", "tab-wash") or (
+                ident.startswith(("tab-", "join-")) and ident.endswith(("-active", "-focus", "-plate"))):
+            props = {"background-color": colour([.11, .26, .55, .46])} if ident.endswith("-plate") else None
+        else:
+            continue
+        bounds = {**FULL, "pointer-events": keyword("none")}
+        stock = dict(node, id=ident + "-stock", properties=bounds)
+        classic = (group(ident + "-classic", {**bounds, **props}) if props else
+                   classic_highlight(ident + "-classic", bounds))
+        children = [stock, classic]
+        wrapper = group(ident, node["properties"], children)
+        node.clear()
+        node.update(wrapper)
+        for child in children:
+            on, off = ("block", "none") if child is classic else ("none", "block")
+            child["properties"]["display"] = keyword(off)
+            doc.bind(child["id"] + ".show", child["id"], "display", _sel(_s("jk.welcome"), on, off))
     _nodes(result)["settings-crosshair"]["control"]["maximumValue"] = _s("mp.crosshair_count")
     return result
 

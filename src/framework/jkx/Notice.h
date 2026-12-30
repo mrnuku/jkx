@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #pragma once
+#include "Home.h"
 
 namespace jkx {
 
@@ -11,6 +12,10 @@ inline int ClassicNoticeTitle( const char *gameDir, const char *style, const idD
 	}
 	if ( page ) {
 		const idDict &data = *page;
+		const int	  home = ParseHome( data.GetString( "jedi.variant" ) ).title;
+		if ( home ) {
+			return home;
+		}
 		for ( const char *key : { "jk.load", "jk.bindTitle", "jk.deviceTitle" } ) {
 			const int value = data.GetInt( key );
 			if ( value == 2 || value == 3 ) {

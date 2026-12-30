@@ -132,6 +132,27 @@ static bool Session_ArenaSoloExit( idSessionLocal &session, idUserInterface *gui
 
 static bool Session_ArenaDraftRequest( idSessionLocal &session, idUserInterface *gui, const char *request,
 									   int &modeStep ) {
+	static const char *const verbs[] = { "jkHostMode", "jkBot" };
+	int						 field, option;
+	if ( Session_RetainedValueRequest( request, verbs, 2, field, option ) ) {
+		if ( option < 0 || !gui->State( ).GetBool( "create.draft.numeric" ) ||
+			 gui->State( ).GetBool( "create.extended" ) ) {
+			return true;
+		}
+		if ( field == 0 ) {
+			const bool academy = gui->State( ).GetBool( "create.draft.academy" );
+			modeStep		   = ArenaModeChoices( gui, academy, false, option );
+			return modeStep <= 0 || modeStep == gui->State( ).GetInt( "create.host.mode" );
+		}
+		const int slot = gui->State( ).GetInt( "create.botSlot" );
+		if ( slot >= 1 && slot <= 16 && gui->State( ).GetBool( "create.botOpen" ) && option >= 1 &&
+			 option <= gui->State( ).GetInt( "create.botCount" ) ) {
+			PublishArenaSlots( gui, slot, option );
+			gui->HandleNamedEvent( "jkBotDone" );
+			gui->StateChanged( common->GetPresentationTime( ) );
+		}
+		return true;
+	}
 	if ( !idStr::Icmp( request, "createQuickEscape" ) ) {
 		if ( session.menuSoundWorld && gui->State( ).GetBool( "create.draft" ) &&
 			 gui->State( ).GetBool( "create.draft.academy" ) ) {
@@ -192,7 +213,9 @@ static void Session_StepArenaMode( idSessionLocal &session, idUserInterface *gui
 		const bool			  academy = gui->State( ).GetBool( "create.draft.academy" );
 		const jkx::hostMode_t current = static_cast<jkx::hostMode_t>( gui->State( ).GetInt( "create.host.mode" ) );
 		const jkx::hostMode_t next =
-			jkx::NextHostMode( current, academy, gui->State( ).GetBool( "create.solo" ), hostStep < 0 );
+			hostStep == 45 || hostStep == -45
+				? jkx::NextHostMode( current, academy, gui->State( ).GetBool( "create.solo" ), hostStep < 0 )
+				: static_cast<jkx::hostMode_t>( hostStep );
 		value = jkx::HostGameType( next );
 		gui->SetStateInt( "create.host.filter", static_cast<int>( next ) );
 		gui->SetStateBool( "create.host.outcast", !academy );

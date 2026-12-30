@@ -253,9 +253,18 @@ def check_arena_frames():
             source = source["args"][1]
         if controls[target]["detail"] != index or source != {"state": f"create.draft.quickHint{index}"}:
             raise ValueError(f"Missing Academy description for {target}")
+    for selector, verb, count in (("jk-bot-choice", "jkBot", "create.botCount"),
+                                  ("host-mode", "jkHostMode", "create.jkModeCount"),
+                                  ("solo-mode", "jkHostMode", "create.jkModeCount")):
+        control = controls[selector]
+        if (control["role"], control["action"], control["optionCount"]) != ("choice", verb, {"state": count}):
+            raise ValueError(f"{selector} must use the live arena feeder")
     for slot in range(1, 17):
         target = f"quick-bot{slot}"
-        if (controls[target]["event"] != f"draft{slot}Next" or controls[target]["detail"] != 1 or
+        event = f"jkBotPick{slot}"
+        if (controls[target]["event"] != event or controls[f"host-slot{slot}"]["event"] != event or
+                page["events"][event][0]["else"][0]["values"]["create.botValue"] != {"state": f"create.draft{slot}.index"} or
+                controls[target]["detail"] != 1 or
                 page["events"]["onRightClick::" + target] != [{"op": "call", "event": f"draft{slot}Prev"}] or
                 values[target + ".enabled"] != {"state": f"create.draft{slot}.enabled"} or
                 values[target + "-name.text"] != {"state": f"create.draft{slot}"}):

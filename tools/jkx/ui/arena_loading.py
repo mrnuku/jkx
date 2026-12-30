@@ -25,7 +25,7 @@ def document():
     academy = S("jk.academy")
     unknown = "q4-decl/jk2/controls/unknownmap"
     fallback = sel(academy, "q4-decl/jk3/controls/unknownmap_mp", unknown)
-    shot = ui.picture("shot", unknown, dict(ui.FULL), fit="fill")
+    shot = ui.picture("shot", unknown, dict(ui.FULL), fit="cover")
     doc.bind("shot.image", "shot", "image", sel(op("==", S("jk.shot"), ""), fallback, S("jk.shot")))
 
     def row(name, visible, y, value):
@@ -46,13 +46,14 @@ def document():
     # The server rules end at gametype in Siege. The session publishes
     # only applicable lines, including any blank row before the rule text.
     rows = []
+    spacious = AND(academy, op("<", S("jk.lineCount"), 16))
     for i in range(18):
         y = u(96)
         if i:
             gap = AND(op(">", S("jk.remoteCount"), 0), op("<", S("jk.remoteCount"), i))
-            y = op("+", sel(academy, u(148 + (i - 1) * 18), u(148 + (i - 1) * 16)), sel(gap, u(10), 0))
+            y = op("+", sel(spacious, u(148 + (i - 1) * 18), u(148 + (i - 1) * 16)), sel(gap, u(10), 0))
         rows.append(row(f"line{i}", op(">", S("jk.lineCount"), i), y, S(f"jk.line{i}")))
-    rows.append(row("motd", AND(academy, op("!=", S("jk.motd"), "")), u(425), S("jk.motd")))
+    rows.append(row("motd", AND(academy, op("!=", S("jk.motd"), "")), u(433), S("jk.motd")))
     # MP titles share the same nine ticks and baseline.
     bar = loading_bar(doc, "loading", loading_stage(S("map_loading")), "jk2mp")
     canvas = ui.group("canvas", {**ui.absolute(top=0, width=960, height=720), "left": ui.length(50, "%"),
