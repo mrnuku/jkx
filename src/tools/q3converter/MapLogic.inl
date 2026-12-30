@@ -218,6 +218,61 @@ class logicAudit_t {
 		return "";
 	}
 
+	static bool SpawnCount( const char *value, int &count ) {
+		if ( !*value ) {
+			count = 1;
+			return true;
+		}
+		char *end;
+		errno			  = 0;
+		const long parsed = strtol( value, &end, 10 );
+		if ( errno || value == end || *end || parsed < -1 || parsed > INT_MAX )
+			return false;
+		count = int( parsed );
+		return true;
+	}
+
+	void Spawners( const logicEntity_t &source ) const {
+		const char *gate  = source.Get( "targetname" );
+		const char *alias = source.Get( "NPC_targetname" );
+		bool		seen  = false;
+		for ( int i = first[ source.id ]; i >= 0; i = next[ i ] ) {
+			// A source ID may own several exports. Never borrow an alias or
+			// trigger name from a helper entity to complete this spawner.
+			const logicEntity_t &spawner = out[ i ];
+			const char			*cls	 = spawner.Get( "classname" );
+			if ( !LogicEqual( cls, "combat_actor_spawner" ) && !LogicEqual( cls, "cinematic_actor_spawner" ) )
+				continue;
+			const char *owner = spawner.Get( "name" );
+			if ( seen )
+				Row( source, "spawner", "1", owner, cls, "unresolved", "multiple spawners for one source ID" );
+			seen = true;
+			if ( !*spawner.Get( "def_spawn_actor" ) )
+				Row( source, "def_spawn_actor", source.Get( "NPC_type" ), owner, "", "missing", "no actor definition" );
+			const char *target = spawner.Get( "source_targetname" );
+			if ( !LogicEqual( gate, target ) )
+				Row( source, "source_targetname", gate, owner, target, "missing", "spawner activation name changed" );
+			const char *actor = spawner.Get( "spawn_actor_alias" );
+			if ( !LogicEqual( alias, actor ) )
+				Row( source, "spawn_actor_alias", alias, owner, actor, "missing", "spawned NPC_targetname changed" );
+			const char *start = spawner.Get( "spawn_on_start" );
+			if ( *gate ? ( *start && strcmp( start, "0" ) ) : strcmp( start, "1" ) )
+				Row( source, "spawn_on_start", *gate ? "0" : "1", owner, start, "missing",
+					 "activation differs from SP_NPC_spawner" );
+
+			// Both SP_NPC_spawner implementations default zero to one.
+			// NPC_Spawn never decrements -1, even after a successful spawn.
+			const char *count	= source.Get( "count" );
+			const char *binding = spawner.Get( "spawn_count" );
+			int			expected, actual;
+			if ( !SpawnCount( count, expected ) )
+				Row( source, "spawn_count", count, owner, binding, "unresolved", "invalid source spawn count" );
+			else if ( !SpawnCount( binding, actual ) || actual != ( expected ? expected : 1 ) )
+				Row( source, "spawn_count", expected && *count ? count : "1", owner, binding, "missing",
+					 "spawn count absent or changed" );
+		}
+	}
+
 	void Entity( const logicEntity_t &e ) const {
 		const int	id		= e.id;
 		const char *cls		= e.Get( "classname" );
@@ -275,6 +330,7 @@ class logicAudit_t {
 			}
 		}
 		if ( npc ) {
+			Spawners( e );
 			static const char *const fields[] = { "npc", "scripted_npc" };
 			for ( const char *field : fields ) {
 				if ( !scripted && LogicEqual( field, "scripted_npc" ) )

@@ -2606,20 +2606,26 @@ static bool LinkCampaignRunner( campaignRunContext_t &context, campaignRunners_t
 
 static bool OutcastCreatureMedia( const char *role, bool required );
 
-static bool ReadCreatureFields( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
+// SP_NPC_spawner treats zero as a single use. A triggered spawner with
+// count -1 remains available after each successful activation.
+static bool ReadActorSpawnFields( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
 	bool  found	 = false;
 	float health = 0;
 	float count	 = 0;
 	if ( !entities.Scalar( index, "health", health, found ) || !( health >= 0 && health <= 1000000 ) ||
 		 health != int( health ) || !entities.Scalar( index, "count", count, found ) ||
-		 !( count >= -1 && count <= 65536 ) || count != int( count ) ||
-		 !entities.Scalar( index, "turfrange", runner.actorRadius, found ) ||
-		 !RunnerText( entities, index, "parm1", runner.actorNavParameter, sizeof( runner.actorNavParameter ) ) ) {
+		 !( count >= -1 && count <= 65536 ) || count != int( count ) ) {
 		return false;
 	}
-	runner.actorCount  = int( count );
+	runner.actorCount  = count == 0 ? 1 : int( count );
 	runner.actorHealth = int( health );
 	return true;
+}
+
+static bool ReadCreatureFields( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
+	bool found;
+	return entities.Scalar( index, "turfrange", runner.actorRadius, found ) &&
+		   RunnerText( entities, index, "parm1", runner.actorNavParameter, sizeof( runner.actorNavParameter ) );
 }
 
 static idStr StaticModelPath( const char *member, const idVec3 &scale );
@@ -2799,7 +2805,8 @@ static bool IndexCampaignBeamTargets( const entityView_t &entities, sourceTarget
 }
 
 static bool ReadCampaignSpawner( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
-	return RunnerText( entities, index, "opentarget", runner.actorOpenTarget, sizeof( runner.actorOpenTarget ) ) &&
+	return ReadActorSpawnFields( entities, index, runner ) &&
+		   RunnerText( entities, index, "opentarget", runner.actorOpenTarget, sizeof( runner.actorOpenTarget ) ) &&
 		   RunnerText( entities, index, "target3", runner.actorRemoveTarget, sizeof( runner.actorRemoveTarget ) ) &&
 		   RunnerText( entities, index, "awakescript", runner.actorAwakeScript, sizeof( runner.actorAwakeScript ) ) &&
 		   RunnerText( entities, index, "lostenemyscript", runner.actorLostEnemyScript,
@@ -2822,15 +2829,14 @@ static bool ReadOutcastSpawnerFields( const entityView_t &entities, int index, c
 	return true;
 }
 
-static bool ReadCampaignInfantry( const entityView_t &entities, int index, bool hasRunnerOrigin, float count,
-								  bool stormOfficerAlias, bool swampAlias, const char *duelist,
-								  mapScriptRunner_t &runner ) {
+static bool ReadCampaignInfantry( const entityView_t &entities, int index, bool hasRunnerOrigin, bool stormOfficerAlias,
+								  bool swampAlias, const char *duelist, mapScriptRunner_t &runner ) {
 	bool found;
 	char authored[ 64 ];
 	if ( stormOfficerAlias ) {
 		runner.actorSpawnFlags |= 1;
 	}
-	if ( !hasRunnerOrigin || count != 1 || ( !duelist && ( runner.actorSpawnFlags & 32 ) ) ||
+	if ( !hasRunnerOrigin || ( !duelist && ( runner.actorSpawnFlags & 32 ) ) ||
 		 !RunnerText( entities, index, "NPC_type", authored, sizeof( authored ) ) ||
 		 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
 		 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
@@ -4858,8 +4864,8 @@ campaignStep_t campaignReader_t::ReadInfantry( ) {
 	}
 	// Scripted encounters above keep their own admission and callback contracts.
 	if ( plainInfantry || duelist ) {
-		if ( !ReadCampaignInfantry( scene.entities, index, hasRunnerOrigin, count, stormOfficerAlias, swampAlias,
-									duelist, runner ) ) {
+		if ( !ReadCampaignInfantry( scene.entities, index, hasRunnerOrigin, stormOfficerAlias, swampAlias, duelist,
+									runner ) ) {
 			return STEP_DONE;
 		}
 		scene.runners.entries.Append( runner );
@@ -7104,43 +7110,6 @@ static bool LinkVehicleCallbacks( const entityView_t &entities, int i, campaignR
 	return true;
 }
 
-static bool BindCinematicActorName( const entityView_t &entities, mapScriptRunner_t &runner, uint64_t &work ) {
-	if ( !runner.scriptTargetName[ 0 ] ) {
-		idStr::Copynz( runner.scriptTargetName, runner.targetName, sizeof( runner.scriptTargetName ) );
-	}
-	if ( runner.scriptTargetName[ 0 ] ) {
-		return true;
-	}
-	// Raven permits anonymous members of a cinematic cast. The native spawner
-	// needs an actor alias even for a self-directed spawnscript. Keep the
-	// spawner unnamed and reserve a distinct identity for the spawned actor.
-	// Check references as well as definitions, including later and duplicate keys.
-	const uint64_t charge = uint64_t( entities.PairCount( ) ) + entities.Count( );
-	for ( int suffix = 0; suffix <= entities.PairCount( ); ++suffix ) {
-		if ( charge > work ) {
-			common->Warning( "jkxQ3Convert: Academy entity %d NPC_targetname allocation exceeded work budget",
-							 runner.sourceEntity );
-			return false;
-		}
-		work -= charge;
-		idStr::snPrintf( runner.scriptTargetName, sizeof( runner.scriptTargetName ), "q3_cinematic_actor_%d_%d",
-						 runner.sourceEntity, suffix );
-		bool used = false;
-		for ( int i = 0; i < entities.Count( ) && !used; ++i ) {
-			for ( int j = 0; j < entities.Entity( i )->pairCount; ++j ) {
-				if ( entities.Equal( entities.Pair( i, j )->value, runner.scriptTargetName ) ) {
-					used = true;
-					break;
-				}
-			}
-		}
-		if ( !used ) {
-			return true;
-		}
-	}
-	return false;
-}
-
 struct academySceneContext_t {
 	const entityView_t &entities;
 	assetSet_t		   &assets;
@@ -7402,7 +7371,7 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 	if ( actor.trooper && entities.Equal( *type, "NPC_StormtrooperOfficer" ) ) {
 		runner.actorSpawnFlags |= 1;
 	}
-	if ( !entities.Scalar( i, "delay", runner.actorDelay, found ) ||
+	if ( !ReadActorSpawnFields( entities, i, runner ) || !entities.Scalar( i, "delay", runner.actorDelay, found ) ||
 		 !entities.Scalar( i, "wait", runner.actorWait, found ) || runner.actorDelay < 0 || runner.actorDelay > 600 ||
 		 runner.actorWait < -600 || runner.actorWait > 600 ||
 		 !RunnerText( entities, i, "opentarget", runner.actorOpenTarget, sizeof( runner.actorOpenTarget ) ) ||
@@ -7416,9 +7385,6 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 	runner.checkSpawnFloor	 = cinematic && !( bits & 128 );
 	runner.actorSpawnCombat	 = !cinematic;
 	if ( cinematic ) {
-		if ( !BindCinematicActorName( entities, runner, work ) ) {
-			return false;
-		}
 		const idStr def = actor.binding
 							  ? idStr( actor.binding->set.GetString( "def" ) )
 							  : actor.castLibrary.Definition(

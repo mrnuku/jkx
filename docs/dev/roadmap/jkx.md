@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0 complete, IB1 in qualification, IB2–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0 and IB1 complete, IB2 and IB3 in qualification, IB4–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -114,6 +114,22 @@ supported duelist profiles. The catalog fixture now checks all 13 before
 scene import. Verify the second pass at the next managed refresh. Keep
 named doubles, Ragnos, scripted rocks and walkers distinct during IB5 and
 IB10. Do not assign an unrelated profile to make an entity count match.
+
+IB3 implementation. Campaign version 31 preserves count and health on
+ordinary spawners and leaves anonymous Academy children unnamed. The
+activation name belongs to the gate. Only NPC_targetname supplies the
+child's target and script names. A new activation replaces a pending spawn
+delay. Once accepted, each child owns its retry, chosen profile, alias and
+remaining-use snapshot. Both games consume the use before checking for an
+occupied hull. The last use fires the gate target once and assigns the last
+child its closetarget. An exhausted gate relinquishes its names while it
+waits for blocked siblings. Keep checking captured AFFECT receivers against
+the original spawn ID after removal or replacement.
+
+The native logical pass now checks each spawner independently of helpers
+with the same BSP entity number. Run `tools/tests/jkx_map_logic.py` with
+the built validator for both titles. Check repeated blocked use and saved
+retries with `tools/tests/jkx_spawner_lifecycle.py` at the gameplay gate.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,

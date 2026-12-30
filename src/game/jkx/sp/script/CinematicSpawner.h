@@ -12,6 +12,8 @@ public:
 private:
 	void Event_Activate( idEntity *activator );
 	void Event_SpawnAttempt( const char *selected );
+	void Event_BeginSpawn( const char *selected, int reserved, const char *alias );
+	void FinishSpawn( bool finalUse );
 
 	bool spawned;
 };

@@ -35,11 +35,26 @@ Rows overlap. In particular `scripted_npc` is a subset of `npc`,
 `unmapped_program` checks inventory availability for missing scripted
 entities and `unmapped_affect` checks their literal receiver references.
 
+For both SP titles the validator also checks each generated combat or
+cinematic actor spawner against its own source NPC. These checks emit
+issue rows only. A matching `npc` row retains its original meaning even
+when the spawner loses a field. Direct actors and helper entities sharing
+a source ID do not supply a spawner's missing fields.
+
+| Issue field | Retail expectation |
+|---|---|
+| `source_targetname` | `targetname` names the spawner for activation. |
+| `spawn_actor_alias` | `NPC_targetname` names the child, independently of the spawner. |
+| `spawn_on_start` | Unnamed spawners start automatically. Named ones wait for use. |
+| `spawn_count` | Missing or zero retail `count` means one. Preserve finite repeats and unlimited `-1`. |
+| `def_spawn_actor` | Each spawner needs a nonempty actor definition. |
+| `spawner` | Review additional spawners with the same source ID. Separate sources may share an alias. |
+
 - `matched` means the specific static check succeeded. An NPC identity
   match does not assert that every callback ran or that the right actor
   was present on a particular frame.
-- `missing` flags a broken generated callback reference or a lost NPC
-  parameter. `unsupported` means a program exists without a recognized
+- `missing` flags a broken generated callback reference, a lost NPC
+  parameter or a spawner mismatch. `unsupported` means a program exists without a recognized
   executable slot. `external` means the supplied inventory lacks that program.
 - `builtin` and `excluded` distinguish native behavior or player aliases
   and known temporary entities. `unresolved` requires review. The traversal

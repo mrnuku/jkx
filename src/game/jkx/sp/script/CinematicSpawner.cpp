@@ -8,6 +8,7 @@
 #include "../../../vehicle/VehicleStatic.h"
 #include "CinematicSpawner.h"
 #include "../../common/script/BehaviorFields.h"
+#include "../../script/Association.h"
 #include "../../GameTitle.h"
 #include "../../ai/NPC.h"
 #include "../../movement/HullClearance.inl"
@@ -15,10 +16,12 @@
 #include "../ai/Reinforcements.h"
 
 const idEventDef EV_NPCSpawnAttempt( "<jkxNPCSpawnAttempt>", "s" );
+const idEventDef EV_NPCBeginSpawn( "<jkxNPCBeginSpawn>", "sds" );
 
 CLASS_DECLARATION( idTarget, jkxCinematicSpawner )
 EVENT( EV_Activate, jkxCinematicSpawner::Event_Activate )
 EVENT( EV_NPCSpawnAttempt, jkxCinematicSpawner::Event_SpawnAttempt )
+EVENT( EV_NPCBeginSpawn, jkxCinematicSpawner::Event_BeginSpawn )
 END_CLASS
 
 static jkx::gameTitle_t SpawnTitle( const idDict &args, const idDict *definition );
@@ -150,8 +153,7 @@ static jkx::gameTitle_t SpawnTitle( const idDict &args, const idDict *definition
 }
 
 void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
-	if ( spawned || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
-		 EventIsPosted( &EV_NPCSpawnAttempt ) ) {
+	if ( spawned || !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const float delay = spawnArgs.GetFloat( "delay" );
@@ -160,6 +162,9 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 		gameLocal.Warning( "JKX actor spawner '%s' has invalid timing", GetName( ) );
 		return;
 	}
+	// NPC_Spawn replaces the spawner's nextthink. Each NPC already waiting
+	// in NPC_Begin has its own retry deadline and must not be cancelled.
+	CancelEvents( &EV_NPCSpawnAttempt );
 	if ( !spawnArgs.GetBool( "spawn_on_start" ) && delay > 0 ) {
 		const idDict *definition = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_spawn_actor" ), false );
 		const jkx::gameVariant_t variant =
@@ -174,15 +179,33 @@ void jkxCinematicSpawner::Event_Activate( idEntity *activator ) {
 }
 
 void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
-	if ( spawned || gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
+	const idStr alias = spawnArgs.GetString( "spawn_actor_alias" );
+	Event_BeginSpawn( selected, 0, alias.c_str( ) );
+}
+
+void jkxCinematicSpawner::FinishSpawn( bool finalUse ) {
+	if ( finalUse ) {
+		const char *target = spawnArgs.GetString( "source_spawn_target" );
+		if ( *target ) {
+			ActivateNamedTargets( target, GetName( ), this );
+		}
+	}
+	// Retain the native event owner while any earlier actor is blocked.
+	if ( spawned && !EventIsPosted( &EV_NPCBeginSpawn ) ) {
+		PostEventMS( &EV_Remove, 0 );
+	}
+}
+
+void jkxCinematicSpawner::Event_BeginSpawn( const char *selected, int reserved, const char *alias ) {
+	if ( ( spawned && !reserved ) || !gameLocal.world || gameLocal.isMultiplayer ||
+		 gameLocal.gameTitle == jkx::TITLE_UNSET ) {
 		return;
 	}
 	const char *actorDef	= spawnArgs.GetString( "def_spawn_actor" );
-	const char *alias		= spawnArgs.GetString( "spawn_actor_alias" );
 	const char *callback	= spawnArgs.GetString( "spawn_function" );
 	const bool	combatSpawn = spawnArgs.GetBool( "combat_spawn" );
-	if ( actorDef[ 0 ] == '\0' || ( !combatSpawn && alias[ 0 ] == '\0' ) ) {
-		gameLocal.Warning( "JKX actor spawner '%s' lacks an actor definition or required alias", GetName( ) );
+	if ( actorDef[ 0 ] == '\0' ) {
+		gameLocal.Warning( "JKX actor spawner '%s' lacks an actor definition", GetName( ) );
 		return;
 	}
 	if ( spawnArgs.GetBool( "spawn_patrol" ) && ( !combatSpawn || callback[ 0 ] == '\0' ) ) {
@@ -292,8 +315,9 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	}
 	// Both NPC_Spawn paths reserve closetarget for the last actor. An
 	// unlimited spawner never exhausts its uses or replaces NPC_target.
-	const int	remaining	= spawnArgs.GetInt( "spawn_count", "1" );
-	const bool	last		= remaining != -1 && remaining <= 1;
+	const int	count		= spawnArgs.GetInt( "spawn_count", "1" );
+	const int	remaining	= reserved ? reserved : ( count ? count : 1 );
+	const bool	last		= spawnArgs.GetBool( "spawn_on_start" ) || ( remaining != -1 && remaining <= 1 );
 	const char *closeTarget = spawnArgs.GetString( "source_close_target" );
 	const char *deathTarget = last && *closeTarget ? closeTarget : spawnArgs.GetString( "source_death_target" );
 	if ( *deathTarget ) {
@@ -309,13 +333,10 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		}
 		args.Set( "q3_source_entity", spawnArgs.GetString( "q3_source_entity" ) );
 	}
-	if ( alias[ 0 ] != '\0' ) {
-		args.Set( "source_script_targetname", alias );
-		args.Set( "source_targetname", alias );
-	}
-	if ( !combatSpawn && alias[ 0 ] == '\0' ) {
-		args.Set( "source_targetname", spawnArgs.GetString( "source_targetname" ) );
-	}
+	// Both games assign NPC_targetname to both actor names, even when
+	// absent. Neither the spawner's targetname nor its script alias follows.
+	args.Set( "source_script_targetname", alias );
+	args.Set( "source_targetname", alias );
 	// Each spawned actor owns its playback clock and ICARUS move task.
 	for ( const idKeyValue *clip = spawnArgs.MatchPrefix( "roff_" ); clip;
 		  clip					 = spawnArgs.MatchPrefix( "roff_", clip ) ) {
@@ -329,6 +350,23 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 			args.Set( key, parameter->GetValue( ) );
 		}
 	}
+	// NPC_Spawn_Go consumes a use before NPC_Begin checks the hull. The
+	// reserved count preserves each actor's closetarget through saved retries.
+	const bool finalUse = !reserved && last;
+	if ( finalUse ) {
+		spawned = true;
+		// Retire the gate before registering the actor. A later free of this
+		// event owner must not erase a replacement using the same alias.
+		jkx::ReleaseScriptAlias( *this );
+		spawnArgs.Delete( "scriptOriginalAlias" );
+		spawnArgs.Delete( "source_script_targetname" );
+		spawnArgs.Delete( "source_targetname" );
+		// Academy's look-target lookup can also address NPC_targetname on
+		// unspent spawners. Only the pending actors still own it now.
+		spawnArgs.Delete( "spawn_actor_alias" );
+	} else if ( !reserved && remaining > 1 ) {
+		spawnArgs.SetInt( "spawn_count", remaining - 1 );
+	}
 	// Earlier cinematic exports lacked the NOTSOLID bit. Their presentation
 	// spawners keep the original activation order until re-exported with flags.
 	const bool checkBody = combatSpawn || authored || spawnArgs.FindKey( "spawnflags" );
@@ -340,15 +378,15 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		}
 		if ( jkx::SpawnOccupied( *this, bounds.Translate( feet ), this ) ) {
 			const int retry = jkx::SpawnRetryTime( spawnArgs.GetFloat( "wait" ) );
+			if ( retry >= 0 ) {
+				PostEventMS( &EV_NPCBeginSpawn, retry, args.GetString( "classname" ), remaining, alias );
+			}
+			FinishSpawn( finalUse );
 			if ( retry < 0 ) {
-				spawned = true;
-				PostEventMS( &EV_Remove, 100 );
 				const char *failure = spawnArgs.GetString( "source_target3" );
 				if ( *failure ) {
 					ActivateNamedTargets( failure, GetName( ), this );
 				}
-			} else {
-				PostEventMS( &EV_NPCSpawnAttempt, retry, args.GetString( "classname" ) );
 			}
 			return;
 		}
@@ -371,6 +409,7 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		if ( actor != NULL ) {
 			actor->PostEventMS( &EV_Remove, 0 );
 		}
+		FinishSpawn( false );
 		return;
 	}
 	if ( flags & 64 ) {
@@ -378,22 +417,11 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		physics->SetContents( 0 );
 		physics->SetClipMask( physics->GetClipMask( ) & ~CONTENTS_BODY );
 	}
-	spawned = last;
-	if ( spawned ) {
-		// Commit the original spawn first. Retries and restored events share
-		// this latch. A repeatable spawner retains spawn_count on its last use.
-		if ( combatSpawn && spawnArgs.GetInt( "reinforcement_count" ) > 0 && !spawnArgs.FindKey( "spawn_count" ) &&
-			 !function && !*alias && !( flags & ( 32 | 64 | 128 ) ) && actor->IsType( jkxNPC::Type ) ) {
-			jkx::SpawnReinforcements( *this, *actor );
-		}
-		spawnArgs.Delete( "source_targetname" );
-		const char *target = spawnArgs.GetString( "source_spawn_target" );
-		if ( *target ) {
-			ActivateNamedTargets( target, GetName( ), this );
-		}
-	} else if ( remaining > 1 ) {
-		spawnArgs.SetInt( "spawn_count", remaining - 1 );
+	if ( last && combatSpawn && spawnArgs.GetInt( "reinforcement_count" ) > 0 && !spawnArgs.FindKey( "spawn_count" ) &&
+		 !function && !*alias && !( flags & ( 32 | 64 | 128 ) ) && actor->IsType( jkxNPC::Type ) ) {
+		jkx::SpawnReinforcements( *this, *actor );
 	}
+	FinishSpawn( finalUse );
 	if ( function != NULL ) {
 		RunTargetScript( function, actor, callback, *this );
 	}
