@@ -479,18 +479,21 @@ void jkxClassicMatchHud::DrawBeforeZoomMP( idPlayer &view ) {
 }
 
 static void DrawWarmupMP( int seconds ) {
+	// The host can still be choosing a bot when the countdown starts.
+	// Keep the whole announcement below ingame_addbot (y = 40..168).
+	const float			   offset = jkx::BotMenuActiveMP( ) ? 128.f : 0.f;
 	const rvDuelGameState *duel = MatchDuelMP( );
 	if ( duel ) {
 		const idStr title = DuelTitleMP( *duel );
 		if ( !title.IsEmpty( ) ) {
-			MatchLineMP( title, 60, .6f );
+			MatchLineMP( title, 60 + offset, .6f );
 		}
 	} else {
-		MatchLineMP( gameLocal.mpGame.GetLongGametypeName( gameLocal.serverInfo.GetString( "si_gameType" ) ), 90,
-					 1.5f );
+		MatchLineMP( gameLocal.mpGame.GetLongGametypeName( gameLocal.serverInfo.GetString( "si_gameType" ) ),
+					 90 + offset, 1.5f );
 	}
 	const char *label = MatchLabelMP( "STARTS_IN", MatchAcademyMP( ) ? "#str_91205201" : "#str_90000628" );
-	MatchLineMP( va( "%s: %d", label, seconds ), 125, jkx::WarmupScaleMP( seconds ) );
+	MatchLineMP( va( "%s: %d", label, seconds ), 125 + offset, jkx::WarmupScaleMP( seconds ) );
 }
 
 // A retained page can outlive the local client, a scoreboard and a map.
@@ -720,6 +723,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			notices->SetStateInt( key, 0 );
 	}
 	if ( state == WARMUP && !following ) {
+		const float waitingY = jkx::BotMenuActiveMP( ) ? 188.f : ( MatchAcademyMP( ) ? 60.f : 24.f );
 		if ( outcastWarmup ) {
 			const int end		= match->GetNextMPGameStateTime( );
 			const int remaining = jkx::WarmupSecondsJK2MP( gameLocal.time, end );
@@ -731,14 +735,13 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				}
 			}
 			if ( !end ) {
-				MatchLineMP( MatchLabelMP( "WAITING_FOR_PLAYERS", "#str_41318" ), 24 );
+				MatchLineMP( MatchLabelMP( "WAITING_FOR_PLAYERS", "#str_41318" ), waitingY );
 			} else if ( remaining ) {
 				DrawWarmupMP( remaining );
 			}
 		} else {
 			const char *status = hud.GetStateString( "oq4_warmup_status" );
-			MatchLineMP( *status ? status : MatchLabelMP( "WAITING_FOR_PLAYERS", "#str_41318" ),
-						 MatchAcademyMP( ) ? 60 : 24 );
+			MatchLineMP( *status ? status : MatchLabelMP( "WAITING_FOR_PLAYERS", "#str_41318" ), waitingY );
 			if ( notices )
 				MatchRowMP( *notices, "ready", hud.GetStateString( "readytext" ), colorWhite, 440 );
 		}

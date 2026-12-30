@@ -8,6 +8,7 @@ void ResetCommunicationsMP( );
 void CancelCommunicationsMP( );
 void UpdateTeamOrdersMP( );
 void DrawCommunicationsMP( );
+bool BotMenuActiveMP( );
 bool OpenSiegeRoundJK3MP( const char *message );
 bool SiegePanelActiveJK3MP( );
 

@@ -5,6 +5,10 @@
 #include "../jk2mp/Orders.inl"
 #include "../jk3mp/hud/VoiceMenu.inl"
 
+bool jkx::BotMenuActiveMP( ) {
+	return ui_voiceMenu.GetBool( ) && botPicking;
+}
+
 bool jkx::SiegePanelActiveJK3MP( ) {
 	return ui_voiceMenu.GetBool( ) && siegeDocument && ( siegePicking || siegeRound );
 }
@@ -71,7 +75,7 @@ void jkx::DrawCommunicationsMP( ) {
 		} else {
 			CloseVoiceJK3MP( );
 		}
-	} else if ( ui_voiceMenu.GetBool( ) && botPicking ) {
+	} else if ( BotMenuActiveMP( ) ) {
 		DrawBotMenuMP( );
 	} else if ( ui_voiceMenu.GetBool( ) && siegePicking ) {
 		const idDict *page = SiegePageJK3MP( );

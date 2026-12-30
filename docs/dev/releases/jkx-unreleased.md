@@ -2,6 +2,7 @@
 
 ## Classic main menus
 
+- Multiplayer warmup messages move below the Add Bot panel while it is open.
 - Academy’s saber reward screen gives the current and new style labels enough room on widescreen displays.
 
 - Controls now leaves room for both keyboard and controller assignments on the Jump and Crouch rows in both games.
