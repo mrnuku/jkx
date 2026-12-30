@@ -877,12 +877,19 @@ void jkxNPC::Spawn( ) {
 			fl.noknockback = true;
 		}
 		jkx::PrecacheNPCWeapons( spawnArgs, variant );
-		if ( spawnArgs.GetBool( "reinforcement_extra" ) && !spawnArgs.GetBool( "weapon_none" ) ) {
-			// Replace the inherited rifle before the first visible frame.
-			EnsureWeaponAttachment( jkxWeaponFire::AttackName( jkxWeaponFire::Equipped( *this ) ) );
+		// idActor has already attached the default E-11 before NPC_SetWeapons
+		// chooses a Rodian's disruptor, a Weequay's bowcaster or a flag override.
+		const jkx::weapon_t equipped = jkxWeaponFire::Equipped( *this );
+		const bool outcastLoadout	 = variant == jkx::gameVariant_t::JK2SP && spawnArgs.FindKey( "def_attack_e11" ) &&
+									   equipped != jkx::weapon_t::WP_BLASTER;
+		if ( outcastLoadout && ( equipped == jkx::weapon_t::WP_NONE || equipped == jkx::weapon_t::WP_MELEE ) ) {
+			// A Gran boxer keeps its melee inventory without a visible rifle.
+			RemoveGunAttachments( );
+		} else if ( ( outcastLoadout || spawnArgs.GetBool( "reinforcement_extra" ) ) &&
+					equipped != jkx::weapon_t::WP_NONE ) {
+			EnsureWeaponAttachment( jkxWeaponFire::AttackName( equipped ) );
 		}
-		if ( variant == jkx::gameVariant_t::JK3SP &&
-			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_BLASTER_PISTOL ) {
+		if ( variant == jkx::gameVariant_t::JK3SP && equipped == jkx::weapon_t::WP_BLASTER_PISTOL ) {
 			MountPistolsJK3( );
 		}
 	}

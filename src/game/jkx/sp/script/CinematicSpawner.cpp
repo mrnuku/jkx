@@ -213,9 +213,6 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 			return;
 		}
 	}
-	if ( spawnArgs.FindKey( "title" ) ) {
-		args.Set( "title", jkx::GameTitleName( actorTitle ) );
-	}
 	if ( authored || flags ) {
 		args.SetInt( "spawnflags", flags );
 	}
@@ -228,14 +225,27 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 		args.Set( "classname", selected );
 	} else if ( variants > 0 ) {
 		const int choice = spawnArgs.GetInt( "spawn_choice" );
-		args.Set( "classname",
-				  va( "%s_%d", actorDef,
-					  choice > 0 && choice <= variants ? choice : gameLocal.random.RandomInt( variants ) + 1 ) );
+		if ( choice < 1 || choice > variants ) {
+			gameLocal.Warning( "JKX actor spawner '%s' has invalid choice %d for '%s'", GetName( ), choice, actorDef );
+			return;
+		}
+		args.Set( "classname", va( "%s_%d", actorDef, choice ) );
 	} else {
 		args.Set( "classname", actorDef );
 	}
+	const bool groupTitle = variants > 0 && definition->FindKey( "title" );
 	if ( variants > 0 ) {
+		// The numbered alias inherits its NPC profile, not the spawner group.
+		// Preserve the group's title when the profile has no explicit override.
 		definition = gameLocal.FindEntityDefDict( args.GetString( "classname" ), false );
+		if ( !definition ) {
+			gameLocal.Warning( "JKX actor spawner '%s' cannot resolve variant '%s'", GetName( ),
+							   args.GetString( "classname" ) );
+			return;
+		}
+	}
+	if ( spawnArgs.FindKey( "title" ) || ( groupTitle && !definition->FindKey( "title" ) ) ) {
+		args.Set( "title", jkx::GameTitleName( actorTitle ) );
 	}
 	if ( variant == jkx::gameVariant_t::JK2SP ) {
 		jkx::CopySpawnerFullName( args, spawnArgs, definition );

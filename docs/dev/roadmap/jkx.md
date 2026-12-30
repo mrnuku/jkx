@@ -83,6 +83,24 @@ handoff on existing loose data. IB1 remains open for cold and cached travel
 on refreshed banks along both chains above, including transfer state,
 Academy selection and failure paths. Reuse the IB0 baseline until IB10.
 
+IB2 first profile pass. The IB0 rows include 155 unmatched scripted Outcast
+stormtroopers. Triggered squads rejected officer and weapon flags before
+profile selection. They now follow the same retail priority as ordinary
+troopers. The importer adds 13 profiles across Rodian, Weequay, prisoner,
+Gran and Trandoshan families. Numbered variants retain the spawner's choice
+and title. Outcast actors resolve their weapon attachment at spawn.
+
+Academy now recognizes Tusken, Noghri, mercenary, alien infantry, elder,
+civilian and named roles including ordinary Rosh. Keep SP-only recognition
+separate from arena selection. Release builds and native RBSP and Raven
+text fixtures passed profile overrides, weapon priorities, randomized group
+selection and generic Rancor recognition. These checks cover import decisions.
+Re-export with campaign version 30, verify the generated actor declarations,
+equipment and four priority maps, then compare remaining IDs with IB0.
+Review unsupported Imperial and worker profiles, named or cinematic doubles,
+Ragnos, scripted rocks and walkers individually. Do not assign an unrelated
+profile to make an entity count match.
+
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
 linked map script, reusable script inventory and relevant declarations.

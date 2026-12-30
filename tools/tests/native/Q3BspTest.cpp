@@ -15,6 +15,7 @@
 #include "src/tools/q3converter/Q3Map.h"
 #include "src/tools/q3converter/Q3Encounter.h"
 #include "src/tools/q3converter/Q3ArenaNPC.h"
+#include "src/tools/q3converter/Q3OutcastHumanoids.h"
 #include "src/tools/q3converter/Q3GestureSound.h"
 #include "src/tools/q3converter/Q3AnimationFire.h"
 #include "src/game/jkx/jk3sp/ai/StudentColor.h"
@@ -778,6 +779,36 @@ static idList<unsigned char> EntityFixture( const char *text, int length ) {
 }
 
 static void TestDuelistSpawners( ) {
+	{
+		static const char	  text[] = R"map({ classname worldspawn }
+{ classname NPC_Rodian spawnflags 17 }
+{ classname NPC_Rodian spawnflags 1 NPC_type GranBoxer }
+{ classname NPC_Gran spawnflags 3 }
+{ classname NPC_Gran spawnflags 16 }
+{ classname NPC_Weequay }
+{ classname NPC_Prisoner }
+{ classname NPC_Trandoshan }
+{ classname NPC_spawner NPC_type Weequay4 }
+{ classname NPC_spawner NPC_type unknown }
+{ classname NPC_Weequay NPC_type unavailable }
+)map";
+		idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
+		bspView_t			  bsp;
+		entityView_t		  entities;
+		const char			 *expected[] = {
+			NULL,		  "rodian2",  "granboxer", "granshooter", "gran_pair", "weequay_group", "prisoner_pair",
+			"trandoshan", "weequay4", NULL,		   NULL };
+		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) &&
+				   entities.Count( ) == int( sizeof( expected ) / sizeof( expected[ 0 ] ) ),
+			   "Outcast humanoid BSP fixture" );
+		for ( int i = 1; i < entities.Count( ); ++i ) {
+			bool		unsupported;
+			const char *role = OutcastHumanoidSpawner( entities, i, *entities.Find( i, "classname" ), unsupported );
+			Check( unsupported == ( i == 10 ) && ( expected[ i ] ? role && !strcmp( role, expected[ i ] ) : !role ),
+				   "Outcast named and generic humanoid selection" );
+		}
+	}
+
 	const struct studentFixture_t {
 		const char *family;
 		int			count;
@@ -983,14 +1014,15 @@ static void TestArenaInfantry( ) {
 { classname NPC_Monster_Sand_Creature spawnflags 1 }
 { classname NPC_Monster_Sand_Creature }
 { classname NPC_Monster_Wampa }
+{ classname NPC_spawner NPC_type Rancor spawnflags 6160 }
 )map";
 		idList<unsigned char> data		= EntityFixture( aliases, sizeof( aliases ) );
 		bspView_t			  source;
 		entityView_t		  actors;
 		Check( source.Open( data.Ptr( ), data.Num( ) ) && actors.Open( source ), "creature fixture" );
 		const char *expected[] = { "minemonster",		 "glider",		  "mutant_rancor", "mutant_rancor",
-								   "sand_creature_fast", "sand_creature", "wampa" };
-		for ( int i = 1; i <= 7; ++i ) {
+								   "sand_creature_fast", "sand_creature", "wampa",		   "rancor" };
+		for ( int i = 1; i <= 8; ++i ) {
 			const arenaNPC_t profile = AcademySpecialist( actors, i, *actors.Find( i, "classname" ), false );
 			Check( profile.role && CampaignBeast( profile.role ) &&
 					   ArenaDroidMatches( profile.role, expected[ i - 1 ] ),

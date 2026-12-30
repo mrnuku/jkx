@@ -25,7 +25,31 @@ void TestNPCProfile( ) {
 					   !idStr::Cmp( AcademyInfantryProfile( spawner, 2, "" ), "hazardtrooperconcussion" ),
 				   "hazard priority" );
 		}
+		if ( !idStr::Cmp( spawner.classname, "NPC_Human_Merc" ) ) {
+			Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 15, "Noghri", true ), "noghri" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 15, "", true ), "human_merc_key" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 15, "" ), "human_merc_bow" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 14, "" ), "human_merc_rep" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 12, "" ), "human_merc_flc" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 2056, "" ), "human_merc_cnc" ),
+				   "Academy mercenary profile, key and weapon precedence" );
+		}
+		if ( !idStr::Cmp( spawner.classname, "NPC_Tusken" ) ) {
+			Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 3, "" ), "tuskensniper" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 2, "" ), "tusken" ),
+				   "Academy Tusken sniper flag" );
+		}
+		if ( !idStr::Cmp( spawner.classname, "NPC_Gran" ) ) {
+			Check( !idStr::Cmp( AcademyInfantryProfile( spawner, 3, "" ), "granshooter" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 2, "" ), "granboxer" ) &&
+					   !idStr::Cmp( AcademyInfantryProfile( spawner, 16, "" ), "gran_pair" ),
+				   "Academy Gran shooter priority and spawner draw" );
+		}
 	}
+	Check( !idStr::Cmp( NamedAcademyInfantry( "Human_Merc" ), "human_merc" ) &&
+			   !idStr::Cmp( NamedAcademyInfantry( "Weequay4" ), "weequay4" ) && !NamedAcademyInfantry( "gran_pair" ) &&
+			   !NamedAcademyInfantry( "weequay_group" ),
+		   "Academy NPC_spawner accepts authored types only" );
 	idDict profile;
 	idStr  out;
 	idDict spawner;

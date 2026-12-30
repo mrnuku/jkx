@@ -61,6 +61,7 @@
 #include "Q3ArenaNPC.h"
 #include "Q3GestureSound.h"
 #include "Q3NPCProfile.h"
+#include "Q3OutcastHumanoids.h"
 #include "Q3Loading.h"
 #include "Q3PickupText.h"
 #include "../../idlib/LangDict.h"
@@ -2805,8 +2806,8 @@ static bool ReadCampaignSpawner( const entityView_t &entities, int index, mapScr
 					   sizeof( runner.actorLostEnemyScript ) );
 }
 
-static bool ReadCampaignCreature( const entityView_t &entities, int index, const char *creature,
-								  mapScriptRunner_t &runner ) {
+static bool ReadOutcastSpawnerFields( const entityView_t &entities, int index, const char *definition,
+									  mapScriptRunner_t &runner ) {
 	bool found;
 	if ( !ReadCreatureFields( entities, index, runner ) ||
 		 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
@@ -2814,7 +2815,7 @@ static bool ReadCampaignCreature( const entityView_t &entities, int index, const
 		 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 		return false;
 	}
-	idStr::Copynz( runner.actorSpawnDef, creature, sizeof( runner.actorSpawnDef ) );
+	idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
 	runner.actorSpawnCombat	 = true;
 	runner.actorSpawnOnStart = !runner.targetName[ 0 ];
 	runner.excludedSkills	 = ( runner.actorSpawnFlags >> 8 ) & 7;
@@ -2893,11 +2894,14 @@ static bool ReadCampaignSquad( const entityView_t &entities, int index, bool imp
 	constexpr int difficultyMask = 7 << 8;
 	const bool	  supplyKey		 = imperial && keyMessage && entities.Equal( *keyMessage, "goodie" );
 	const bool	  blasterOfficer = imperial && ( flags & 1 );
-	const char	 *role			 = !imperial		? "stormtrooper"
-								   : supplyKey		? "post_booth_officer"
-								   : blasterOfficer ? "base_security_officer"
-													: "default_imperial";
-	if ( !haveGuardAssets || !hasRunnerOrigin || ( flags & ~( difficultyMask | ( imperial ? 1 : 0 ) ) ) ||
+	// A trigger changes when the squad appears, not the class or weapon
+	// chosen by SP_NPC_Stormtrooper. DROPTOFLOOR and CINEMATIC also occur
+	// alongside the four low equipment bits on retail spawners.
+	const idStr role = imperial ? idStr( supplyKey		  ? "post_booth_officer"
+										 : blasterOfficer ? "base_security_officer"
+														  : "default_imperial" )
+								: idStr( "outcast_" ) + StormProfile( flags );
+	if ( !haveGuardAssets || !hasRunnerOrigin || ( imperial && ( flags & ~( difficultyMask | 1 ) ) ) ||
 		 ( imperial && fileSystem->ReadFile( va( "def/%s.def", supplyKey		? "post_booth"
 															   : blasterOfficer ? "base_security"
 																				: "default_imperial" ),
@@ -4513,6 +4517,7 @@ struct campaignReader_t {
 	bool				  swampAlias		  = false;
 
 	const char *duelist		  = NULL;
+	const char *humanoid	  = NULL;
 	bool		plainInfantry = false;
 
 	campaignStep_t ClassifyTargets( );
@@ -4747,6 +4752,7 @@ void campaignReader_t::ClassifyActors( ) {
 
 campaignStep_t campaignReader_t::Admit( ) {
 	duelist		  = NULL;
+	humanoid	  = NULL;
 	plainInfantry = false;
 	if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
 		 !generatorModel && !breakableGenerator && !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor &&
@@ -4761,8 +4767,16 @@ campaignStep_t campaignReader_t::Admit( ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
 			duelist = DuelistSpawner( scene.entities, index, *classname, false, false ).role;
+			if ( !duelist ) {
+				bool unsupported;
+				humanoid = OutcastHumanoidSpawner( scene.entities, index, *classname, unsupported );
+				if ( unsupported ) {
+					common->Warning( "jkxQ3Convert: unsupported Outcast humanoid profile or flags on source entity %d",
+									 index );
+				}
+			}
 		}
-		if ( !plainInfantry && !duelist ) {
+		if ( !plainInfantry && !duelist && !humanoid ) {
 			return STEP_DONE;
 		}
 	}
@@ -4822,8 +4836,9 @@ campaignStep_t campaignReader_t::ReadFields( ) {
 }
 
 campaignStep_t campaignReader_t::ReadInfantry( ) {
-	if ( creature ) {
-		if ( !hasRunnerOrigin || !ReadCampaignCreature( scene.entities, index, creature, runner ) ) {
+	if ( creature || humanoid ) {
+		const idStr definition = humanoid ? idStr( "outcast_" ) + humanoid : idStr( creature );
+		if ( !hasRunnerOrigin || !ReadOutcastSpawnerFields( scene.entities, index, definition, runner ) ) {
 			return STEP_ERROR;
 		}
 		scene.runners.entries.Append( runner );
@@ -7329,7 +7344,8 @@ static bool ReadAcademyInfantry( const entityView_t &entities, mapScriptRunner_t
 	if ( trooper->authored && !RunnerText( entities, i, "NPC_type", authored, sizeof( authored ) ) ) {
 		return false;
 	}
-	const char *profile = AcademyInfantryProfile( *trooper, runner.actorSpawnFlags, authored );
+	const char *profile =
+		AcademyInfantryProfile( *trooper, runner.actorSpawnFlags, authored, entities.Find( i, "message" ) != NULL );
 	if ( !profile ) {
 		common->Warning( "jkxQ3Convert: unsupported Academy infantry NPC_type %s on entity %d", authored, i );
 		return true;
@@ -7366,8 +7382,7 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 	}
 	const int  bits		 = found ? int( flags ) : 0;
 	const bool cinematic = actor.cast && ( bits & 32 );
-	if ( !cinematic && !actor.howler && !actor.trooper && !actor.specialist.role &&
-		 !( actor.rosh && ( bits & ~( 2048 | 4096 ) ) == 2 ) ) {
+	if ( !cinematic && !actor.howler && !actor.trooper && !actor.specialist.role && !actor.rosh ) {
 		return true;
 	}
 	runner.actorSpawnFlags = bits;
@@ -7412,9 +7427,12 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 			return true;
 		}
 	} else {
+		// SP_NPC_Rosh_Penin: DARKSIDE already took the specialist branch.
+		// NOFORCE selects the untrained companion independently of the other spawner flags.
 		const char *definition = actor.howler	 ? ( bits & 32 ? "academy_howler_cinematic" : "academy_howler" )
 								 : actor.cultist ? "academy_cultist_saber"
-												 : "rosh_penin_noforce";
+								 : bits & 2		 ? "rosh_penin_noforce"
+												 : "academy_rosh_penin";
 		idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
 	}
 	if ( !BindActorBehaviors( assets, entities, i, runner, scene, work, campaign ) ) {
@@ -7839,7 +7857,14 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool cast	  = castBindings[ i ] || AcademyCastRole( entities, *type, 0, castLibrary.HasEnsemble( ) );
 		const bool howler = entities.Equal( *type, "NPC_Monster_Howler" );
 		const academyInfantry_t *trooper = multiplayer ? NULL : AcademyInfantrySpawner( entities, *type );
-		const arenaNPC_t specialist		 = multiplayer ? arenaNPC_t{ } : AcademySpecialist( entities, i, *type, false );
+		arenaNPC_t specialist			 = multiplayer ? arenaNPC_t{ } : AcademySpecialist( entities, i, *type, false );
+		if ( !multiplayer && !specialist.role && entities.Equal( *type, "NPC_spawner" ) ) {
+			char authored[ 128 ] = { };
+			if ( !RunnerText( entities, i, "NPC_type", authored, sizeof( authored ) ) ) {
+				return false;
+			}
+			specialist.role = NamedAcademyInfantry( authored );
+		}
 		const bool		 cultist		 = specialist.role && entities.Equal( *type, "NPC_Cultist_Saber" );
 		bool			 hurtToggle;
 		if ( !ReadAcademyHurtToggle( entities, i, type, multiplayer, hurtToggle ) ) {
@@ -11806,8 +11831,8 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 						 !idStr::Icmp( actor, "shadowtrooper" );
 	idDict	   steps;
 	idDict	   paths;
-	if ( !ReadJK2AnimationSounds( base, actor, armored ? "clank" : "boot", steps ) ||
-		 !ReadJK2GameplayClips( stem, paths ) ) {
+	const char *cue = armored ? "clank" : !idStr::Icmp( actor, "prisoner" ) ? "step" : "boot";
+	if ( !ReadJK2AnimationSounds( base, actor, cue, steps ) || !ReadJK2GameplayClips( stem, paths ) ) {
 		return false;
 	}
 	idLexer model( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
@@ -11831,7 +11856,7 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 				return false;
 			}
 			// BeginWeaponCharge needs the interruptible thermal throw. Append after existing combat clips.
-			if ( armored && updated.Find( "\nanim BOTH_ATTACK10 ", false ) < 0 ) {
+			if ( ( armored || !idStr::Icmp( actor, "gran" ) ) && updated.Find( "\nanim BOTH_ATTACK10 ", false ) < 0 ) {
 				const char *pose = paths.GetString( "BOTH_ATTACK10" );
 				if ( !*pose || fileSystem->ReadFile( pose, NULL ) <= 0 ) {
 					common->Warning( "jkxQ3Convert: missing BOTH_ATTACK10 for %s", stem );
@@ -11935,7 +11960,7 @@ static void ExportJK2Footsteps( const char *base, bool splash ) {
 	if ( !OpenSources( base, assets ) ) {
 		return;
 	}
-	const char *const cues[] = { "boot", "clank", "splash" };
+	const char *const cues[] = { "boot", "clank", "step", "splash" };
 	idStr			  declaration;
 	idList<idStr>	  owned;
 	uint64_t		  outputBudget = 8u * 1024u * 1024u;
@@ -11965,7 +11990,7 @@ static void ExportJK2Footsteps( const char *base, bool splash ) {
 	if ( success && PublishGeneratedFile( output, declaration.c_str( ), declaration.Length( ) ) ) {
 		if ( DeclManager_RegisterFile( output, DECL_SOUND ) ) {
 			common->Printf( "jkxQ3Convert: exported JK2 %s footstep samples\n",
-							splash ? "MP splash" : "NPC boot and clank" );
+							splash ? "MP splash" : "NPC boot, clank and step" );
 			return;
 		}
 		fileSystem->RemoveFileChecked( output );
@@ -12486,14 +12511,44 @@ static bool ReadTrooperRank( const char *base, const char *profile, idStr &field
 	return true;
 }
 
+static void AppendOutcastHumanoidGroups( idStr &definitions ) {
+	for ( const outcastHumanoidFamily_t &entry : outcastHumanoids ) {
+		if ( !entry.group ) {
+			continue;
+		}
+		definitions += va( "entityDef outcast_%s\n{\n\"title\" \"jk2\"\n\"spawn_variants\" \"%d\"\n}\n", entry.group,
+						   entry.randomCount );
+		for ( int i = 0; i < entry.randomCount; ++i ) {
+			definitions += va( "entityDef outcast_%s_%d\n{\n\"inherit\" \"outcast_%s\"\n}\n", entry.group, i + 1,
+							   entry.profiles[ i ] );
+		}
+	}
+}
+
 static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList<idStr> &owned, idStr &definitions ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {
 		return false;
 	}
-	idDict models;
+	idList<const char *> profiles;
 	for ( const char *profile : outcastInfantry ) {
+		profiles.Append( profile );
+	}
+	const int trooperCount = profiles.Num( );
+	for ( const outcastHumanoidFamily_t &family : outcastHumanoids ) {
+		for ( int i = 0; i < family.count; ++i ) {
+			profiles.Append( family.profiles[ i ] );
+		}
+	}
+	idDict models;
+	for ( int i = 0; i < profiles.Num( ); ++i ) {
+		const char *profile = profiles[ i ];
 		idDict npc;
+		// NPC_Begin defaults to 100 if neither the map nor NPC.cfg supplies
+		// health. In particular neither retail Prisoner profile specifies it.
+		if ( i >= trooperCount ) {
+			npc.SetInt( "health", 100 );
+		}
 		if ( !ReadNpcDefinition( assets, profile, npc ) ) {
 			common->Warning( "jkxQ3Convert: missing Outcast infantry %s", profile );
 			return false;
@@ -12501,7 +12556,14 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 		const char *actor = npc.GetString( "playerModel" );
 		const int	scale = npc.GetInt( "scale", "100" );
 		const char *skin  = npc.GetString( "customSkin", "default" );
-		const idStr key	  = va( "%s/%s/%d", actor, skin, scale );
+		const char *off	  = i < trooperCount ? NULL : npc.GetString( "surfOff", NULL );
+		const char *on	  = i < trooperCount ? NULL : npc.GetString( "surfOn", NULL );
+		idStr		key	  = va( "%s/%s/%d", actor, skin, scale );
+		// The Weequay and prisoner variants share the same GLM and skin.
+		// Their enabled surface sets are part of the converted mesh identity.
+		if ( off || on ) {
+			key += va( "/%s/%s", off ? off : "", on ? on : "" );
+		}
 		if ( !models.FindKey( key ) ) {
 			if ( !idStr::Icmp( key, "stormtrooper/default/100" ) ) {
 				models.Set( key, "stormtrooper_af_model" );
@@ -12514,8 +12576,8 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 				const idStr path	 = "models/jk2/" + stem + ".md5mesh";
 				const float factor	 = scale * 0.01f;
 				if ( !definitionOnly ) {
-					ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, material, 0.0f, true, &owned, NULL, NULL,
-									NULL, 1, false, NULL, true, false, false, false, false, false, factor );
+					ExportSkeletal( base, mesh, skeleton, stem, NULL, NULL, material, 0.0f, true, &owned, NULL, off,
+									NULL, 1, false, NULL, true, false, false, false, false, false, factor, on );
 				}
 				idStr model = va( "model %s_model\n{\nmesh %s\noffset ( 0 0 24 )\nchannel torso ( *lower_lumbar "
 								  "*Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n",
@@ -12534,10 +12596,25 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 			}
 		}
 		const char *model = models.GetString( key );
-		definitions += va(
-			"entityDef outcast_%s\n{\n\"inherit\" \"stormtrooper\"\n\"npc_type\" \"%s\"\n\"npc_class\" "
-			"\"%s\"\n\"model\" \"%s\"\n\"death_af_model\" \"%s\"\n\"health\" \"%d\"\n\"voice_profile\" \"%s\"\n",
-			profile, profile, npc.GetString( "class" ), model, model, npc.GetInt( "health" ), npc.GetString( "snd" ) );
+		const bool	prisoner = !idStr::Icmp( npc.GetString( "class" ), "prisoner" );
+		definitions +=
+			va( "entityDef outcast_%s\n{\n\"inherit\" \"%s\"\n\"npc_type\" \"%s\"\n\"npc_class\" "
+				"\"%s\"\n\"model\" \"%s\"\n\"death_af_model\" \"%s\"\n\"health\" \"%d\"\n\"voice_profile\" \"%s\"\n",
+				profile, prisoner ? "humanoid_death" : "stormtrooper", profile, npc.GetString( "class" ), model, model,
+				npc.GetInt( "health" ), npc.GetString( "snd" ) );
+		if ( i >= trooperCount ) {
+			definitions += "\"title\" \"jk2\"\n";
+		}
+		if ( prisoner ) {
+			// Prisoners start unarmed unless a spawner flag or script grants a weapon.
+			definitions += "\"spawnclass\" \"jkxNPC\"\n\"team\" \"0\"\n\"snd_footstep\" \"footstep_step\"\n"
+						   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+						   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
+						   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
+						   "\"def_attack_e11\" \"projectile_e11_guard\"\n";
+		} else if ( i >= trooperCount ) {
+			definitions += "\"snd_footstep\" \"footstep_boot\"\n";
+		}
 		NPCProfileFields( npc, definitions, false );
 		AppendDismemberProbabilities( definitions, npc );
 		definitions += "}\n";
@@ -12545,6 +12622,7 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 	definitions += "entityDef outcast_storm_pair\n{\n\"title\" \"jk2\"\n\"spawn_variants\" \"2\"\n}\n"
 				   "entityDef outcast_storm_pair_1\n{\n\"inherit\" \"outcast_stormtrooper2\"\n}\n"
 				   "entityDef outcast_storm_pair_2\n{\n\"inherit\" \"outcast_stormtrooper\"\n}\n";
+	AppendOutcastHumanoidGroups( definitions );
 	return true;
 }
 

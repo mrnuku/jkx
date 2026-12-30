@@ -331,9 +331,12 @@ static bool JetAttachments( assetSet_t &assets, const idStr &model, const idStr 
 static void InfantryDefinition( const char *role, const idStr &binding, const idDict &profile, bool humanoid,
 								idStr &out ) {
 	const bool civilian = !idStr::Icmp( profile.GetString( "class" ), "class_jawa" ) ||
-						  !idStr::Icmp( profile.GetString( "class" ), "class_ugnaught" );
+						  !idStr::Icmp( profile.GetString( "class" ), "class_ugnaught" ) ||
+						  !idStr::Icmp( profile.GetString( "class" ), "class_prisoner" ) ||
+						  !idStr::Icmp( profile.GetString( "class" ), "class_bartender" );
+	const int  team		= !idStr::Icmp( profile.GetString( "playerTeam" ), "team_player" ) ? 0 : civilian ? 2 : 1;
 	out += va( "entityDef academy_%s\n{\n", role );
-	out += va( "\"spawnclass\" \"%s\"\n\"team\" \"%d\"\n", civilian ? "jkxNPC" : "jkxStormtrooper", civilian ? 2 : 1 );
+	out += va( "\"spawnclass\" \"%s\"\n\"team\" \"%d\"\n", civilian ? "jkxNPC" : "jkxStormtrooper", team );
 	out += R"def("inherit" "humanoid_death"
 "title" "jk3"
 "use_aas" "aas32"
@@ -621,6 +624,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "luke",
 										 "desann",
 										 "rosh_dark",
+										 "rosh_penin",
 										 "dkothos",
 										 "vkothos",
 										 "tusken",
@@ -645,6 +649,29 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "saboteursniper",
 										 "gran",
 										 "gran2",
+										 "granboxer",
+										 "granshooter",
+										 "rodian",
+										 "rodian2",
+										 "weequay",
+										 "weequay2",
+										 "weequay3",
+										 "weequay4",
+										 "trandoshan",
+										 "human_merc",
+										 "human_merc_bow",
+										 "human_merc_rep",
+										 "human_merc_flc",
+										 "human_merc_cnc",
+										 "human_merc_key",
+										 "lannik_racto",
+										 "rax",
+										 "prisoner",
+										 "elder",
+										 "elder2",
+										 "merchant",
+										 "bartender",
+										 "chewie",
 										 "hazardtrooper",
 										 "hazardtrooperconcussion",
 										 "hazardtrooperofficer",
@@ -683,10 +710,12 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		const bool	armored	 = npcClass == "class_hazard_trooper" || npcClass == "class_rockettrooper";
 		const bool	infantry =
 			npcClass == "class_tusken" || npcClass == "class_noghri" || npcClass == "class_saboteur" ||
-			npcClass == "class_gran" || armored || npcClass == "class_stormtrooper" ||
-			npcClass == "class_swamptrooper" || npcClass == "class_imperial" || npcClass == "class_impworker" ||
-			npcClass == "class_bobafett" || npcClass == "class_jawa" || npcClass == "class_ugnaught" ||
-			!idStr::Icmp( role, "cultist" ) || !idStr::Icmp( role, "cultistcommando" );
+			npcClass == "class_gran" || armored || npcClass == "class_stormtrooper" || npcClass == "class_rodian" ||
+			npcClass == "class_weequay" || npcClass == "class_trandoshan" || npcClass == "class_rebel" ||
+			npcClass == "class_bartender" || npcClass == "class_prisoner" || npcClass == "class_swamptrooper" ||
+			npcClass == "class_imperial" || npcClass == "class_impworker" || npcClass == "class_bobafett" ||
+			npcClass == "class_jawa" || npcClass == "class_ugnaught" || !idStr::Icmp( role, "cultist" ) ||
+			!idStr::Icmp( role, "cultistcommando" );
 		if ( !infantry && !DeflectVoice( assets, profile, deflections, deflectSounds ) ) {
 			return false;
 		}
@@ -700,24 +729,21 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			if ( !idGameDirPolicy::IsPortableSegment( speaker ) ) {
 				return false;
 			}
-			// The shipped Academy profiles retain Outcast's swamp voice
-			// directories, but Academy includes neither set of samples.
-			bool available = true;
-			if ( npcClass == "class_swamptrooper" || npcClass == "class_ugnaught" ) {
+			// A retail profile may still name a voice directory shipped only
+			// with Outcast. Check the winning inventory before scheduling a voice job.
+			if ( voices.FindIndex( speaker ) < 0 ) {
 				idList<assetReference_t> mp3;
 				idList<assetReference_t> wav;
 				const idStr				 directory = "sound/chars/" + speaker + "/misc";
 				if ( !assets.List( directory, ".mp3", mp3 ) || !assets.List( directory, ".wav", wav ) ) {
 					return false;
 				}
-				available = mp3.Num( ) || wav.Num( );
-				if ( !available ) {
+				if ( mp3.Num( ) || wav.Num( ) ) {
+					voices.Append( speaker );
+					out += "voice " + speaker + "\n";
+				} else {
 					common->Printf( "jkxQ3Convert: no Academy voice samples for %s\n", speaker.c_str( ) );
 				}
-			}
-			if ( available && voices.FindIndex( speaker ) < 0 ) {
-				voices.Append( speaker );
-				out += "voice " + speaker + "\n";
 			}
 		}
 		const idStr model	 = profile.GetString( "playerModel" );
@@ -858,6 +884,25 @@ entityDef academy_shadow_pair_2
 "inherit" "academy_shadowtrooper2"
 }
 )def";
+
+		// SP_NPC_Gran and SP_NPC_Prisoner choose the second profile on a
+		// zero draw. SP_NPC_Weequay instead enumerates the four in order.
+		const struct {
+			const char *group;
+			const char *members[ 4 ];
+		} choices[] = { { "gran_pair", { "gran2", "gran" } },
+						{ "elder_pair", { "elder2", "elder" } },
+						{ "weequay_group", { "weequay", "weequay2", "weequay3", "weequay4" } } };
+
+		for ( const auto &choice : choices ) {
+			const int count = choice.members[ 2 ] ? 4 : 2;
+			out +=
+				va( "entityDef academy_%s\n{\n\"title\" \"jk3\"\n\"spawn_variants\" \"%d\"\n}\n", choice.group, count );
+			for ( int i = 0; i < count; ++i ) {
+				out += va( "entityDef academy_%s_%d\n{\n\"inherit\" \"academy_%s\"\n}\n", choice.group, i + 1,
+						   choice.members[ i ] );
+			}
+		}
 		// SP_NPC_Ugnaught selects the tool-carrying second profile on draw zero.
 		out += "entityDef academy_ugnaught_pair\n{\n\"title\" \"jk3\"\n\"spawn_variants\" \"2\"\n}\n"
 			   "entityDef academy_ugnaught_pair_1\n{\n\"inherit\" \"academy_ugnaught2\"\n}\n"

@@ -273,10 +273,11 @@ inline const char *LegacyCreature( const entityView_t &entities, const entityStr
 	return NULL;
 }
 
+inline constexpr const char *campaignBeastRoles[] = {
+	"minemonster", "glider", "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast", "wampa" };
+
 inline bool CampaignBeast( const char *role ) {
-	const char *names[] = { "minemonster",		  "glider", "rancor", "mutant_rancor", "sand_creature",
-							"sand_creature_fast", "wampa" };
-	for ( const char *name : names ) {
+	for ( const char *name : campaignBeastRoles ) {
 		if ( !idStr::Icmp( role, name ) ) {
 			return true;
 		}
@@ -356,6 +357,14 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 		return { legacy };
 	}
 	if ( !multiplayer ) {
+		if ( entities.Equal( type, "NPC_spawner" ) ) {
+			const entityString_t *npc = entities.Find( i, "NPC_type" );
+			for ( const char *role : campaignBeastRoles ) {
+				if ( npc && entities.Equal( *npc, role ) ) {
+					return { role };
+				}
+			}
+		}
 		if ( entities.Equal( type, "NPC_Monster_Mutant_Rancor" ) ) {
 			return { "mutant_rancor" };
 		}
@@ -458,7 +467,8 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 	const bool generic	= entities.Equal( type, "NPC_spawner" );
 	const bool jawa		= !multiplayer && entities.Equal( type, "NPC_Jawa" );
 	const bool ugnaught = !multiplayer && entities.Equal( type, "NPC_Ugnaught" );
-	if ( !saber && !powers && !reborn && !commando && !jawa && !ugnaught && !generic &&
+	const bool prisoner = !multiplayer && entities.Equal( type, "NPC_Prisoner" );
+	if ( !saber && !powers && !reborn && !commando && !jawa && !ugnaught && !prisoner && !generic &&
 		 !entities.Equal( type, "NPC_Cultist" ) ) {
 		return { };
 	}
@@ -501,7 +511,8 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 			}
 		}
 		if ( !multiplayer ) {
-			const char *civilians[] = { "jawa", "jawa_armed", "ugnaught", "ugnaught2" };
+			const char *civilians[] = { "jawa",	  "jawa_armed", "ugnaught", "ugnaught2", "elder",
+										"elder2", "merchant",	"prisoner", "bartender" };
 			for ( const char *role : civilians ) {
 				if ( entities.Equal( *npc, role ) ) {
 					return { role };
@@ -517,6 +528,10 @@ inline arenaNPC_t AcademySpecialist( const entityView_t &entities, int i, const 
 		return { };
 	}
 	const int flags = found ? int( value ) : 0;
+	if ( prisoner ) {
+		// Academy ships the two elder skins but no model_prisoner2.skin.
+		return { flags & 1 ? "elder_pair" : NULL };
+	}
 	if ( jawa ) {
 		return { flags & 1 ? "jawa_armed" : "jawa" };
 	}

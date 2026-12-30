@@ -25,37 +25,67 @@ static const academyInfantry_t academyInfantry[] = {
 	{ "NPC_HazardTrooper", "hazardtrooper", "hazardtrooperofficer", "hazardtrooperconcussion", NULL, true },
 	{ "NPC_SwampTrooper", "swamptrooper", "swamptrooper2", NULL, NULL, true },
 	{ "NPC_Imperial", "imperial", "impofficer", "impcommander", NULL, true },
+	{ "NPC_Tusken", "tusken", "tuskensniper", NULL, NULL, true },
+	{ "NPC_Noghri", "noghri", NULL, NULL, NULL, true },
+	{ "NPC_Human_Merc", "human_merc", "human_merc_bow", "human_merc_rep", "human_merc_flc", true },
+	{ "NPC_Gran", "gran_pair", "granshooter", "granboxer", NULL, true },
+	{ "NPC_Rodian", "rodian", "rodian2", NULL, NULL, true },
+	{ "NPC_Weequay", "weequay_group", NULL, NULL, NULL, true },
+	{ "NPC_Trandoshan", "trandoshan", NULL, NULL, NULL, true },
+	{ "NPC_BobaFett", "boba_fett", NULL, NULL, NULL, false },
+	{ "NPC_Chewbacca", "chewie", NULL, NULL, NULL, false },
+	{ "NPC_Bartender", "bartender", NULL, NULL, NULL, false },
+	{ "NPC_Merchant", "merchant", NULL, NULL, NULL, false },
+	{ "NPC_Rax", "rax", NULL, NULL, NULL, false },
+	{ "NPC_Lannik_Racto", "lannik_racto", NULL, NULL, NULL, false },
 	{ "NPC_Saboteur", "saboteur", "saboteursniper", "saboteurpistol", "saboteurcommando", true } };
 
-inline const char *AcademyInfantryProfile( const academyInfantry_t &spawner, int flags, const char *authored ) {
+// NPC_spawner and explicit overrides take a real profile, never one of
+// the generated groups that roll a profile when the spawner first loads.
+inline const char *NamedAcademyInfantry( const char *authored ) {
+	for ( const academyInfantry_t &entry : academyInfantry ) {
+		const char *names[] = { entry.ordinary, entry.first, entry.second, entry.fourth };
+		for ( const char *name : names ) {
+			if ( name && idStr::Cmp( name, "storm_pair" ) && idStr::Cmp( name, "gran_pair" ) &&
+				 idStr::Cmp( name, "weequay_group" ) && !idStr::Icmp( name, authored ) ) {
+				return name;
+			}
+		}
+	}
+	const char *extras[] = { "stormtrooper",   "stormtrooper2", "rockettrooper", "human_merc_key",
+							 "human_merc_cnc", "gran",			"gran2",		 "weequay",
+							 "weequay2",	   "weequay3",		"weequay4" };
+	for ( const char *name : extras ) {
+		if ( !idStr::Icmp( name, authored ) ) {
+			return name;
+		}
+	}
+	return NULL;
+}
+
+inline const char *AcademyInfantryProfile( const academyInfantry_t &spawner, int flags, const char *authored,
+										   bool hasMessage = false ) {
 	if ( !idStr::Cmp( spawner.ordinary, "storm_pair" ) ) {
 		return StormProfile( flags );
 	}
 	if ( spawner.authored && *authored ) {
-		for ( const academyInfantry_t &entry : academyInfantry ) {
-			const char *names[] = { entry.ordinary, entry.first, entry.second, entry.fourth };
-			for ( const char *name : names ) {
-				if ( name && idStr::Cmp( name, "storm_pair" ) && !idStr::Icmp( name, authored ) ) {
-					return name;
-				}
-			}
+		return NamedAcademyInfantry( authored );
+	}
+	// SP_NPC_Human_Merc checks the key before any weapon flag, but only
+	// when the mapper has not supplied an explicit NPC_type.
+	if ( !idStr::Cmp( spawner.ordinary, "human_merc" ) ) {
+		if ( hasMessage ) {
+			return "human_merc_key";
 		}
-		const char *extras[] = { "stormtrooper", "stormtrooper2", "rockettrooper" };
-		for ( const char *name : extras ) {
-			if ( !idStr::Icmp( name, authored ) ) {
-				return name;
-			}
+		if ( ( flags & 15 ) == 8 ) {
+			return "human_merc_cnc";
 		}
-		return NULL;
 	}
 	return ( flags & 1 ) && spawner.first	 ? spawner.first
 		   : ( flags & 2 ) && spawner.second ? spawner.second
 		   : ( flags & 4 ) && spawner.fourth ? spawner.fourth
 											 : spawner.ordinary;
 }
-
-static const char *const outcastInfantry[] = { "stormtrooper", "stormtrooper2", "stofficer",	"stofficeralt",
-											   "stcommander",  "rockettrooper", "swamptrooper", "swamptrooper2" };
 
 inline const char *OutcastInfantryProfile( bool swamp, int flags, const char *authored ) {
 	if ( !swamp ) {

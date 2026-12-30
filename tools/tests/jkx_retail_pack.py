@@ -802,7 +802,7 @@ def check_audio_owners(files, owners, title):
                      player_tripmine=6, probe=7, security_cameras=1, shuttle_guard=7)
         banks.update(force=29, jk2_arena=29, jk2_beam=6, jk2_feedback=5, jk2_targeting=2,
                      minemonster=20, turret_fire=2)
-        banks.update(footsteps=8, jk2_animation=49, jk2_mp_splash=4, jk2_victory=1, jk2_movement=40)
+        banks.update(footsteps=12, jk2_animation=49, jk2_mp_splash=4, jk2_victory=1, jk2_movement=40)
     else:
         banks.update(jk3_movement=84, jk3_arena=25, jk3_beam=6, jk3_feedback=2, jk3_targeting=4,
                      jk3_boba_dust=5, jk3_concussion_flight=1, jk3_saber_menu=3, jk3_sabers=32)
