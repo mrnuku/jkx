@@ -791,13 +791,37 @@ static void TestDuelistSpawners( ) {
 { classname NPC_spawner NPC_type Weequay4 }
 { classname NPC_spawner NPC_type unknown }
 { classname NPC_Weequay NPC_type unavailable }
+{ classname NPC_ImpWorker }
+{ classname NPC_Rebel }
+{ classname NPC_BespinCop }
+{ classname NPC_Tie_Pilot NPC_type Gran }
+{ classname NPC_Ugnaught }
+{ classname NPC_Imperial spawnflags 2 }
+{ classname NPC_Imperial spawnflags 3 }
+{ classname NPC_ImpWorker NPC_type ImpWorker3 }
 )map";
 		idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
 		bspView_t			  bsp;
 		entityView_t		  entities;
-		const char			 *expected[] = {
-			NULL,		  "rodian2",  "granboxer", "granshooter", "gran_pair", "weequay_group", "prisoner_pair",
-			"trandoshan", "weequay4", NULL,		   NULL };
+		const char			 *expected[] = { NULL,
+											 "rodian2",
+											 "granboxer",
+											 "granshooter",
+											 "gran_pair",
+											 "weequay_group",
+											 "prisoner_pair",
+											 "trandoshan",
+											 "weequay4",
+											 NULL,
+											 NULL,
+											 "impworker_group",
+											 "rebel_pair",
+											 "bespincop_pair",
+											 "stormpilot",
+											 "ugnaught_pair",
+											 "impcommander",
+											 "impofficer",
+											 "impworker3" };
 		Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) &&
 				   entities.Count( ) == int( sizeof( expected ) / sizeof( expected[ 0 ] ) ),
 			   "Outcast humanoid BSP fixture" );

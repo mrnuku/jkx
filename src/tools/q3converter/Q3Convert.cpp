@@ -2886,6 +2886,20 @@ static bool ReadCampaignFloorStation( const entityView_t &entities, int index, b
 	return true;
 }
 
+// The original Imperial and officer already have dedicated pistol and
+// security-key bindings. Reuse those definitions for explicit NPC_type too.
+static const char *ExistingOutcastImperial( const char *profile ) {
+	if ( !idStr::Icmp( profile, "imperial" ) ) {
+		return "default_imperial";
+	}
+	return !idStr::Icmp( profile, "impofficer" ) ? "base_security_officer" : NULL;
+}
+
+static idStr OutcastActorDefinition( const char *profile ) {
+	const char *existing = ExistingOutcastImperial( profile );
+	return existing ? idStr( existing ) : idStr( "outcast_" ) + profile;
+}
+
 static bool ReadCampaignSquad( const entityView_t &entities, int index, bool imperial, const entityString_t *keyMessage,
 							   bool haveGuardAssets, bool hasRunnerOrigin, int flags, bool deathDonor,
 							   mapScriptRunner_t &runner, campaignRunners_t &runners, int &squadCount ) {
@@ -2893,19 +2907,17 @@ static bool ReadCampaignSquad( const entityView_t &entities, int index, bool imp
 	// Raven's first Imperial flag selects the E-11 officer. Bits 8-10 exclude skills.
 	constexpr int difficultyMask = 7 << 8;
 	const bool	  supplyKey		 = imperial && keyMessage && entities.Equal( *keyMessage, "goodie" );
-	const bool	  blasterOfficer = imperial && ( flags & 1 );
 	// A trigger changes when the squad appears, not the class or weapon
 	// chosen by SP_NPC_Stormtrooper. DROPTOFLOOR and CINEMATIC also occur
 	// alongside the four low equipment bits on retail spawners.
-	const idStr role = imperial ? idStr( supplyKey		  ? "post_booth_officer"
-										 : blasterOfficer ? "base_security_officer"
-														  : "default_imperial" )
-								: idStr( "outcast_" ) + StormProfile( flags );
-	if ( !haveGuardAssets || !hasRunnerOrigin || ( imperial && ( flags & ~( difficultyMask | 1 ) ) ) ||
-		 ( imperial && fileSystem->ReadFile( va( "def/%s.def", supplyKey		? "post_booth"
-															   : blasterOfficer ? "base_security"
-																				: "default_imperial" ),
-											 NULL ) <= 0 ) ||
+	const char *profile = imperial ? OutcastImperialProfile( flags ) : StormProfile( flags );
+	const idStr role	= supplyKey ? idStr( "post_booth_officer" ) : OutcastActorDefinition( profile );
+	const char *bundle	= supplyKey							? "post_booth"
+						  : role == "base_security_officer" ? "base_security"
+						  : role == "default_imperial"		? "default_imperial"
+															: "shuttle_guards";
+	if ( !haveGuardAssets || !hasRunnerOrigin ||
+		 ( imperial && fileSystem->ReadFile( va( "def/%s.def", bundle ), NULL ) <= 0 ) ||
 		 !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
 		 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
 					  sizeof( runner.scriptTargetName ) ) ) {
@@ -4837,7 +4849,7 @@ campaignStep_t campaignReader_t::ReadFields( ) {
 
 campaignStep_t campaignReader_t::ReadInfantry( ) {
 	if ( creature || humanoid ) {
-		const idStr definition = humanoid ? idStr( "outcast_" ) + humanoid : idStr( creature );
+		const idStr definition = humanoid ? OutcastActorDefinition( humanoid ) : idStr( creature );
 		if ( !hasRunnerOrigin || !ReadOutcastSpawnerFields( scene.entities, index, definition, runner ) ) {
 			return STEP_ERROR;
 		}
@@ -11827,11 +11839,12 @@ static bool AppendJK2FootstepClips( idStr &definition, const idDict &paths, cons
 // (gameplay) model owns these footsteps. Leave the IK and equipment decls alone.
 static bool BindJK2ActorFootsteps( const char *base, const char *actor, const char *stem, idStr &definition,
 								   bool duelist = false ) {
-	const bool armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "swamptrooper" ) ||
-						 !idStr::Icmp( actor, "shadowtrooper" );
+	const bool	armored = !idStr::Icmp( actor, "stormtrooper" ) || !idStr::Icmp( actor, "swamptrooper" ) ||
+						  !idStr::Icmp( actor, "shadowtrooper" ) || !idStr::Icmp( actor, "stormpilot" );
 	idDict	   steps;
 	idDict	   paths;
-	const char *cue = armored ? "clank" : !idStr::Icmp( actor, "prisoner" ) ? "step" : "boot";
+	const bool	step = !idStr::Icmp( actor, "prisoner" ) || !idStr::Icmp( actor, "ugnaught" );
+	const char *cue	 = armored ? "clank" : step ? "step" : "boot";
 	if ( !ReadJK2AnimationSounds( base, actor, cue, steps ) || !ReadJK2GameplayClips( stem, paths ) ) {
 		return false;
 	}
@@ -11855,14 +11868,21 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 				 !BindCombatPoses( updated, 0, paths ) ) {
 				return false;
 			}
-			// BeginWeaponCharge needs the interruptible thermal throw. Append after existing combat clips.
-			if ( ( armored || !idStr::Icmp( actor, "gran" ) ) && updated.Find( "\nanim BOTH_ATTACK10 ", false ) < 0 ) {
-				const char *pose = paths.GetString( "BOTH_ATTACK10" );
+			// Gran grenadiers carry a melee fallback, while boxers use only
+			// the two PM_PickAnim punches. Bind the independent thermal windup too.
+			const bool		  gran		= !idStr::Icmp( actor, "gran" );
+			const char *const attacks[] = { "BOTH_ATTACK10", "BOTH_MELEE1", "BOTH_MELEE2" };
+			for ( const char *attack : attacks ) {
+				if ( ( !gran && ( !armored || idStr::Cmp( attack, "BOTH_ATTACK10" ) ) ) ||
+					 updated.Find( va( "\nanim %s ", attack ), false ) >= 0 ) {
+					continue;
+				}
+				const char *pose = paths.GetString( attack );
 				if ( !*pose || fileSystem->ReadFile( pose, NULL ) <= 0 ) {
-					common->Warning( "jkxQ3Convert: missing BOTH_ATTACK10 for %s", stem );
+					common->Warning( "jkxQ3Convert: missing %s for %s", attack, stem );
 					return false;
 				}
-				updated += va( "anim BOTH_ATTACK10 \"%s\"\n", pose );
+				updated += va( "anim %s \"%s\"\n", attack, pose );
 			}
 			if ( !BindJediReactions( updated, 0, paths, duelist ) ) {
 				return false;
@@ -12516,8 +12536,13 @@ static void AppendOutcastHumanoidGroups( idStr &definitions ) {
 		if ( !entry.group ) {
 			continue;
 		}
-		definitions += va( "entityDef outcast_%s\n{\n\"title\" \"jk2\"\n\"spawn_variants\" \"%d\"\n}\n", entry.group,
+		definitions += va( "entityDef outcast_%s\n{\n\"title\" \"jk2\"\n\"spawn_variants\" \"%d\"\n", entry.group,
 						   entry.randomCount );
+		if ( entry.profiles == outcastWorkers ) {
+			// The second Q_irand is conditional in SP_NPC_ImpWorker.
+			definitions += "\"impworker_variants\" \"1\"\n";
+		}
+		definitions += "}\n";
 		for ( int i = 0; i < entry.randomCount; ++i ) {
 			definitions += va( "entityDef outcast_%s_%d\n{\n\"inherit\" \"outcast_%s\"\n}\n", entry.group, i + 1,
 							   entry.profiles[ i ] );
@@ -12537,7 +12562,9 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 	const int trooperCount = profiles.Num( );
 	for ( const outcastHumanoidFamily_t &family : outcastHumanoids ) {
 		for ( int i = 0; i < family.count; ++i ) {
-			profiles.Append( family.profiles[ i ] );
+			if ( !ExistingOutcastImperial( family.profiles[ i ] ) ) {
+				profiles.Append( family.profiles[ i ] );
+			}
 		}
 	}
 	idDict models;
@@ -12596,24 +12623,32 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 			}
 		}
 		const char *model = models.GetString( key );
+		const bool	neutral	 = !idStr::Icmp( npc.GetString( "playerTeam" ), "neutral" );
+		const bool	friendly = !idStr::Icmp( npc.GetString( "playerTeam" ), "player" );
 		const bool	prisoner = !idStr::Icmp( npc.GetString( "class" ), "prisoner" );
 		definitions +=
 			va( "entityDef outcast_%s\n{\n\"inherit\" \"%s\"\n\"npc_type\" \"%s\"\n\"npc_class\" "
 				"\"%s\"\n\"model\" \"%s\"\n\"death_af_model\" \"%s\"\n\"health\" \"%d\"\n\"voice_profile\" \"%s\"\n",
-				profile, prisoner ? "humanoid_death" : "stormtrooper", profile, npc.GetString( "class" ), model, model,
-				npc.GetInt( "health" ), npc.GetString( "snd" ) );
+				profile, friendly || neutral ? "humanoid_death" : "stormtrooper", profile, npc.GetString( "class" ),
+				model, model, npc.GetInt( "health" ), npc.GetString( "snd" ) );
 		if ( i >= trooperCount ) {
 			definitions += "\"title\" \"jk2\"\n";
 		}
-		if ( prisoner ) {
+		if ( neutral ) {
+			definitions += "\"spawnclass\" \"jkxNPC\"\n\"team\" \"2\"\n\"snd_footstep\" \"footstep_step\"\n"
+						   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n";
+		} else if ( friendly ) {
 			// Prisoners start unarmed unless a spawner flag or script grants a weapon.
-			definitions += "\"spawnclass\" \"jkxNPC\"\n\"team\" \"0\"\n\"snd_footstep\" \"footstep_step\"\n"
+			definitions += "\"spawnclass\" \"jkxNPC\"\n\"team\" \"0\"\n"
 						   "\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
 						   "\"action_rangedAttack\" \"1\"\n\"action_rangedAttack_anim\" \"ranged_attack\"\n"
 						   "\"action_rangedAttack_rate\" \"0.8\"\n\"action_rangedAttack_overrideLegs\" \"0\"\n"
 						   "\"def_attack_e11\" \"projectile_e11_guard\"\n";
+			definitions += prisoner ? "\"snd_footstep\" \"footstep_step\"\n"
+									: "\"snd_footstep\" \"footstep_boot\"\n\"def_attach_e11\" \"e11_held\"\n";
 		} else if ( i >= trooperCount ) {
-			definitions += "\"snd_footstep\" \"footstep_boot\"\n";
+			definitions += !idStr::Icmp( actor, "stormpilot" ) ? "\"snd_footstep\" \"footstep_clank\"\n"
+															   : "\"snd_footstep\" \"footstep_boot\"\n";
 		}
 		NPCProfileFields( npc, definitions, false );
 		AppendDismemberProbabilities( definitions, npc );

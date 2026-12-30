@@ -11,6 +11,12 @@ inline constexpr const char *const outcastWeequay[]		= { "weequay", "weequay2", 
 inline constexpr const char *const outcastPrisoners[]	= { "prisoner2", "prisoner" };
 inline constexpr const char *const outcastGran[]		= { "gran2", "gran", "granshooter", "granboxer" };
 inline constexpr const char *const outcastTrandoshans[] = { "trandoshan" };
+inline constexpr const char *const outcastRebels[]		= { "rebel2", "rebel" };
+inline constexpr const char *const outcastBespinCops[]	= { "bespincop", "bespincop2" };
+inline constexpr const char *const outcastWorkers[]		= { "impworker", "impworker2", "impworker3" };
+inline constexpr const char *const outcastPilots[]		= { "stormpilot" };
+inline constexpr const char *const outcastUgnaughts[]	= { "ugnaught2", "ugnaught" };
+inline constexpr const char *const outcastImperials[]	= { "imperial", "impofficer", "impcommander" };
 
 struct outcastHumanoidFamily_t {
 	const char		  *classname;
@@ -25,7 +31,18 @@ inline constexpr outcastHumanoidFamily_t outcastHumanoids[] = {
 	{ "NPC_Weequay", "weequay_group", outcastWeequay, 4, 4 },
 	{ "NPC_Prisoner", "prisoner_pair", outcastPrisoners, 2, 2 },
 	{ "NPC_Gran", "gran_pair", outcastGran, 4, 2 },
-	{ "NPC_Trandoshan", NULL, outcastTrandoshans, 1, 0 } };
+	{ "NPC_Trandoshan", NULL, outcastTrandoshans, 1, 0 },
+	{ "NPC_Rebel", "rebel_pair", outcastRebels, 2, 2 },
+	{ "NPC_BespinCop", "bespincop_pair", outcastBespinCops, 2, 2 },
+	{ "NPC_ImpWorker", "impworker_group", outcastWorkers, 3, 3 },
+	{ "NPC_Tie_Pilot", NULL, outcastPilots, 1, 0 },
+	{ "NPC_Ugnaught", "ugnaught_pair", outcastUgnaughts, 2, 2 },
+	{ "NPC_Imperial", NULL, outcastImperials, 3, 0 } };
+
+// SP_NPC_Imperial gives OFFICER priority when both flags are set.
+inline const char *OutcastImperialProfile( int flags ) {
+	return outcastImperials[ ( flags & 1 ) ? 1 : ( flags & 2 ) ? 2 : 0 ];
+}
 
 inline const char *OutcastHumanoidSpawner( const entityView_t &entities, int index, const entityString_t &type,
 										   bool &unsupported ) {
@@ -41,7 +58,11 @@ inline const char *OutcastHumanoidSpawner( const entityView_t &entities, int ind
 	if ( !generic && !family ) {
 		return NULL;
 	}
-	// All these named spawners preserve an authored NPC_type. Other generic
+	// SP_NPC_Tie_Pilot unconditionally replaces NPC_type.
+	if ( family && family->profiles == outcastPilots ) {
+		return outcastPilots[ 0 ];
+	}
+	// The remaining named spawners preserve an authored NPC_type. Other generic
 	// spawners, including duelists and droids, retain their own dispatch.
 	const entityString_t *authored = entities.LastField( index, "NPC_type" );
 	if ( authored && authored->length ) {
@@ -79,6 +100,9 @@ inline const char *OutcastHumanoidSpawner( const entityView_t &entities, int ind
 	// SP_NPC_Gran checks SHOOTER before BOXER, then picks a grenadier.
 	if ( family->profiles == outcastGran ) {
 		return ( int( flags ) & 1 ) ? outcastGran[ 2 ] : ( int( flags ) & 2 ) ? outcastGran[ 3 ] : family->group;
+	}
+	if ( family->profiles == outcastImperials ) {
+		return OutcastImperialProfile( int( flags ) );
 	}
 	// SP_NPC_Rodian gives BLASTER precedence over the default sniper.
 	return outcastRodians[ int( flags ) & 1 ];

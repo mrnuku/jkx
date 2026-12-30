@@ -42,11 +42,18 @@ void jkxCinematicSpawner::Spawn( ) {
 		const idDict *definition = gameLocal.FindEntityDefDict( actor, false );
 		const int	  variants	 = definition ? definition->GetInt( "spawn_variants" ) : 0;
 		if ( variants > 0 ) {
-			const bool student =
-				SpawnTitle( spawnArgs, definition ) == jkx::GAME_JK3 && definition->FindKey( "student_type_1" );
-			const int choice = jkx::SpawnVariantSP(
+			const jkx::gameTitle_t title   = SpawnTitle( spawnArgs, definition );
+			const bool			   student = title == jkx::GAME_JK3 && definition->FindKey( "student_type_1" );
+			const bool worker = title == jkx::GAME_JK2 && variants == 3 && definition->GetBool( "impworker_variants" );
+			const int  choice = jkx::SpawnVariantSP(
 				[ & ]( ) {
-					return gameLocal.random.RandomInt( variants );
+					// SP_NPC_ImpWorker takes a second draw only after rejecting
+					// the first skin. Preserve the draw order for later spawners.
+					const int draw = gameLocal.random.RandomInt( variants );
+					if ( worker && draw ) {
+						return gameLocal.random.RandomInt( 2 ) ? 1 : 2;
+					}
+					return draw;
 				},
 				[ & ]( int index ) {
 					return student && strstr( definition->GetString( va( "student_type_%d", index ) ),
