@@ -107,15 +107,28 @@ static bool CompiledCurveCap( const bspView_t &bsp, const bspSurface_t &surface 
 // Keep their exact indices and vertex attributes in one inlined map model.
 static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t &siblings,
 								 const mapSettings_t &settings, const idList<bool> &sprites, idList<bool> &skip,
-								 int &selected, uint64_t &work ) {
+								 int &selected, lwoFacetSelection_t &facets, uint64_t &work ) {
 	bspModel_t world;
 	if ( !bsp.ReadModel( 0, world ) || uint64_t( world.surfaceCount ) > work ) {
 		return false;
 	}
 	work -= world.surfaceCount;
 	skip.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
+	facets.offsets.SetNum( skip.Num( ) );
+	for ( int i = 0; i < skip.Num( ); ++i )
+		facets.offsets[ i ] = -1;
 	for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
 		skip[ i ] = true;
+		if ( ( *settings.projectedSurfaces )[ i ] ) {
+			bspSurface_t face;
+			if ( !bsp.ReadSurface( i, face ) || !siblings.SelectFacets( bsp, i, face, work, facets ) )
+				return false;
+			if ( facets.offsets[ i ] >= 0 ) {
+				skip[ i ] = false;
+				++selected;
+			}
+			continue;
+		}
 		if ( ( *settings.nativeSurfaces )[ i ] ||
 			 ( siblings.HasBrushLink( i ) && !siblings.IsPane( i ) && !siblings.WorldDraw( i ) ) ||
 			 siblings.Owners( )[ i ] ) {
@@ -204,7 +217,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
-					 ( 3 * sizeof( bool ) + 7 * sizeof( int ) + 2 * sizeof( unsigned char ) );
+					 ( 4 * sizeof( bool ) + 8 * sizeof( int ) + 2 * sizeof( unsigned char ) );
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_INDICES ) ) / 3 + 16 ) * sizeof( bool );
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_BRUSH_SIDES ) ) + 16 ) * 3 * sizeof( int );
 		extraHeld +=
 			( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( 2 * sizeof( int ) + sizeof( siblingUV_t ) );
@@ -406,11 +420,16 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	settings.renderModel	= withModel ? outputs[ 3 ].c_str( ) : NULL;
 	brushSiblingIndex_t brushSiblings;
 	idList<siblingUV_t> siblingMaterials;
+	idList<bool>		projectedSurfaces;
+	lwoFacetSelection_t facets;
 	idList<bool>		nativeSurfaces;
 	if ( brushWorld ) {
 		nativeSurfaces.SetNum( bsp.RecordCount( LUMP_SURFACES ) );
+		projectedSurfaces.SetNum( nativeSurfaces.Num( ) );
+		settings.projectedSurfaces = &projectedSurfaces;
 		for ( int i = 0; i < nativeSurfaces.Num( ); ++i ) {
-			nativeSurfaces[ i ] = false;
+			nativeSurfaces[ i ]	   = false;
+			projectedSurfaces[ i ] = false;
 		}
 		siblingMaterials.SetNum( materialCount );
 		for ( int shader = 0; shader < materialCount; ++shader ) {
@@ -490,7 +509,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 				settings.geometry.limits.maximumReferences -= mapReport.references;
 			}
 			if ( success && brushWorld && withModel && modelIndex == 0 ) {
-				success = SelectCompiledFaces( bsp, brushSiblings, settings, sprites, skipFaces, compiledFaces,
+				success = SelectCompiledFaces( bsp, brushSiblings, settings, sprites, skipFaces, compiledFaces, facets,
 											   settings.geometry.limits.maximumReferences );
 				if ( success && compiledFaces ) {
 					const idStr entity =
@@ -544,7 +563,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					status = "replaced-by-sun";
 					++shaft;
 				} else if ( compiledFaces && !skipFaces[ j ] ) {
-					status = brushSiblings.SharedDraw( j )				  ? "compiled-shared"
+					status = facets.offsets[ j ] >= 0					  ? "compiled-partial"
+							 : brushSiblings.SharedDraw( j )			  ? "compiled-shared"
 							 : brushSiblings.IsPane( j )				  ? "compiled-pane"
 							 : brushSiblings.WorldDraw( j )				  ? "compiled-brush"
 							 : !idStr::Icmpn( shader.name, "models/", 7 ) ? "compiled-model"
@@ -576,6 +596,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			modelSettings.materialNames		= materials;
 			modelSettings.materialNameCount = materialCount;
 			modelSettings.spriteMaterials	= sprites.Ptr( );
+			modelSettings.facets			= i == 6 ? &facets : NULL;
 			modelSettings.nativeSurfaces	= i == 6 ? &skipFaces : settings.nativeSurfaces;
 			modelSettings.triangleSoupOnly	= brushWorld && i != 6;
 			modelSettings.omitFogBoundaries = materials != NULL;

@@ -23,7 +23,15 @@ enum siblingUV_t : unsigned char {
 	SIBLING_UV_REPEAT
 };
 
+// Source triangle selection for draws that also have editable brush sides.
+// Offsets are per draw, since different BSP draws can share index ranges.
+struct lwoFacetSelection_t {
+	idList<int>	 offsets;
+	idList<bool> include;
+};
+
 struct lwoSettings_t {
+	const lwoFacetSelection_t *facets			= NULL;
 	int				   requiredShader	= -1;
 	bool			   triangleSoupOnly = false;
 	geometrySettings_t geometry;

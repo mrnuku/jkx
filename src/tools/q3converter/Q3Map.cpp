@@ -6689,6 +6689,8 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 				out.Text( "\"\n" );
 				if ( surface.type == MST_PLANAR ) {
 					( *settings.nativeSurfaces )[ matchedSurface ] = true;
+					if ( settings.projectedSurfaces && modelIndex == 0 && !weight && surface.indexCount > 3 )
+						( *settings.projectedSurfaces )[ matchedSurface ] = true;
 				}
 				continue;
 			}

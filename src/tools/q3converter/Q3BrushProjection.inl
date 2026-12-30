@@ -817,7 +817,60 @@ public:
 				return false;
 			points[ j ].Set( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
 		}
-		for ( int at = supportHead[ face.shader ]; at >= 0; at = supports[ at ].next ) {
+		return CheckPoints( bsp, face.shader, points, face.vertexCount, false, work, supported );
+	}
+
+	// A single RBSP draw can combine an editable wall and the curved
+	// spandrels above a doorway. Only retain triangles outside every hull.
+	bool SelectFacets( const bspView_t &bsp, int id, const bspSurface_t &face, uint64_t &work,
+					   lwoFacetSelection_t &facets ) const {
+		const int start = facets.include.Num( );
+		if ( face.indexCount % 3 || face.indexCount / 3 > bsp.RecordCount( LUMP_INDICES ) / 3 - start ||
+			 work < uint64_t( face.indexCount ) )
+			return false;
+		work -= face.indexCount;
+		int	 kept	  = 0;
+		bool hasBrush = false;
+		for ( int i = 0; i < face.indexCount; i += 3 ) {
+			idVec3 points[ 3 ];
+			for ( int j = 0; j < 3; ++j ) {
+				int			index;
+				bspVertex_t v;
+				if ( !bsp.ReadIndex( face.firstIndex + i + j, index ) || index < 0 || index >= face.vertexCount ||
+					 !bsp.ReadVertex( face.firstVertex + index, v ) )
+					return false;
+				points[ j ].Set( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
+			}
+			// A snapped T-junction can form a long sliver alongside its
+			// parent edge. Do not duplicate the edge as an inline decal
+			// when the entire facet fits within the 1/8-unit weld band.
+			const idVec3 a = points[ 1 ] - points[ 0 ], b = points[ 2 ] - points[ 0 ];
+			const float	 perimeter = a.Length( ) + b.Length( ) + ( b - a ).Length( );
+			if ( a.Cross( b ).Length( ) <= 0.125f * perimeter ) {
+				facets.include.Append( false );
+				continue;
+			}
+			bool supported;
+			if ( !CheckPoints( bsp, face.shader, points, 3, true, work, supported ) )
+				return false;
+			facets.include.Append( !supported );
+			hasBrush |= supported;
+			if ( !supported )
+				++kept;
+		}
+		if ( kept && hasBrush )
+			facets.offsets[ id ] = start;
+		else
+			facets.include.SetNum( start, false );
+		return true;
+	}
+
+	// Allow welded vertices to stray from the drawing plane. Mere contact
+	// with an adjacent edge cannot cover a triangle on the other side.
+	bool CheckPoints( const bspView_t &bsp, int shader, const idVec3 *points, int count, bool facet, uint64_t &work,
+					  bool &supported ) const {
+		supported = true;
+		for ( int at = supportHead[ shader ]; at >= 0; at = supports[ at ].next ) {
 			const support_t &candidate = supports[ at ];
 			bspPlane_t		 plane;
 			if ( !work || !bsp.ReadPlane( candidate.plane, plane ) )
@@ -825,11 +878,11 @@ public:
 			--work;
 			const idVec3 normal( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
 			int			 j = 0;
-			for ( ; j < face.vertexCount; ++j ) {
-				if ( idMath::Fabs( points[ j ] * normal - plane.distance ) > 0.125f )
+			for ( ; j < count; ++j ) {
+				if ( idMath::Fabs( points[ j ] * normal - plane.distance ) > ( facet ? 0.5f : 0.125f ) )
 					break;
 			}
-			if ( j < face.vertexCount )
+			if ( j < count )
 				continue;
 			bspBrush_t brush;
 			if ( !bsp.ReadBrush( candidate.brush, brush ) )
@@ -840,12 +893,14 @@ public:
 				if ( !work || !bsp.ReadBrushSide( brush.firstSide + k, side ) || !bsp.ReadPlane( side.plane, plane ) )
 					return false;
 				--work;
+				if ( facet && side.plane == candidate.plane )
+					continue;
 				const idVec3 bound( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
-				for ( j = 0; j < face.vertexCount; ++j ) {
-					if ( points[ j ] * bound - plane.distance <= 0.125f )
+				for ( j = 0; j < count; ++j ) {
+					if ( points[ j ] * bound - plane.distance <= ( facet ? -0.001f : 0.125f ) )
 						break;
 				}
-				if ( j == face.vertexCount )
+				if ( j == count )
 					break;
 			}
 			if ( k == brush.sideCount )

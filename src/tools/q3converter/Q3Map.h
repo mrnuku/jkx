@@ -493,6 +493,7 @@ struct mapSettings_t {
 	bool ( *nonBlockingFace )( const bspView_t &, const collisionHull_t &, const collisionSide_t &,
 							   const bspSurface_t &, float[ 2 ][ 3 ], idList<bspPlane_t> &, idList<int> *,
 							   const mapSettings_t &, mapReport_t & )											= NULL;
+	idList<bool> *projectedSurfaces																				= NULL;
 	idList<bool> *nativeSurfaces																				= NULL;
 	const char *jk2PlayerDefinition = NULL;
 	bool		  academyScene																					= false;

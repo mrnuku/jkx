@@ -268,6 +268,21 @@ static bool Decode( const bspView_t &bsp, int index, uint64_t overhead, const lw
 		report.error = LWO_GEOMETRY_ERROR;
 		return false;
 	}
+	if ( settings.facets && settings.facets->offsets[ index ] >= 0 ) {
+		const int offset = settings.facets->offsets[ index ];
+		if ( mesh.indices.Num( ) % 3 || offset > settings.facets->include.Num( ) - mesh.indices.Num( ) / 3 ) {
+			report.error = LWO_BAD_MODEL;
+			return false;
+		}
+		int count = 0;
+		for ( int j = 0; j < mesh.indices.Num( ); j += 3 ) {
+			if ( !settings.facets->include[ offset + j / 3 ] )
+				continue;
+			for ( int k = 0; k < 3; ++k )
+				mesh.indices[ count++ ] = mesh.indices[ j + k ];
+		}
+		mesh.indices.SetNum( count, false );
+	}
 	if ( sprite && mesh.renderable && !SpriteQuad( mesh ) ) {
 		report.error = LWO_BAD_SPRITE;
 		return false;
