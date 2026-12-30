@@ -66,10 +66,10 @@ void jkxCinematicSpawner::Spawn( ) {
 		gameLocal.world->spawnArgs.SetBool( "bobaActive", true );
 	}
 	if ( spawnArgs.GetBool( "spawn_on_start" ) ) {
-		// Map-spawned cinematic actors must register their aliases before the
-		// player start can run its opening ICARUS affects on the first frame.
-		const bool cast = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "combat_spawn" );
-		PostEventMS( &EV_Activate, cast ? 0 : 50, this );
+		// Both campaigns settle map NPCs before the player touches start triggers.
+		// Queue behind entity creation but inside Q4's pre-frame event pass.
+		// ParseAffect captures the receiver even for commands after a long wait.
+		PostEventMS( &EV_Activate, 0, this );
 	}
 }
 
