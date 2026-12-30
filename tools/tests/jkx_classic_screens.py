@@ -25,7 +25,7 @@ FRONT = (
     ("SP", "loadgame", "jk.load", "CampaignSlots", "Load Game → select a manual save and preview", "Live UI3 — Pick the saved thumbnail and restore gameplay."),
     ("All", "settings", "jk.setup", "Settings", "Setup → Outcast (2) or Academy (3)", "Live UI2 — Open Setup from four homes."),
     ("All", "settings", "jk.video", "Settings", "Video → graphics choices", "Live UI2 — Cancel a graphics dropdown and return to the row."),
-    ("All", "settings", "jk.paused", "Settings", "Pause → Setup → return to current session", "Live UI2 — Return to Pit and Yavin1b. MP pause remains unverified."),
+    ("All", "settings", "jk.paused", "Settings", "Pause → Setup → return to current session", "Live UI2/UI7 — Returned to Pit and Yavin1b. Both MP Video panels restored pause input and retained team membership."),
     ("All", "settings", "jk.quality", "Graphics", "Graphics → quality and overrides", "Live UI2 — Apply a fresh edit. Launcher and renderer guards have fixture coverage."),
     ("All", "settings", "jk.video2", "Settings", "More Video → advanced options", "Live UI2 — Open and close advanced options."),
     ("All", "settings/system", "jk.setup", "Preferences", "Display → native settings and rollback", "Live UI2 — JK2SP home and pause rollback only. Repeat on other routes."),
@@ -60,8 +60,8 @@ GAMEPLAY = (
     ("SP", "remastered_objectives", "mission_last", "sp/hud/Datapad.cpp", "Datapad → scroll objectives", "Live UI5 — Open both datapads and check frame alignment."),
     ("MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Join → current local team", "Live UI5 — Open Join in both arenas. Verify team changes separately."),
     ("JK3MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Power Duel → accepted local role", "Unverified — Request a role and compare the accepted role after a server change."),
-    ("MP", "classic_controls", "vote", "mp/hud/PauseArena.inl", "Pause → active vote", "Unverified — Start a vote and wait for server resolution."),
-    ("MP", "classic_controls", "callTab", "mp/hud/CallVoteHud.inl", "Pause → call vote and select target", "Live UI5 — Open Call Vote. Resolution remains unverified."),
+    ("MP", "classic_controls", "vote", "mp/hud/PauseArena.inl", "Pause → active vote", "Live UI7 — Both titles rejected and passed warmup ballots. Both clients saw the server result."),
+    ("MP", "classic_controls", "callTab", "mp/hud/CallVoteHud.inl", "Pause → call vote and select target", "Live UI5/UI7 — Called warmup from alternating clients. Verified server setting after No and Yes. Player targets remain separate."),
     ("SP", "classic_controls", "storage", "sp/hud/Storage.inl", "Pause → New Save or Load", "Live UI3 — Open both panels and resume."),
     ("SP", "classic_controls", "storageConfirm", "sp/hud/StorageHud.inl", "Selected save → overwrite or delete confirmation", "Live UI3 — Cancel overwrite. Confirm overwrite and delete only on disposable slots."),
     ("All", "classic_cursor", "stretch", "hud/MenuCursor.inl", "In-game pointer", "Unverified — Compare visible cursor and physical hit regions at wide aspect."),
@@ -103,7 +103,7 @@ STATUS = (
     ("JK3MP", "radar", "contacts", "Siege radar and brackets", "Unverified — Enter Siege and track a moving radar contact."),
     ("JK3MP", "siege", "frame.x", "Siege clock", "Fixture UI6 — Check Siege headings and compare against a running round."),
     ("MP", "duel", "phase", "Duel opponents and Power Duel roles", "Fixture UI6 — Duel health layout. Check one-versus-two role ordering live."),
-    ("MP", "team", "top", "Team status", "Unverified — Change teams and compare names with the local roster."),
+    ("MP", "team", "top", "Team status", "Live UI7 — Opposing clients showed their own names on red and blue rows in both titles. Mid-match switching remains separate."),
     ("MP", "chat", "rowCount", "Chat lines", "Fixture UI6 — Message spacing. Fill chat and check expiry above scaled dials."),
     ("MP", "center", "rowCount", "Center print", "Unverified — Trigger two center prints and verify replacement and expiry."),
     ("JK3MP", "damage", "pilot.recovery", "Vehicle damage indicators", "Fixture UI6 — Panel geometry only. Live check requires a supported mounted encounter."),
@@ -118,7 +118,7 @@ def routes():
         yield scope, "menu/" + name, key, SESSION + owner + ".inl", label, result
     for scope, name, key, owner, label, result in GAMEPLAY:
         yield scope, "hud/" + name, key, GAME + owner, label, result
-    yield "MP", "menu/mp_welcome", "jk.welcome", "game/MultiplayerGame.cpp", "Classic arena join and team selection", "Live UI4 — Join Game in both titles. Team Welcome remains unverified."
+    yield "MP", "menu/mp_welcome", "jk.welcome", "game/MultiplayerGame.cpp", "Classic arena join and team selection", "Live UI4/UI7 — Joined both titles. Welcome focused Join Game and opposite team slots produced playing clients on teams 0 and 1."
     yield "SP", "hud/remastered_objectives", "datapad_page", "ui/jkx/Datapad.h", "Wristcomm → Classic datapad", "Live UI5 — Cycle pages and return to play."
     yield "SP", "hud/subtitles", "tint0", "game/gamesys/Subtitles.inl", "Caption lines", "Live UI6 — Kejim Post only. Compare Academy dialogue and expiry."
     yield "All", "loading/initialization", "step", "ui/RetainedUI.cpp", "Startup before title selection", "Unverified — Cold start without title banks and inspect progress."

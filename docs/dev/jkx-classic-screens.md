@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 55 · **Fixture** 13 · **Unverified** 24 · **Separate** 2
+**Live** 57 · **Fixture** 13 · **Unverified** 22 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -25,7 +25,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | SP | Load Game → select a manual save and preview | `menu/loadgame` † | `jk.load` | [CampaignSlots](../../src/framework/jkx/CampaignSlots.inl) | Live UI3 — Pick the saved thumbnail and restore gameplay. |
 | All | Setup → Outcast (2) or Academy (3) | `menu/settings` | `jk.setup` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2 — Open Setup from four homes. |
 | All | Video → graphics choices | `menu/settings` | `jk.video` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2 — Cancel a graphics dropdown and return to the row. |
-| All | Pause → Setup → return to current session | `menu/settings` | `jk.paused` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2 — Return to Pit and Yavin1b. MP pause remains unverified. |
+| All | Pause → Setup → return to current session | `menu/settings` | `jk.paused` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2/UI7 — Returned to Pit and Yavin1b. Both MP Video panels restored pause input and retained team membership. |
 | All | Graphics → quality and overrides | `menu/settings` | `jk.quality` | [Graphics](../../src/framework/jkx/Graphics.inl) | Live UI2 — Apply a fresh edit. Launcher and renderer guards have fixture coverage. |
 | All | More Video → advanced options | `menu/settings` | `jk.video2` | [Settings](../../src/framework/jkx/Settings.inl) | Live UI2 — Open and close advanced options. |
 | All | Display → native settings and rollback | `menu/settings/system` † | `jk.setup` | [Preferences](../../src/framework/jkx/Preferences.inl) | Live UI2 — JK2SP home and pause rollback only. Repeat on other routes. |
@@ -57,8 +57,8 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | SP | Datapad → scroll objectives | `hud/remastered_objectives` | `mission_last` | [Datapad](../../src/game/jkx/sp/hud/Datapad.cpp) | Live UI5 — Open both datapads and check frame alignment. |
 | MP | Join → current local team | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Live UI5 — Open Join in both arenas. Verify team changes separately. |
 | JK3MP | Power Duel → accepted local role | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Unverified — Request a role and compare the accepted role after a server change. |
-| MP | Pause → active vote | `hud/classic_controls` | `vote` | [PauseArena](../../src/game/jkx/mp/hud/PauseArena.inl) | Unverified — Start a vote and wait for server resolution. |
-| MP | Pause → call vote and select target | `hud/classic_controls` | `callTab` | [CallVoteHud](../../src/game/jkx/mp/hud/CallVoteHud.inl) | Live UI5 — Open Call Vote. Resolution remains unverified. |
+| MP | Pause → active vote | `hud/classic_controls` | `vote` | [PauseArena](../../src/game/jkx/mp/hud/PauseArena.inl) | Live UI7 — Both titles rejected and passed warmup ballots. Both clients saw the server result. |
+| MP | Pause → call vote and select target | `hud/classic_controls` | `callTab` | [CallVoteHud](../../src/game/jkx/mp/hud/CallVoteHud.inl) | Live UI5/UI7 — Called warmup from alternating clients. Verified server setting after No and Yes. Player targets remain separate. |
 | SP | Pause → New Save or Load | `hud/classic_controls` | `storage` | [Storage](../../src/game/jkx/sp/hud/Storage.inl) | Live UI3 — Open both panels and resume. |
 | SP | Selected save → overwrite or delete confirmation | `hud/classic_controls` | `storageConfirm` | [StorageHud](../../src/game/jkx/sp/hud/StorageHud.inl) | Live UI3 — Cancel overwrite. Confirm overwrite and delete only on disposable slots. |
 | All | In-game pointer | `hud/classic_cursor` | `stretch` | [MenuCursor](../../src/game/jkx/hud/MenuCursor.inl) | Unverified — Compare visible cursor and physical hit regions at wide aspect. |
@@ -76,7 +76,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3MP | Siege briefing | `hud/classic_briefing` | `mappic` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) | Live UI5 — Open as a team member and confirm spectator denial. |
 | JK3MP | Siege objectives | `hud/classic_objectives` | `objectives` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) | Live UI5 — Inspect as spectator and release with Escape. |
 | JK3MP | Round result | `hud/classic_round` | `message` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) | Unverified — Complete a round and check the winner before the next spawn. |
-| MP | Classic arena join and team selection | `menu/mp_welcome` † | `jk.welcome` | [MultiplayerGame](../../src/game/MultiplayerGame.cpp) | Live UI4 — Join Game in both titles. Team Welcome remains unverified. |
+| MP | Classic arena join and team selection | `menu/mp_welcome` † | `jk.welcome` | [MultiplayerGame](../../src/game/MultiplayerGame.cpp) | Live UI4/UI7 — Joined both titles. Welcome focused Join Game and opposite team slots produced playing clients on teams 0 and 1. |
 | SP | Wristcomm → Classic datapad | `hud/remastered_objectives` | `datapad_page` | [Datapad](../../src/ui/jkx/Datapad.h) | Live UI5 — Cycle pages and return to play. |
 | SP | Caption lines | `hud/subtitles` | `tint0` | [Subtitles](../../src/game/gamesys/Subtitles.inl) | Live UI6 — Kejim Post only. Compare Academy dialogue and expiry. |
 | All | Startup before title selection | `loading/initialization` | `step` | [RetainedUI](../../src/ui/RetainedUI.cpp) | Unverified — Cold start without title banks and inspect progress. |
@@ -103,7 +103,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3MP | Siege radar and brackets | `hud/status_radar` | `contacts` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Enter Siege and track a moving radar contact. |
 | JK3MP | Siege clock | `hud/status_siege` | `frame.x` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check Siege headings and compare against a running round. |
 | MP | Duel opponents and Power Duel roles | `hud/status_duel` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Duel health layout. Check one-versus-two role ordering live. |
-| MP | Team status | `hud/status_team` | `top` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Change teams and compare names with the local roster. |
+| MP | Team status | `hud/status_team` | `top` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Opposing clients showed their own names on red and blue rows in both titles. Mid-match switching remains separate. |
 | MP | Chat lines | `hud/status_chat` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Message spacing. Fill chat and check expiry above scaled dials. |
 | MP | Center print | `hud/status_center` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Trigger two center prints and verify replacement and expiry. |
 | JK3MP | Vehicle damage indicators | `hud/status_damage` | `pilot.recovery` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Panel geometry only. Live check requires a supported mounted encounter. |

@@ -343,12 +343,21 @@ once before map shutdown. Academy returned directly. Each title
 restored New Game focus on its own home. This checks the closing
 sequence independently of the final mission scripts.
 
+Run `tools/tests/jkx_ui_team.py --q4 <retail-root>` for Team DM on
+FFA Raven and FFA2. Two 720p Vulkan clients in each title joined
+opposite teams through Welcome. With debug counters hidden, the red
+and blue rows showed the correct local names. The clients took turns
+calling a warmup vote through pause. Both saw the rejection and then
+the approval. The server reported `g_doWarmup` at 0, 0 and 1. Back from
+Video restored pause input, then play, with both teams unchanged.
+This leaves mid-match team changes and player-targeted ballots open.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
 Live checks remain for interrupted transfers, Power Duel role changes,
-vote resolution, Siege results, mounted optics and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
+Siege results, mounted optics and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.
 
