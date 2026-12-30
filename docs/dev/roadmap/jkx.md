@@ -420,7 +420,7 @@ Linked and staged game DLL SHA-256
 
 ### IB11 live qualification
 
-In progress on the version 37 exports. Use the existing isolated profile
+First pass on the version 37 exports. Use the existing isolated profile
 with its own `setup/content/jkx` and compiled cache. The IB10 packs were
 hardlinked there unchanged. Native setup verified all 14 hashes on first
 use and reused all 14 on the next launch. Run from `.install` with hidden,
@@ -446,6 +446,42 @@ muted 720p Vulkan and input capture disabled.
   remaining catalog in `jkx/logs/script-load-installed.json`. Count
   25 Outcast and 34 Academy SP maps separately from the two Academy
   Siege scripts. A successful load only verifies entry.
+
+#### Installed map entry failures and rechecks
+
+The first wider run confirmed seven Outcast and three Academy entries
+and exposed two navigation failures. A failed preparation can return to the menu without ever
+producing a map marker. The sweep now records the failure immediately.
+Keep the version 37 report separate from the version 38 run.
+
+| Evidence | Correction | Live recheck |
+|---|---|---|
+| Bespin Undercity, world patch 3905 imploded during AAS expansion. A near-coincident edge reversed one triangle. | Merge only agreeing triangle normals. Require three surviving edge planes in addition to the opposing faces. | Finish navigation and enter the installed map. |
+| Cairn Assembly, Mark I hull height 120 exceeded the aas96 ceiling. Five flying profiles also extended below their assigned hull. | Register aas_mark1 at the authored dimensions and use aas_probe for the affected airborne droids. | Verify map entry and the two voice waits on trigger 22. |
+| Artus Topside, AT-ST 190 returned before posting its spawn callback. Both installed titles lacked vehicle assets. | Export the Outcast walker and Academy vehicle jobs from the selected retail inventory. | Check both movement tasks on the live walker and Hoth2's E-Web order. |
+| Droids provided numeric speed defaults in script callback keys. | Keep defaults in the profile. Read SET_WALKSPEED and SET_RUNSPEED overrides after spawn, including zero. | Check spawn logs and subsequent speed changes. |
+
+Version 38 matched 3,239 captured files byte for byte against both
+installed banks (1,668 Outcast, 1,571 Academy). The 103-map comparison
+found zero packed/loose differences and zero unexplained regressions.
+All 14 pack hashes passed first-use verification. Neither title emitted
+speed overrides in generated definitions. The linked and staged game
+DLLs matched SHA-256
+`44C7438E46E2EBBF87907E9665F1E58EFA1824DA310E02C7896AEBE82D84715F`.
+
+Artus Topside and Cairn Assembly reached the live entry markers without
+the walker or speed callback warnings. Run `jkx_ib_callbacks.py` with
+`--q4 <root> --profile <profile> --maps artus_topside cairn_assembly`.
+The installed Artus AT-ST had 2,000 health, heavy weapon protection,
+`artus_topside/atst_start` and both go1/go2 tasks. Cairn compiled and
+loaded aas_mark1. Trigger 22 retired and the two voice tasks at offsets
+42 and 147 advanced from token 1 to 2 in order. Other cases remain open.
+
+Bespin Undercity now clears patch expansion, but aas32 floods
+outside from spawner 101. The first interior segment of the navigation
+pointfile crosses solid brush 2068 at X 3634, Z 13591 through Y −872
+to −880. The map compiled successfully in dmap. Trace the AAS grid
+subdivision and portal construction before changing collision or seeds.
 
 ### Logical validation contract
 
