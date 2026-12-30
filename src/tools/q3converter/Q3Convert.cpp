@@ -11102,8 +11102,14 @@ static bool ReadJK2AnimationSounds( const char *base, const char *actor, const c
 		while ( index < clips.Num( ) && clips[ index ].name.Icmp( token ) != 0 ) {
 			++index;
 		}
-		if ( index == clips.Num( ) || end == offset.c_str( ) || *end != '\0' || frame < 0 ||
-			 frame >= clips[ index ].clip.count || lexer.HadError( ) ||
+		// ParseAnimationSndBlock consumes the complete row for an animation
+		// the model does not use. Its name can be a valid enum without a
+		// frame range in this skeleton's animation.cfg.
+		if ( index == clips.Num( ) && !lexer.HadError( ) ) {
+			continue;
+		}
+		if ( lexer.HadError( ) || end == offset.c_str( ) || *end != '\0' || frame < 0 ||
+			 frame >= clips[ index ].clip.count ||
 			 ( numbered ? first < 1 || last < first || last > 9 : first != 0 || last != 0 ) ||
 			 ( probability != 0 && probability != 100 && ( step || probability != 30 ) ) ) {
 			common->Warning( "jkxQ3Convert: unsupported animation sound for '%s' clip '%s'", actor, token.c_str( ) );
