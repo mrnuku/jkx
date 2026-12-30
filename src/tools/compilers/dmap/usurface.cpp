@@ -644,6 +644,8 @@ void ClipSidesByTree( uEntity_t *e ) {
 
 //=================================================================================
 
+static int CheckWindingInAreas_r( const idWinding *w, node_t *node );
+
 // Inline meshes can have welded corners displaced from their supporting
 // plane. Only classify the face as coplanar if an original vertex anchors
 // it, the normals agree and the entire triangle fits the weld band.
@@ -684,7 +686,10 @@ static void ClipTriIntoTree_r( idWinding *w, mapTri_t *originalTri, uEntity_t *e
 	if ( node->planenum != PLANENUM_LEAF ) {
 		const idPlane &split = dmapGlobals.mapPlanes[ node->planenum ];
 		const int	   child = inlineModel ? InlineFaceChild( originalTri, split ) : -1;
-		if ( child >= 0 ) {
+		// In a narrow gap the opposite wall can also fit the weld band.
+		// Never push a visible fragment entirely into that solid.
+		if ( child >= 0 &&
+			 ( CheckWindingInAreas_r( w, node->children[ child ] ) != -1 || CheckWindingInAreas_r( w, node ) == -1 ) ) {
 			ClipTriIntoTree_r( w, originalTri, e, node->children[ child ], true );
 			return;
 		}
