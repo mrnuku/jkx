@@ -41,6 +41,11 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 | JK3SP | Academy campaign map load | `menu/academy_loading` | `jk.briefing` | [Loading](../../src/framework/jkx/Loading.inl) |
 | MP | Arena map load including Siege | `menu/arena_loading` | `jk.academy` | [Loading](../../src/framework/jkx/Loading.inl) |
 | All | Escape → pause, controls, quit | `hud/classic_controls` | `pause` | [Controls](../../src/game/jkx/hud/Controls.inl) |
+| SP | Datapad → scroll objectives | `hud/remastered_objectives` | `mission_last` | [Datapad](../../src/game/jkx/sp/hud/Datapad.cpp) |
+| MP | Join → current local team | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) |
+| JK3MP | Power Duel → accepted local role | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) |
+| MP | Pause → active vote | `hud/classic_controls` | `vote` | [PauseArena](../../src/game/jkx/mp/hud/PauseArena.inl) |
+| MP | Pause → call vote and select target | `hud/classic_controls` | `callTab` | [CallVoteHud](../../src/game/jkx/mp/hud/CallVoteHud.inl) |
 | SP | Pause → New Save or Load | `hud/classic_controls` | `storage` | [Storage](../../src/game/jkx/sp/hud/Storage.inl) |
 | SP | Selected save → overwrite or delete confirmation | `hud/classic_controls` | `storageConfirm` | [StorageHud](../../src/game/jkx/sp/hud/StorageHud.inl) |
 | All | In-game pointer | `hud/classic_cursor` | `stretch` | [MenuCursor](../../src/game/jkx/hud/MenuCursor.inl) |

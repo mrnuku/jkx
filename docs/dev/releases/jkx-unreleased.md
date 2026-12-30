@@ -3,6 +3,7 @@
 ## Classic main menus
 
 - Both games now offer the same graphics presets and editable Custom settings from the main menu and pause. Settings supplied by the launcher stay in effect.
+- Campaign datapads keep their original proportions on widescreen displays. Arrows show when you can scroll through more objectives.
 - Campaign pause and load screens now fit widescreen displays. You can replace a selected manual save after confirmation or keep using Save Game to create a new slot.
 - After a failed Outcast mission, press Fire to retry or Escape to choose a save.
 
@@ -11,6 +12,7 @@
 
 ## Classic multiplayer menus
 
+- The Join menu highlights your current team or Power Duel role while you browse. You can navigate Siege classes and objectives with the keyboard.
 - Choose modes, server filters and bots directly from lists. Both games now show widescreen multiplayer menus and a Classic Welcome screen. You can cancel a connection and return to Play.
 - Outcast's profile controls stay visible over the menu background. Advanced server settings now work when you open Host after single-player.
 

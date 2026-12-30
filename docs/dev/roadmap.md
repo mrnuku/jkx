@@ -355,7 +355,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-[Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) covers JK2SP, JK2MP, JK3SP and JK3MP under JKX-R05. UI0–UI4 through multiplayer hubs are complete. UI5 in-game menus are next.
+[Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) covers JK2SP, JK2MP, JK3SP and JK3MP under JKX-R05. UI0–UI5 through in-game menus are complete. UI6 HUD and overlay work is next.
 
 [Enhanced Encounters E0–E8](roadmap/jkx.md#enhanced-encounters-campaign) is complete for JK2SP and JK3SP under JKX-R05. Original encounters remain the default.
 

@@ -50,6 +50,11 @@ FRONT = (
 
 GAMEPLAY = (
     ("All", "classic_controls", "pause", "hud/Controls.inl", "Escape → pause, controls, quit"),
+    ("SP", "remastered_objectives", "mission_last", "sp/hud/Datapad.cpp", "Datapad → scroll objectives"),
+    ("MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Join → current local team"),
+    ("JK3MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Power Duel → accepted local role"),
+    ("MP", "classic_controls", "vote", "mp/hud/PauseArena.inl", "Pause → active vote"),
+    ("MP", "classic_controls", "callTab", "mp/hud/CallVoteHud.inl", "Pause → call vote and select target"),
     ("SP", "classic_controls", "storage", "sp/hud/Storage.inl", "Pause → New Save or Load"),
     ("SP", "classic_controls", "storageConfirm", "sp/hud/StorageHud.inl", "Selected save → overwrite or delete confirmation"),
     ("All", "classic_cursor", "stretch", "hud/MenuCursor.inl", "In-game pointer"),

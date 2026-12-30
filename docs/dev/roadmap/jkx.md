@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI4 complete under JKX-R05. UI5–UI7 planned.** Bring Outcast up to the widescreen
+**UI0–UI5 complete under JKX-R05. UI6–UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -209,6 +209,35 @@ isolated profiles and English menus.
 - UI7 should exercise a live listen server started from Begin, password
   rejection and retry, transfer interruption, team Welcome and touch
   picker selection. The dedicated tests launched the server directly.
+
+### UI5 in-game menus
+
+- Both SP datapads use a centered 4:3 canvas. Pointer movement, scroll
+  indicators and the Moves preview follow the same frame. The staged
+  Vulkan Pit and Yavin1b run produced 33 captures at 1280×720.
+- Refreshed the staged Academy selection declaration. The briefing check
+  covered 21 briefings in 15 languages. The live selection fixture checked
+  the authored T1 Sour destination, rejected a deliberately missing
+  destination and confirmed travel to Yavin1b after Back and reselection.
+  Weapon, Force and ammo restoration preceded the authored level changes.
+  The tier check stopped at alignment before onward travel.
+- On both FFA Raven and FFA2, run `jkx_ui_arena_match.py --panels`
+  with the retail Q4 path. Join and vote panels opened. Cancelling a
+  Force preset preserved the request. Confirmation changed the request
+  immediately and the server acknowledged the new levels after respawn.
+  Accepted team and Power Duel role indicators read local match state
+  independently of hover and the followed player.
+- On Siege Korriban two Vulkan clients joined opposite teams. With
+  `siegeclass invalid_ui5` the server assigned side 1 class 1, index 33
+  to slot 1 on life 3. The local cvar retained the invalid request.
+  Class, objective and briefing captures showed the selected team and
+  Escape released each panel. Spectators could inspect objectives but
+  could not open a team briefing.
+- UI6 should check status meters visible beside the Outcast datapad,
+  the Academy Moves saber at the preview edge and HUD overlap behind
+  Siege panels. UI7 still needs live Power Duel role changes, vote
+  resolution and a Siege round result. The panel tests cover menu
+  state and respawn, not full match progression.
 
 ## Enhanced Encounters campaign
 
