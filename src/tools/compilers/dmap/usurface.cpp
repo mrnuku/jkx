@@ -447,6 +447,32 @@ static bool PrepareVisibleFragment( idWinding &fragment ) {
 	return count >= 3;
 }
 
+// A narrow gap can put every corner within ON_EPSILON of an opposing
+// plane. Split would then use the winding normal and put the face in the
+// solid behind that plane. Preserve a clear separation on distinct planes.
+static void SplitSideWinding( const idWinding *w, const side_t *side, const node_t *node, idWinding **front,
+							  idWinding **back ) {
+	const idPlane &split	 = dmapGlobals.mapPlanes[ node->planenum ];
+	const float	   alignment = dmapGlobals.mapPlanes[ side->planenum ].Normal( ) * split.Normal( );
+	const node_t  *gap		 = node->children[ alignment > 0 ];
+	// A partition through a solid can also run close to its outside face.
+	// Only the adjacent open leaf proves that the separation is a gap.
+	if ( gap->planenum == PLANENUM_LEAF && !gap->opaque && idMath::Fabs( alignment ) > 0.999f ) {
+		const float sign = alignment < 0 ? 1.0f : -1.0f;
+		int			i	 = 0;
+		for ( ; i < w->GetNumPoints( ); ++i ) {
+			if ( sign * split.Distance( ( *w )[ i ].ToVec3( ) ) <= 0.01f )
+				break;
+		}
+		if ( i == w->GetNumPoints( ) ) {
+			*front = alignment < 0 ? w->Copy( ) : NULL;
+			*back  = alignment < 0 ? NULL : w->Copy( );
+			return;
+		}
+	}
+	w->Split( split, ON_EPSILON, front, back );
+}
+
 /*
 ====================
 ClipSideByTree_r
@@ -471,7 +497,7 @@ static void ClipSideByTree_r( idWinding *w, side_t *side, node_t *node, bool tra
 			return;
 		}
 
-		w->Split( dmapGlobals.mapPlanes[ node->planenum ], ON_EPSILON, &front, &back );
+		SplitSideWinding( w, side, node, &front, &back );
 		delete w;
 
 		ClipSideByTree_r( front, side, node->children[ 0 ], trace );
@@ -749,7 +775,7 @@ static void PutWindingIntoAreas_r( uEntity_t *e, const idWinding *w, side_t *sid
 			}
 		}
 
-		w->Split( dmapGlobals.mapPlanes[ node->planenum ], ON_EPSILON, &front, &back );
+		SplitSideWinding( w, side, node, &front, &back );
 
 		PutWindingIntoAreas_r( e, front, side, node->children[0] );
 		if ( front ) {
