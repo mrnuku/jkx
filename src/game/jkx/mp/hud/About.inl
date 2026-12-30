@@ -2,6 +2,8 @@
 #include "../ArenaSpecial.h"
 #include "../PlayerSetup.h"
 
+static int CurrentJoinStripMP( const jkx::controls_t &state );
+
 // CG_ParseServerinfo publishes these read-only About fields in both
 // games. Read the current server dictionary so a remote client never
 // displays its own listen-server defaults after reconnecting.

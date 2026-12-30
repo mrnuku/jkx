@@ -65,7 +65,7 @@ class SecondaryMenus(unittest.TestCase):
         self.assertIn(("Bool", "focus"), fields)
 
     def test_slider_parts(self):
-        for key, count in (("menu/settings", 9), ("menu/settings/controls", 8), ("menu/touch/controls", 8)):
+        for key, count in (("menu/settings", 10), ("menu/settings/controls", 8), ("menu/touch/controls", 8)):
             page = read(ROOT / f"jkx/guis/{key}.rui")
             nodes = {item["id"]: item for item in walk(page["root"])}
             knobs = [name[:-5] for name in nodes if name.endswith("-knob") and name.startswith("jk")]

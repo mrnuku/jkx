@@ -112,7 +112,7 @@ class ClassicInteraction(unittest.TestCase):
                                 "create.extended": extended, "create.solo": solo,
                                 "create.host.label0": label, "motion_reduced": reduced})
                             self.assertEqual([a for a in actions if a in controls], [focus])
-                            animate = focus != "create_start" and (academy or solo) and not reduced
+                            animate = focus != "create_start" and not reduced
                             self.assertEqual(actions.count("host-panel-enter"), int(animate))
 
     def test_browser_focus_and_motion(self):

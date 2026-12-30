@@ -79,7 +79,7 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 		}
 		int hit = -1;
 		for ( int i = 0; i < 15; ++i ) {
-			if ( !ProposalControlMP( tab, i ) ) {
+			if ( !controls.ProposalEnabled( i ) ) {
 				continue;
 			}
 			const idVec4 rect = controls.page->GetVec4( va( "callvote%d_rect", i ) );
@@ -138,7 +138,9 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 	const bool down = MenuEqual( op, "down" );
 	const bool edge = MenuEqual( op, "home" ) || MenuEqual( op, "end" );
 	const bool page = MenuEqual( op, "pageup" ) || MenuEqual( op, "pagedown" );
-	if ( tab >= 2 && controls.proposalHover == list && !horizontal && ( wheel || previous || down || edge || page ) ) {
+	// MouseExit clears hover, but leaves the feeder's keyboard focus.
+	if ( tab >= 2 && ( wheel ? controls.proposalHover : row ) == list && !horizontal &&
+		 ( wheel || previous || down || edge || page ) ) {
 		const idVec4		rect		  = controls.page->GetVec4( va( "callvote%d_rect", list ) );
 		const int			height		  = int( rect.w );
 		const int			direction	  = previous || MenuEqual( op, "home" ) || MenuEqual( op, "pageup" ) ? -1 : 1;
@@ -168,11 +170,11 @@ static bool CallVoteInputMP( const char *op, bool control ) {
 		int next		 = row;
 		do {
 			next = StepControl( next, step, 15 );
-		} while ( !ProposalControlMP( tab, next ) );
+		} while ( !controls.ProposalEnabled( next ) );
 		ProposalFocusMP( next );
 		return true;
 	}
-	if ( ( click || reverse || MenuEqual( op, "enter" ) ) && ProposalControlMP( tab, row ) ) {
+	if ( ( click || reverse || MenuEqual( op, "enter" ) ) && controls.ProposalEnabled( row ) ) {
 		ArenaMenuSoundMP( "button1" );
 		if ( row < 4 ) {
 			controls.callTab = row;

@@ -105,6 +105,7 @@ void jkx::DrawControls( ) {
 	state->document->SetStateBool( "about", state->popup == pausePopup_t::ABOUT );
 	const bool join = state->popup == pausePopup_t::JOIN;
 	state->document->SetStateBool( "join", join );
+	state->document->SetStateFloat( "joinCurrent", join ? CurrentJoinStripMP( *state ) : -1 );
 	state->document->SetStateFloat( "joinStrip", join && state->JoinVisible( state->joinHover )
 													 ? state->page->GetInt( va( "join%d_strip", state->joinHover ) )
 													 : -1 );

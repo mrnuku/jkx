@@ -35,6 +35,34 @@ static jkx::duelTeam_t MatchRoleMP( const rvDuelGameState &duel, const idPlayer 
 	return duel.GetDuelTeam( actor.entityNumber );
 }
 
+static int CurrentJoinStripMP( const jkx::controls_t &state ) {
+	// A spectator can follow another player while queued for a Power Duel
+	// role. Only the local client's accepted team or role belongs here.
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local ) {
+		return -1;
+	}
+	const char *action = "team free";
+	if ( state.academy && jkx::JoinModeMP( ) == 4 ) {
+		const rvDuelGameState *duel = MatchDuelMP( );
+		const jkx::duelTeam_t  role = duel ? MatchRoleMP( *duel, *local ) : jkx::duelTeam_t::UNASSIGNED;
+		if ( role != jkx::duelTeam_t::LONE && role != jkx::duelTeam_t::DOUBLE ) {
+			return -1;
+		}
+		action = role == jkx::duelTeam_t::LONE ? "duelteam single" : "duelteam double";
+	} else if ( local->spectating ) {
+		action = "team s";
+	} else if ( gameLocal.IsTeamGame( ) ) {
+		action = local->team == TEAM_MARINE ? "team red" : "team blue";
+	}
+	for ( int i = 0; i < state.page->GetInt( "join_count" ); ++i ) {
+		if ( state.JoinVisible( i ) && jkx::MenuEqual( state.page->GetString( va( "join%d_command", i ) ), action ) ) {
+			return state.page->GetInt( va( "join%d_strip", i ) );
+		}
+	}
+	return -1;
+}
+
 static const idMaterial *MatchPortraitMP( const idPlayer &actor ) {
 	const bool	  academy = MatchAcademyMP( );
 	const idDict *icons	  = gameLocal.FindEntityDefDict( academy ? "jk3/hud/portraits" : "jk2/hud/portraits", false );

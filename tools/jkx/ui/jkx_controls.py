@@ -206,6 +206,7 @@ def controls_document() -> dict:
     about = S(doc.boolean("about"))
     join = S(doc.boolean("join"))
     join_strip = S(doc.number("joinStrip", -1))
+    join_current = S(doc.number("joinCurrent", -1))
     vote = S(doc.boolean("vote"))
     vote_focus = S(doc.number("voteFocus", -1))
     call_vote = S(doc.boolean("callVote"))
@@ -498,6 +499,8 @@ def controls_document() -> dict:
         picture("arena-join-box", "menu_box_ingame", 55, 40, 128, 128),
         *(picture(f"arena-join-button{i+1}", "menu_buttonback", 57, 44 + 30*i, 124, 30,
                   additive=True, show=op("==", join_strip, i)) for i in range(4)),
+        *(picture(f"arena-join-current{i+1}", "", 58, 49 + 30*i, 2, 20,
+                  tint=(.549, .854, 1, 1), show=op("==", join_current, i)) for i in range(4)),
     ])
     section("arena-vote", AND(multiplayer, pause, vote), [
         picture("arena-vote-box", "menu_box_ingame", 431, 41, 80, 68),
@@ -911,7 +914,8 @@ def siege_document(objectives=False, briefing=False) -> dict:
             caption(f"caption{i}", x + 96, 429, 192, .8, gold)
             art(f"pin{i}", (0, 0, 0, 0), marker=True)
         for i in range(1, 8):
-            caption(f"secondaryLabel{i}", 242 + (i - 1) * 29, 202, 22, 1.1, choose(test("briefHover", i), gold, white))
+            highlighted = OR(test("briefHover", i), test("briefSelected", i))
+            caption(f"secondaryLabel{i}", 242 + (i - 1) * 29, 202, 22, 1.1, choose(highlighted, gold, white))
         caption("accept", 325, 445, 295, 1.2, choose(test("briefHover", -1), white, gold))
         return doc.build(ui.group("briefing-root", ui.FULL, layers))
 
@@ -1009,7 +1013,9 @@ def siege_document(objectives=False, briefing=False) -> dict:
     for i in range(6):
         x = 328 + i * 51
         selected = test("selectedClass", i)
-        caption(f"class{i}", x + 22, 156, 49, .85, choose(selected, amber, cyan))
+        available = S(doc.boolean(f"class{i}Enabled"))
+        caption(f"class{i}", x + 22, 156, 49, .85,
+                choose(available, choose(selected, amber, cyan), [.43, .47, .54, 1]))
         art(f"portrait{i}", (x, 165, 45, 45), bright=OR(selected, test("classHover", i)))
         doc.bind(f"portrait{i}.top", f"portrait{i}", "top", op("*", sel(selected, 162, 165), 100 / 480))
         caption(f"count{i}", x + 22, 216, 44)
@@ -1021,5 +1027,6 @@ def siege_document(objectives=False, briefing=False) -> dict:
         caption(f"description{i}", 332, 363.5 + 13 * i, 274, left=True, menu=True)
     caption("feedHint", 480, 450.5, 312, ink=[1, .682, 0, .8], menu=True)
     caption("cancel", 400, 467, 145, 1.1, choose(test("footer", 1), white, amber))
-    caption("accept", 555, 467, 145, 1.1, choose(test("footer", 2), white, amber))
+    caption("accept", 555, 467, 145, 1.1,
+            choose(S(doc.boolean("acceptEnabled")), choose(test("footer", 2), white, amber), [.43, .47, .54, 1]))
     return doc.build(ui.group("siege-root", ui.FULL, layers))

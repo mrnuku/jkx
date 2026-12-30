@@ -9,7 +9,8 @@ static void BindCallVoteMP( const jkx::controls_t &state ) {
 	state.document->SetStateFloat( "callTab", tab );
 	// The retained glow and list border follow mouseEnter/mouseExit.
 	// Item_TextColor pulses the keyboard focus independently below.
-	state.document->SetStateFloat( "callFocus", state.proposalHover );
+	state.document->SetStateFloat( "callFocus",
+								   state.ProposalEnabled( state.proposalHover ) ? state.proposalHover : -1 );
 	state.document->SetStateBool( "callBorderExited", state.proposalExited );
 	if ( tab >= 2 ) {
 		const idVec4 rect  = state.page->GetVec4( tab == 2 ? "callvote10_rect" : "callvote13_rect" );
@@ -44,7 +45,9 @@ static void DrawCallVoteMP( const jkx::controls_t &state, int time, controlLabel
 		if ( i < 4 ) {
 			color = i == tab ? colorWhite : state.academy ? idVec4( 1, .682f, 0, 1 ) : idVec4( .65f, .65f, 1, 1 );
 		}
-		if ( state.row == i && i != 10 && i != 13 ) {
+		if ( jkx::ProposalControlMP( tab, i ) && !state.ProposalEnabled( i ) ) {
+			color.w *= .4f;
+		} else if ( state.row == i && i != 10 && i != 13 ) {
 			color = page.GetVec4( "callvote_focuscolor", "1 1 1 1" ) * jkx::MenuFocusPulse( time );
 		}
 		if ( i == 10 || i == 13 ) {

@@ -364,6 +364,7 @@ def force_allocation_document() -> dict:
     layer("academySide", 105, 125, 225, 20, side, visible=op("&&", active, academy))
     layer("outcastSide", 125, 125, 400, 20, side, visible=op("&&", active, op("!", academy)))
     layer("applyjoinbutton", 245, 410, 150, 32, button)
+    layer("canceljoinbutton", 121, 410, 118, 32, button)
     # ingame_playerforce.menu uses the same feeder at two different offsets.
     # Preserve the title-specific field and Save button instead of scaling
     # their hit boxes independently from the bitmap text.

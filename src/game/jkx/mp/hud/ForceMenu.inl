@@ -43,6 +43,7 @@ static void ForcePageMP( const jkx::forceMenu_t &menu, idUserInterface *doc, flo
 	doc->SetStateString( "backdrop", declManager->FindMaterial( va( "%s/hud/menu_box_ingame", title ) )->ImageName( ) );
 	doc->SetStateBool( "darkSide", menu.powers.side == 2 );
 	doc->SetStateBool( "applyjoinbutton", highlight == jkx::forceMenu_t::Commit );
+	doc->SetStateBool( "canceljoinbutton", highlight == jkx::forceMenu_t::Cancel );
 	for ( int row = 0; row < 13; ++row ) {
 		for ( int step = 0; step < 3; ++step ) {
 			doc->SetStateBool( va( "rank_%d_%d", row, step ), false );

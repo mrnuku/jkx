@@ -75,6 +75,14 @@ struct controls_t {
 							  : 0;
 	}
 
+	bool ProposalEnabled( int item ) const {
+		// OK requires a live feeder selection. Refreshing Kick can remove
+		// the selected player while leaving the rest of the roster intact.
+		return ProposalControlMP( callTab, item ) &&
+			   ( !callTab || item != 5 + 3 * callTab ||
+				 ( choice[ callTab ] >= 0 && choice[ callTab ] < ProposalCount( ) ) );
+	}
+
 	pausePopup_t	 popup;
 	bool JoinVisible( int row ) const;
 	int						 joinHover;
