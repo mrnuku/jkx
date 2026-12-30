@@ -3408,145 +3408,155 @@ static void ReadCampaignSentry( const campaignEntity_t &input, mapScriptRunner_t
 	++sentryCount;
 }
 
-static bool ReadCampaignWalkwayKyle( const campaignEntity_t &input, mapScriptRunner_t &runner,
-									 int &cinematicActorCount ) {
-	bool		found;
-	const char *alias = "ww_fake_kyle";
-	if ( input.flags != 96 || input.count != 1 || runner.delay != 0 || runner.wait != 0 ||
-		 runner.scriptTargetName[ 0 ] != '\0' || input.entities.Entity( input.index )->pairCount != 7 ||
-		 !input.hasRunnerOrigin ||
-		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
-		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) || !found ||
-		 strcmp( runner.scriptTargetName, alias ) != 0 || runner.actorYaw != 360 ) {
-		common->Warning( "jkxQ3Convert: invalid Post walkway cinematic Kyle %d", input.index );
+// SP_NPC_Kyle, SP_NPC_Jan and SP_NPC_MonMothma stamp their own NPC_type.
+// The generic spawner instead carries the mapper's explicit role. The low
+// Galak bit selects the mech, never the unarmored cinematic actor.
+static outcastCast_t OutcastCast( const entityView_t &entities, int index, const entityString_t &type ) {
+	const bool			  generic = entities.Equal( type, "NPC_spawner" );
+	const entityString_t *npc	  = entities.Find( index, "NPC_type" );
+	if ( generic && ( !npc || !npc->length ) ) {
+		return CAST_NONE;
+	}
+	if ( generic ? entities.Equal( *npc, "kyle" ) : entities.Equal( type, "NPC_Kyle" ) ) {
+		return CAST_KYLE;
+	}
+	if ( generic ? entities.Equal( *npc, "monmothma" ) : entities.Equal( type, "NPC_MonMothma" ) ) {
+		return CAST_MOTHMA;
+	}
+	const bool jan		= generic ? entities.Equal( *npc, "jan" ) : entities.Equal( type, "NPC_Jan" );
+	const bool galak	= generic ? entities.Equal( *npc, "galak" ) : entities.Equal( type, "NPC_Galak" );
+	const bool imperial = generic ? entities.Equal( *npc, "imperial" ) : entities.Equal( type, "NPC_Imperial" );
+	float	   value	= 0;
+	bool	   found;
+	if ( !( jan || galak || imperial ) || !entities.Scalar( index, "spawnflags", value, found ) ||
+		 !( value >= 0 && value <= 65535 ) || value != int( value ) ) {
+		return CAST_NONE;
+	}
+	const int flags = found ? int( value ) : 0;
+	if ( !( flags & 32 ) ) {
+		return CAST_NONE;
+	}
+	if ( galak ) {
+		return generic || !( flags & 1 ) ? CAST_GALAK : CAST_NONE;
+	}
+	// A solid Jan or officer can start in BS_CINEMATIC and enter combat later.
+	if ( !( flags & 64 ) ) {
+		return CAST_NONE;
+	}
+	if ( jan ) {
+		return CAST_JAN;
+	}
+	const bool standard = npc && npc->length ? entities.Equal( *npc, "imperial" ) : !( flags & 3 );
+	return standard ? CAST_IMPERIAL : CAST_NONE;
+}
+
+struct outcastCastMember_t {
+	int			  entry;
+	outcastCast_t role;
+};
+
+// Select only from the rig libraries supported for this NPC. A dialogue
+// program can follow its actors in the entity lump. Resolve the appropriate
+// hand and animation bindings only after reading all of its AFFECT targets.
+static bool BindOutcastCast( mapScriptRunner_t &runner, outcastCast_t role, bool comlink, bool crystal, bool seated ) {
+	const int	   flags	  = runner.actorSpawnFlags;
+	const bool	   immediate  = !runner.targetName[ 0 ] && runner.actorCount == 1 && !runner.actorDelay &&
+								!( flags & ( 16 | ( 7 << 8 ) ) ) && ( flags & 64 ) && ( flags & 128 );
+	const char	  *library	  = "cinematic2";
+	const char	  *definition = NULL;
+	mapActorKind_t direct	  = MAP_ACTOR_NONE;
+	bool		   prop		  = false;
+	switch ( role ) {
+		case CAST_KYLE:
+			if ( crystal ) {
+				library	   = "cinematic3";
+				definition = "cinematic3_kyle";
+				direct	   = MAP_ACTOR_CINEMATIC3_KYLE;
+				prop	   = true;
+			} else if ( !seated || comlink ) {
+				definition = "cinematic2_kyle";
+				prop	   = comlink;
+			} else {
+				library	   = "cinematic";
+				definition = "cinematic_kyle";
+				direct	   = MAP_ACTOR_CINEMATIC_KYLE;
+			}
+			break;
+		case CAST_JAN:
+			library	   = crystal ? "cinematic3" : "cinematic";
+			definition = crystal ? "cinematic3_jan" : seated ? "cinematic_jan" : "cinematic2_jan";
+			direct	   = crystal ? MAP_ACTOR_CINEMATIC3_JAN : seated ? MAP_ACTOR_CINEMATIC_JAN : MAP_ACTOR_NONE;
+			break;
+		case CAST_MOTHMA:
+			library	   = "cinematic3";
+			definition = "cinematic3_mon_mothma";
+			direct	   = MAP_ACTOR_CINEMATIC3_MOTHMA;
+			prop	   = crystal;
+			break;
+		case CAST_GALAK:
+			definition = "cinematic2_galak";
+			break;
+		case CAST_IMPERIAL:
+			definition = "cinematic2_imperial";
+			break;
+		default:
+			return false;
+	}
+	const char *mesh = role == CAST_JAN && !crystal ? "cinematic_jan" : definition;
+	if ( fileSystem->ReadFile( va( "def/%s_actors.def", library ), NULL ) <= 0 ||
+		 fileSystem->ReadFile( va( "models/jk2/%s.md5mesh", mesh ), NULL ) <= 0 ) {
+		common->Warning( "jkxQ3Convert: missing %s assets for Outcast cast member %d", definition,
+						 runner.sourceEntity );
 		return false;
 	}
-	if ( fileSystem->ReadFile( "def/cinematic2_actors.def", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "models/jk2/cinematic2_kyle.md5mesh", NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: deferred Post walkway Kyle (export jk2-cinematic2-actors first)" );
-		return true;
+	// targetname gates activation. NPC_targetname belongs to the new actor.
+	// Keep immediate, non-solid set pieces at the exact authored pose origin.
+	if ( immediate && direct != MAP_ACTOR_NONE ) {
+		runner.actorKind	  = direct;
+		runner.actorCinematic = true;
+		runner.actorHandProps = prop;
+	} else {
+		idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "%s%s", definition,
+						 prop ? "_with_props" : "" );
+		runner.actorSpawnOnStart = !runner.targetName[ 0 ];
 	}
-	idStr::Copynz( runner.actorSpawnDef, "cinematic2_kyle", sizeof( runner.actorSpawnDef ) );
-	input.runners.entries.Append( runner );
-	++cinematicActorCount;
 	return true;
 }
 
-static void ReadCampaignComlinkActor( const campaignEntity_t &input, mapScriptRunner_t &runner, bool kyle,
-									  int &cinematicActorCount ) {
-	bool		found;
-	const bool	kyleActor  = kyle;
-	const bool	galakActor = input.entities.Equal( *input.classname, "NPC_Galak" );
-	const char *alias	   = runner.targetName;
-	const char *definition = kyleActor ? "cinematic2_kyle" : galakActor ? "cinematic2_galak" : "cinematic2_imperial";
-	if ( input.flags != ( galakActor ? 224 : 96 ) || input.count != 1 || runner.delay != 0 || runner.wait != 0 ||
-		 runner.scriptTargetName[ 0 ] != '\0' || input.entities.Find( input.index, "origin" ) == NULL ||
-		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
-		 strcmp( runner.scriptTargetName, alias ) != 0 ||
-		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) || !found ||
-		 fileSystem->ReadFile( "def/cinematic2_actors.def", NULL ) <= 0 ||
-		 fileSystem->ReadFile( va( "models/jk2/%s.md5mesh", definition ), NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: deferred cinematic2 actor %d (%s): source contract or asset bundle",
-						 input.index, runner.scriptTargetName );
-		return;
-	}
-	const char *spawnDefinition =
-		kyleActor && HaveCinematicHandProp( CINEMATIC_COMLINK_MODEL ) ? "cinematic2_kyle_with_props" : definition;
-	idStr::Copynz( runner.actorSpawnDef, spawnDefinition, sizeof( runner.actorSpawnDef ) );
-	input.runners.entries.Append( runner );
-	++cinematicActorCount;
-}
-
-static void ReadCampaignCrystalActor( const campaignEntity_t &input, mapScriptRunner_t &runner, bool kyle, bool jan,
-									  int &cinematicActorCount ) {
-	bool	   found;
-	const bool kyleActor   = kyle;
-	const bool janActor	   = jan;
-	const int  sourceFlags = 32 | 64 | 128; // CINEMATIC, NOTSOLID, STARTINSOLID.
-	if ( input.flags != sourceFlags || input.count != 1 || runner.delay != 0 || runner.wait != 0 ||
-		 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' || input.callback[ 0 ] != '\0' ||
-		 input.entities.Find( input.index, "origin" ) == NULL ||
-		 input.entities.Find( input.index, "spawnscript" ) != NULL ||
-		 input.entities.Find( input.index, "NPC_target" ) != NULL ||
-		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
-		 !runner.scriptTargetName[ 0 ] || !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ||
-		 !found || !HaveCinematic3Actors( ) ) {
-		common->Warning( "jkxQ3Convert: deferred cinematic3 actor %d (%s): source contract or asset bundle",
-						 input.index, runner.scriptTargetName );
-		return;
-	}
-	runner.actorKind =
-		kyleActor ? MAP_ACTOR_CINEMATIC3_KYLE : ( janActor ? MAP_ACTOR_CINEMATIC3_JAN : MAP_ACTOR_CINEMATIC3_MOTHMA );
-	runner.actorCinematic = true;
-	runner.actorHandProps = !janActor && HaveCinematicHandProp( CINEMATIC_CRYSTAL_MODEL );
-	input.runners.entries.Append( runner );
-	++cinematicActorCount;
-}
-
-static void ReadCampaignCompanionActor( const campaignEntity_t &input, mapScriptRunner_t &runner, bool cockpitJan,
-										bool cockpitKyle, bool &checkedCinematicActors, bool &haveCinematicActors,
-										int &cinematicActorCount, int &janCount ) {
-	bool	   found;
-	const int  cinematic	= 32;
-	const int  notSolid		= 64;
-	const int  startInSolid = 128;
-	const bool cockpitActor = cockpitJan || cockpitKyle;
-	const bool validFlags	= cockpitActor ? input.flags == cinematic + notSolid + startInSolid
-										   : ( input.flags == 0 || input.flags == cinematic );
-	bool	   haveAssets	= true;
-	if ( cockpitActor ) {
-		if ( !checkedCinematicActors ) {
-			const char *const required[] = { "models/jk2/cinematic_jan.md5mesh", "models/jk2/cinematic_kyle.md5mesh",
-											 "def/cinematic_actors.def" };
-			haveCinematicActors			 = true;
-			for ( int i = 0; i < int( sizeof( required ) / sizeof( required[ 0 ] ) ); ++i ) {
-				haveCinematicActors &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
-			}
-			checkedCinematicActors = true;
-		}
-		haveAssets = haveCinematicActors;
-	} else {
-		const char *const required[] = { "models/jk2/jan.md5mesh", "models/jk2/jan_idle.md5anim",
-										 "models/jk2/jan_walk.md5anim", "models/jk2/jan_run.md5anim" };
-		for ( int i = 0; i < int( sizeof( required ) / sizeof( required[ 0 ] ) ); ++i ) {
-			haveAssets &= fileSystem->ReadFile( required[ i ], NULL ) > 0;
+static void ReadCampaignCompanionActor( const campaignEntity_t &input, mapScriptRunner_t &runner, int &janCount ) {
+	bool			  found;
+	const char *const required[] = { "models/jk2/jan.md5mesh", "models/jk2/jan_idle.md5anim",
+									 "models/jk2/jan_walk.md5anim", "models/jk2/jan_run.md5anim" };
+	for ( const char *path : required ) {
+		if ( fileSystem->ReadFile( path, NULL ) <= 0 ) {
+			common->Warning( "jkxQ3Convert: deferred Jan %d (missing %s)", input.index, path );
+			return;
 		}
 	}
-	if ( !haveAssets || !validFlags || runner.targetName[ 0 ] != '\0' || input.callback[ 0 ] != '\0' ||
-		 runner.delay != 0 ||
+	if ( !input.hasRunnerOrigin ||
 		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
 					  sizeof( runner.scriptTargetName ) ) ||
-		 runner.scriptTargetName[ 0 ] == '\0' ||
 		 !RunnerText( input.entities, input.index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ) {
-		common->Warning( "jkxQ3Convert: deferred %s entity %d (missing skeletal assets or unsupported spawn fields)",
-						 cockpitActor ? "cockpit actor" : "Jan", input.index );
+		common->Warning( "jkxQ3Convert: deferred Jan entity %d (invalid actor fields)", input.index );
 		return;
 	}
-	runner.actorCinematic = cockpitActor || input.flags == cinematic;
-	if ( cockpitActor ) {
-		runner.actorKind = cockpitJan ? MAP_ACTOR_CINEMATIC_JAN : MAP_ACTOR_CINEMATIC_KYLE;
-		++cinematicActorCount;
-	} else {
-		const bool crouchReady = fileSystem->ReadFile( "def/jan_crouch.def", NULL ) > 0 &&
-								 fileSystem->ReadFile( "models/jk2/jan_crouch_idle.md5anim", NULL ) > 0 &&
-								 fileSystem->ReadFile( "models/jk2/jan_crouch_walk.md5anim", NULL ) > 0 &&
-								 fileSystem->ReadFile( "models/jk2/jan_crouch_walk_backwards.md5anim", NULL ) > 0;
-		const bool liftReady   = crouchReady && fileSystem->ReadFile( "def/jan_lift.def", NULL ) > 0 &&
-								 fileSystem->ReadFile( "models/jk2/jan_both_headnod.md5anim", NULL ) > 0;
-		runner.actorKind	   = crouchReady ? MAP_ACTOR_JAN_CROUCH_READY : MAP_ACTOR_JAN;
-		if ( liftReady ) {
-			runner.actorKind = fileSystem->ReadFile( "def/jan_armed.def", NULL ) > 0 &&
-									   fileSystem->ReadFile( "def/shuttle_guards.def", NULL ) > 0 &&
-									   fileSystem->ReadFile( "models/jk2/stormtrooper_ranged_attack.md5anim", NULL ) > 0
-								   ? MAP_ACTOR_JAN_ARMED_READY
-								   : MAP_ACTOR_JAN_LIFT_READY;
-		}
-		++janCount;
+	runner.actorCinematic  = ( runner.actorSpawnFlags & 32 ) != 0;
+	const bool crouchReady = fileSystem->ReadFile( "def/jan_crouch.def", NULL ) > 0 &&
+							 fileSystem->ReadFile( "models/jk2/jan_crouch_idle.md5anim", NULL ) > 0 &&
+							 fileSystem->ReadFile( "models/jk2/jan_crouch_walk.md5anim", NULL ) > 0 &&
+							 fileSystem->ReadFile( "models/jk2/jan_crouch_walk_backwards.md5anim", NULL ) > 0;
+	const bool liftReady   = crouchReady && fileSystem->ReadFile( "def/jan_lift.def", NULL ) > 0 &&
+							 fileSystem->ReadFile( "models/jk2/jan_both_headnod.md5anim", NULL ) > 0;
+	runner.actorKind	   = crouchReady ? MAP_ACTOR_JAN_CROUCH_READY : MAP_ACTOR_JAN;
+	if ( liftReady ) {
+		runner.actorKind = fileSystem->ReadFile( "def/jan_armed.def", NULL ) > 0 &&
+								   fileSystem->ReadFile( "def/shuttle_guards.def", NULL ) > 0 &&
+								   fileSystem->ReadFile( "models/jk2/stormtrooper_ranged_attack.md5anim", NULL ) > 0
+							   ? MAP_ACTOR_JAN_ARMED_READY
+							   : MAP_ACTOR_JAN_LIFT_READY;
 	}
+	++janCount;
 	input.runners.entries.Append( runner );
 }
 
@@ -4169,8 +4179,9 @@ struct campaignImport_t {
 	bool	   haveGuardAssets		  = false;
 	int		   cockpitSpeakerCount	  = 0;
 	int		   cinematicAudioCount	  = 0;
-	bool	   checkedCinematicActors = false;
-	bool	   haveCinematicActors	  = false;
+	idList<outcastCastMember_t> castMembers;
+	idDict						comlinkCast;
+	idDict						crystalCast;
 	int		   navGoalCount			  = 0;
 	int		   combatPointCount		  = 0;
 
@@ -4391,12 +4402,8 @@ struct campaignReader_t {
 	const char			 *creature			  = NULL;
 	const outcastDroid_t *outcastDroid		  = NULL;
 	bool				  jan				  = false;
-	bool				  kyle				  = false;
 	bool				  imperial			  = false;
-	bool				  walkwayKyle		  = false;
-	bool				  cinematic2Actor	  = false;
-	bool				  cinematic3Actor	  = false;
-	bool				  cockpitJan		  = false;
+	outcastCast_t		  cast				  = CAST_NONE;
 	bool				  stormtrooper		  = false;
 	bool				  interrogator		  = false;
 	bool				  sentry			  = false;
@@ -4407,7 +4414,6 @@ struct campaignReader_t {
 	bool				  shuttleGuard		  = false;
 	bool				  baseAmbushCrouched  = false;
 	bool				  baseAmbushGuard	  = false;
-	bool				  cockpitKyle		  = false;
 	const entityString_t *keyMessage		  = NULL;
 	int					  panelKey			  = 0;
 	bool				  sourceGlass		  = false;
@@ -4596,20 +4602,14 @@ void campaignReader_t::ClassifyMovers( ) {
 void campaignReader_t::ClassifyActors( ) {
 	creature						= classname ? LegacyCreature( scene.entities, *classname ) : NULL;
 	outcastDroid					= classname ? OutcastDroid( scene.entities, index, *classname ) : NULL;
-	jan								= classname != NULL && scene.entities.Equal( *classname, "NPC_Jan" );
-	kyle							= classname != NULL && scene.entities.Equal( *classname, "NPC_Kyle" );
+	cast							= classname ? OutcastCast( scene.entities, index, *classname ) : CAST_NONE;
 	const entityString_t *npcTarget = scene.entities.Find( index, "NPC_targetname" );
-	imperial						= classname && scene.entities.Equal( *classname, "NPC_Imperial" );
-	walkwayKyle						= kyle && pointName && scene.entities.Equal( *pointName, "ww_fake_kyle" );
-	cinematic2Actor = npcTarget && pointName &&
-					  ( kyle || imperial || ( classname && scene.entities.Equal( *classname, "NPC_Galak" ) ) ) &&
-					  npcTarget->length >= 9 &&
-					  !idStr::Icmpn( scene.entities.StringData( *npcTarget ), "cinematic", 9 );
-	cinematic3Actor = npcTarget && !pointName &&
-					  ( kyle || jan || ( classname && scene.entities.Equal( *classname, "NPC_MonMothma" ) ) ) &&
-					  npcTarget->length >= 11 &&
-					  !idStr::Icmpn( scene.entities.StringData( *npcTarget ), "cinematic3_", 11 );
-	cockpitJan		= jan && npcTarget != NULL && scene.entities.Equal( *npcTarget, "cinematic1_jan" );
+	const entityString_t *npc		= classname && scene.entities.Equal( *classname, "NPC_spawner" )
+										  ? scene.entities.Find( index, "NPC_type" )
+										  : NULL;
+	jan		 = classname &&
+			   ( scene.entities.Equal( *classname, "NPC_Jan" ) || ( npc && scene.entities.Equal( *npc, "jan" ) ) );
+	imperial = classname && scene.entities.Equal( *classname, "NPC_Imperial" );
 	stormtrooper	= classname != NULL && scene.entities.Equal( *classname, "NPC_Stormtrooper" );
 	interrogator	= classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Interrogator" );
 	sentry			= classname && scene.entities.Equal( *classname, "NPC_Droid_Sentry" );
@@ -4617,7 +4617,7 @@ void campaignReader_t::ClassifyActors( ) {
 	deathDonor		= npcDeathTarget && npcDeathTarget->length && ( stormtrooper || imperial );
 	const entityString_t *guardTarget = stormtrooper ? npcTarget : NULL;
 	labMiner						  = stormtrooper && pointName && scene.entities.Equal( *pointName, "lab_miners" );
-	triggeredSquad	   = !cinematic2Actor && !labMiner && ( stormtrooper || imperial ) &&
+	triggeredSquad	   = cast == CAST_NONE && !labMiner && ( stormtrooper || imperial ) &&
 						 ( imperial || pointName || deathDonor ) && !scene.entities.Find( index, "NPC_type" );
 	shuttleGuard	   = guardTarget != NULL && ( scene.entities.Equal( *guardTarget, "st_guard1" ) ||
 												  scene.entities.Equal( *guardTarget, "st_guard2" ) );
@@ -4625,7 +4625,6 @@ void campaignReader_t::ClassifyActors( ) {
 	baseAmbushGuard =
 		guardTarget != NULL && ( baseAmbushCrouched || scene.entities.Equal( *guardTarget, "ambush_st1" ) ||
 								 scene.entities.Equal( *guardTarget, "shoot_glass" ) );
-	cockpitKyle			   = kyle && npcTarget != NULL && scene.entities.Equal( *npcTarget, "cinematic1_kyle" );
 	keyMessage			   = scene.entities.Find( index, "message" );
 	panelKey			   = 0;
 	if ( keyMessage && classname && scene.entities.Equal( *classname, "misc_security_panel" ) ) {
@@ -4650,14 +4649,13 @@ campaignStep_t campaignReader_t::Admit( ) {
 	humanoid	  = NULL;
 	plainInfantry = false;
 	if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
-		 !generatorModel && !breakableGenerator && !jan && !cockpitKyle && !walkwayKyle && !cinematic2Actor &&
-		 !cinematic3Actor && !( kyle && scene.entities.Find( index, "NPC_targetname" ) ) && !shuttleGuard &&
-		 panelKey == 0 && !sourceGlass && !location && !tripMine && !baseAmbushGuard && !sentry && !interrogator &&
-		 !triggeredSquad && !labMiner && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker &&
-		 !cinematicAudio && !sourceBeam && !walkwayTrail && !wall && !smallShield && !largeShield && !bacta &&
-		 !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack &&
-		 !securityCamera && !beamTrain && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock &&
-		 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+		 !generatorModel && !breakableGenerator && !jan && cast == CAST_NONE && !shuttleGuard && panelKey == 0 &&
+		 !sourceGlass && !location && !tripMine && !baseAmbushGuard && !sentry && !interrogator && !triggeredSquad &&
+		 !labMiner && !refTag && !cameraTrackCorner && !lookPoint && !cockpitSpeaker && !cinematicAudio &&
+		 !sourceBeam && !walkwayTrail && !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation &&
+		 !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera &&
+		 !beamTrain && !gonk && !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover &&
+		 !crystalCutter && !crystalPod && navGoalSize == 0 &&
 		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
@@ -4940,42 +4938,22 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 }
 
 campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
-	if ( walkwayKyle ) {
-		if ( !ReadCampaignWalkwayKyle( input, runner, scene.cinematicActorCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
-	if ( cinematic2Actor && ( !kyle || flags == 96 ) ) {
-		ReadCampaignComlinkActor( input, runner, kyle, scene.cinematicActorCount );
-		return STEP_DONE;
-	}
-	if ( cinematic3Actor ) {
-		ReadCampaignCrystalActor( input, runner, kyle, jan, scene.cinematicActorCount );
-		return STEP_DONE;
-	}
-	// Outcast NPC_SetMiscDefaultData gives CLASS_KYLE a cinematic default even without
-	// SFB_CINEMATIC. NOTSOLID and STARTINSOLID independently affect physics.
-	// targetname gates the spawner, NPC_targetname names the actor for ICARUS.
-	const int cinematicNonSolid = 32 | 64;
-	if ( ( kyle || ( jan && ( int( flags ) & cinematicNonSolid ) == cinematicNonSolid ) ) && !cockpitJan &&
-		 !cockpitKyle && scene.entities.Find( index, "NPC_targetname" ) ) {
+	if ( cast != CAST_NONE ) {
 		bool found;
-		if ( !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
+		if ( !input.hasRunnerOrigin ||
+			 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
 						  sizeof( runner.scriptTargetName ) ) ||
-			 !runner.scriptTargetName[ 0 ] || !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
+			 !RunnerText( input.entities, input.index, "NPC_target", runner.relayTarget,
+						  sizeof( runner.relayTarget ) ) ||
+			 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ) {
 			return STEP_ERROR;
 		}
-		idStr::Copynz( runner.actorSpawnDef, kyle ? "cinematic_kyle" : "cinematic_jan",
-					   sizeof( runner.actorSpawnDef ) );
-		runner.actorSpawnOnStart = !pointName;
-		scene.runners.entries.Append( runner );
+		scene.castMembers.Append( outcastCastMember_t{ scene.runners.entries.Append( runner ), cast } );
 		++scene.cinematicActorCount;
 		return STEP_DONE;
 	}
-	if ( jan || cockpitKyle ) {
-		ReadCampaignCompanionActor( input, runner, cockpitJan, cockpitKyle, scene.checkedCinematicActors,
-									scene.haveCinematicActors, scene.cinematicActorCount, scene.janCount );
+	if ( jan ) {
+		ReadCampaignCompanionActor( input, runner, scene.janCount );
 		return STEP_DONE;
 	}
 	if ( cinematicAudio ) {
@@ -5808,6 +5786,27 @@ campaignStep_t campaignReader_t::InspectCallback( const icarusView_t &script, co
 		++deferredCallback;
 		return STEP_DONE;
 	}
+	// A conversation can address several actors. Record its cast from the
+	// program, then select the compatible rig after all runners are known.
+	if ( cinematic2 || cinematic3 ) {
+		if ( uint64_t( script.Count( ) ) > scene.work ) {
+			return STEP_ERROR;
+		}
+		scene.work -= script.Count( );
+		for ( int at = icarusView_t::FIRST_INSTRUCTION; script.ReadInstruction( at, op ); at = op.nextOffset ) {
+			icarusMember_t receiver;
+			if ( op.opcode != ravenIcarus::ID_AFFECT || !script.ReadMember( op, 0, receiver ) || !receiver.Text( ) ||
+				 !*receiver.Text( ) || receiver.length > 128 ) {
+				continue;
+			}
+			if ( cinematic2 ) {
+				scene.comlinkCast.SetBool( receiver.Text( ), true );
+			}
+			if ( cinematic3 ) {
+				scene.crystalCast.SetBool( receiver.Text( ), true );
+			}
+		}
+	}
 	return STEP_NEXT;
 }
 
@@ -6032,6 +6031,29 @@ bool campaignImport_t::ReadEntities( ) {
 		campaignReader_t reader = { *this, index, classname };
 		if ( reader.Read( ) == STEP_ERROR ) {
 			common->Warning( "jkxQ3Convert: %s entity %d failed campaign import", sceneStem, index );
+			return false;
+		}
+	}
+	for ( int i = 0; i < castMembers.Num( ); ++i ) {
+		const outcastCastMember_t &member = castMembers[ i ];
+		mapScriptRunner_t		  &actor  = runners.entries[ member.entry ];
+		const char				  *alias  = actor.scriptTargetName;
+		// STARTINSOLID controls placement, not the pose. Even untriggered
+		// doubles stand unless their own sequencer requests a cockpit clip.
+		bool seated = false;
+		if ( member.role == CAST_KYLE || member.role == CAST_JAN ) {
+			idStrList	  clips;
+			scriptClips_t scan( assets, false, NULL );
+			if ( !scan.DiscoverReceiver( entities, actor.sourceEntity, clips ) ) {
+				common->Warning( "jkxQ3Convert: cannot inspect %s cast member %d", sceneStem, actor.sourceEntity );
+				return false;
+			}
+			for ( int j = 0; j < clips.Num( ); ++j ) {
+				seated |= !clips[ j ].Icmpn( "BOTH_COCKPIT_", 13 );
+			}
+		}
+		if ( !BindOutcastCast( actor, member.role, *alias && comlinkCast.FindKey( alias ),
+							   *alias && crystalCast.FindKey( alias ), seated ) ) {
 			return false;
 		}
 	}
@@ -7219,8 +7241,14 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 		return false;
 	}
 	const int  bits		 = found ? int( flags ) : 0;
-	const bool cinematic = actor.cast && ( bits & 32 );
-	if ( !cinematic && !actor.howler && !actor.trooper && !actor.specialist.role && !actor.rosh ) {
+	const char *role	  = actor.cast && ( bits & 32 ) && !actor.binding
+								? AcademyCastRole( entities, *type, bits, actor.castLibrary.HasEnsemble( ), i )
+								: NULL;
+	const bool	cinematic = ( actor.binding || role ) && ( bits & 32 );
+	// SP_NPC_Player assigns the Player profile independently of SFB_CINEMATIC.
+	// An ordinary double still follows the selected character and scene library.
+	const bool playerDouble = !source.multiplayer && entities.Equal( *type, "NPC_Player" );
+	if ( !cinematic && !playerDouble && !actor.howler && !actor.trooper && !actor.specialist.role && !actor.rosh ) {
 		return true;
 	}
 	runner.actorSpawnFlags = bits;
@@ -7242,14 +7270,18 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 	runner.checkSpawnFloor	 = cinematic && !( bits & 128 );
 	runner.actorSpawnCombat	 = !cinematic;
 	if ( cinematic ) {
-		const idStr def = actor.binding
-							  ? idStr( actor.binding->set.GetString( "def" ) )
-							  : actor.castLibrary.Definition(
-									AcademyCastRole( entities, *type, bits, actor.castLibrary.HasEnsemble( ) ), bits );
+		const idStr def =
+			actor.binding ? idStr( actor.binding->set.GetString( "def" ) ) : actor.castLibrary.Definition( role, bits );
 		if ( def.Length( ) >= int( sizeof( runner.actorSpawnDef ) ) || !idGameDirPolicy::IsPortableSegment( def ) ) {
 			return false;
 		}
 		idStr::Copynz( runner.actorSpawnDef, def, sizeof( runner.actorSpawnDef ) );
+	} else if ( playerDouble ) {
+		if ( actor.castLibrary.prefix.Length( ) >= int( sizeof( runner.actorModelPrefix ) ) ) {
+			return false;
+		}
+		idStr::Copynz( runner.actorSpawnDef, "academy_player_double", sizeof( runner.actorSpawnDef ) );
+		idStr::Copynz( runner.actorModelPrefix, actor.castLibrary.prefix, sizeof( runner.actorModelPrefix ) );
 	} else if ( actor.specialist.role ) {
 		if ( !ReadAcademySpecialist( entities, runner, actor.specialist ) ) {
 			return false;
@@ -7689,7 +7721,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( hazard );
 			continue;
 		}
-		const bool cast	  = castBindings[ i ] || AcademyCastRole( entities, *type, 0, castLibrary.HasEnsemble( ) );
+		const bool cast	  = castBindings[ i ] || AcademyCastRole( entities, *type, 0, castLibrary.HasEnsemble( ), i );
 		const bool howler = entities.Equal( *type, "NPC_Monster_Howler" );
 		const academyInfantry_t *trooper = multiplayer ? NULL : AcademyInfantrySpawner( entities, *type );
 		arenaNPC_t specialist			 = multiplayer ? arenaNPC_t{ } : AcademySpecialist( entities, i, *type, false );
@@ -10973,10 +11005,58 @@ static void AppendJK2ActorChannels( idStr &definition, bool anatomical = false )
 	}
 }
 
+// The PK3 inventory owns each cast library. A map supplies only receiver
+// identities and script edges. Release each BSP before reading the next.
+static const outcastCastClips_t *OutcastCastClips( const char *base ) {
+	assetSet_t assets;
+	if ( !OpenSources( base, assets ) ) {
+		return NULL;
+	}
+	conversionContext_t &context = ConversionContext( );
+	outcastCastClips_t	&bank	 = context.recipe && SameCampaignSources( assets, *context.recipe )
+									   ? context.recipe->castClips
+									   : context.castClips;
+	if ( bank.ready ) {
+		return &bank;
+	}
+	idList<assetReference_t> maps;
+	if ( !assets.List( "maps", ".bsp", maps, context.limits ) ) {
+		return NULL;
+	}
+	for ( int i = 0; i < maps.Num( ); ++i ) {
+		idList<byte> bytes;
+		bspView_t	 bsp;
+		entityView_t entities;
+		if ( !assets.Read( maps[ i ], bytes ) || !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) ) {
+			common->Warning( "jkxQ3Convert: unreadable cast source %s", maps[ i ].name );
+			return NULL;
+		}
+		for ( int j = 0; j < entities.Count( ); ++j ) {
+			const entityString_t *type = entities.LastField( j, "classname" );
+			const outcastCast_t	  role = type ? OutcastCast( entities, j, *type ) : CAST_NONE;
+			if ( role == CAST_NONE ) {
+				continue;
+			}
+			scriptClips_t scan( assets, false, NULL );
+			if ( !scan.DiscoverReceiver( entities, j, bank.requested[ role ] ) ) {
+				common->Warning( "jkxQ3Convert: cast clip discovery failed in %s at actor %d", maps[ i ].name, j );
+				return NULL;
+			}
+		}
+	}
+	bank.ready = true;
+	return &bank;
+}
+
 // Keep the original standalone speech/death exports and their alias order.
 // CG facial expressions use the actor's own humanoid animation set. In
 // particular, the cinematic and anatomical hierarchies are not interchangeable.
-static bool BindJK2ActorFaces( idStr &definition, int actorCount = 1 ) {
+static bool BindJK2ActorFaces( idStr &definition, int actorCount = 1, const char *base = NULL,
+							   const outcastCast_t *roles = NULL ) {
+	const outcastCastClips_t *bank = roles ? OutcastCastClips( base ) : NULL;
+	if ( roles && !bank ) {
+		return false;
+	}
 	idLexer declarations( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
 	if ( !declarations.LoadMemory( definition, definition.Length( ), "Outcast facial bindings" ) ) {
 		return false;
@@ -11029,6 +11109,23 @@ static bool BindJK2ActorFaces( idStr &definition, int actorCount = 1 ) {
 			}
 			body += va( "anim %s \"%s\"\n", pose, path );
 		}
+		if ( bank ) {
+			// Bind only real, compatible clips in this mesh's generated library.
+			// Explicit aliases own frame commands and take precedence.
+			const idStrList &requested = bank->requested[ *roles++ ];
+			for ( int i = 0; i < requested.Num( ); ++i ) {
+				const char *clip = requested[ i ].c_str( );
+				if ( body.Find( va( "\nanim %s ", clip ), false ) >= 0 ) {
+					continue;
+				}
+				const char *path = paths.GetString( clip );
+				if ( !*path || fileSystem->ReadFile( path, NULL ) <= 0 ) {
+					common->Warning( "jkxQ3Convert: %s has no scripted animation %s", stem.c_str( ), clip );
+					continue;
+				}
+				body += va( "anim %s \"%s\"\n", clip, path );
+			}
+		}
 		updated.Append( definition.c_str( ) + cursor, start - cursor );
 		updated += body;
 		cursor = end;
@@ -11060,6 +11157,23 @@ static void ExportJK2FacePoses( const char *base, bool anatomical = false ) {
 		}
 	}
 	common->Printf( "jkxQ3Convert: exported the five authored JK2 facial poses\n" );
+}
+
+static bool AppendStandingJan( idStr &definitions ) {
+	idDict paths;
+	if ( !ReadJK2GameplayClips( "cinematic_jan", paths ) ) {
+		return false;
+	}
+	const char *idle = paths.GetString( "BOTH_STAND5" );
+	if ( !*idle || fileSystem->ReadFile( idle, NULL ) <= 0 ) {
+		common->Warning( "jkxQ3Convert: missing standing Jan pose BOTH_STAND5" );
+		return false;
+	}
+	definitions +=
+		va( "model cinematic2_jan_model\n{\ninherit cinematic_jan_model\nanim idle \"%s\"\n}\n"
+			"entityDef cinematic2_jan\n{\n\"inherit\" \"cinematic_jan\"\n\"model\" \"cinematic2_jan_model\"\n}\n",
+			idle );
+	return true;
 }
 
 static void ExportJK2BridgeActors( const char *base ) {
@@ -11120,7 +11234,8 @@ static void ExportJK2BridgeActors( const char *base ) {
 						 !idStr::Icmp( actorNames[ actor ], "kyle" ) ? "\"npc_type\" \"kyle\"\n" : "" );
 		definitions += declaration;
 	}
-	if ( success && BindJK2ActorFaces( definitions, 2 ) &&
+	const outcastCast_t roles[] = { CAST_JAN, CAST_KYLE };
+	if ( success && BindJK2ActorFaces( definitions, 2, base, roles ) && AppendStandingJan( definitions ) &&
 		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 bridge actors and cockpit clips\n" );
 		return;
@@ -11274,7 +11389,8 @@ static void ExportJK2Cinematic2Actors( const char *base ) {
 						 !idStr::Icmp( names[ actor ], "kyle" ) ? "\"npc_type\" \"kyle\"\n" : "" );
 		definitions += declaration;
 	}
-	if ( success && BindJK2CinematicWalks( base, definitions ) && BindJK2ActorFaces( definitions, 3 ) &&
+	const outcastCast_t roles[] = { CAST_KYLE, CAST_GALAK, CAST_IMPERIAL };
+	if ( success && BindJK2CinematicWalks( base, definitions ) && BindJK2ActorFaces( definitions, 3, base, roles ) &&
 		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 cinematic2 Kyle, Galak and Imperial actors\n" );
 		return;
@@ -11356,7 +11472,8 @@ static void ExportJK2Cinematic3Actors( const char *base ) {
 						 stem, stem, !idStr::Icmp( names[ actor ], "kyle" ) ? "\"npc_type\" \"kyle\"\n" : "" );
 		definitions += declaration;
 	}
-	if ( success && BindJK2ActorFaces( definitions, 3 ) &&
+	const outcastCast_t roles[] = { CAST_KYLE, CAST_JAN, CAST_MOTHMA };
+	if ( success && BindJK2ActorFaces( definitions, 3, base, roles ) &&
 		 PublishGeneratedFile( output, definitions.c_str( ), definitions.Length( ) ) ) {
 		common->Printf( "jkxQ3Convert: exported JK2 cinematic3 Kyle, Jan and Mon Mothma actors\n" );
 		return;

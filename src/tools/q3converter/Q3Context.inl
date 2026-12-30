@@ -60,11 +60,27 @@ struct boundItem_t {
 	float extents[ 3 ];
 };
 
+enum outcastCast_t {
+	CAST_NONE,
+	CAST_KYLE,
+	CAST_JAN,
+	CAST_GALAK,
+	CAST_IMPERIAL,
+	CAST_MOTHMA,
+	CAST_COUNT
+};
+
+struct outcastCastClips_t {
+	idStrList requested[ CAST_COUNT ];
+	bool	  ready = false;
+};
+
 struct conversionContext_t {
 	outputNamespace_t &output = outputNamespace;
 	bspSettings_t	   limits;
 	sourceIndex_t	   index;
 	idAutoPtr<icarusLibrary_t> scripts;
+	outcastCastClips_t		   castClips;
 	conversionContext_t *recipe		   = NULL;
 	sceneMedia_t		*media		   = NULL;
 	campaignOutput_t	*installedOutput = NULL;

@@ -340,6 +340,9 @@ def academy_cast(recipe, stem):
         recipe.campaign("followup-plan")
         recipe.emit("jobs", "jobs/yavin1b.txt")
         recipe.campaign("followup")
+        # The native inventory owns the remaining scene banks and their dependencies.
+        recipe.campaign("cast-list")
+        recipe.emit("jobs", "jobs/cast-list.txt")
         recipe.require(
             "def/jk3_yavin1b_cast.def",
             "def/jk3_cultist1_voice.def",

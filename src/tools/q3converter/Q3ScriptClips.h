@@ -42,6 +42,17 @@ public:
 				}
 			}
 		}
+		return Collect( clips, receiverFilter != NULL );
+	}
+
+	// A BSP alias belongs to a single scene. Keep the queue, task names and
+	// receiver selection local even when a different map reuses the alias.
+	bool DiscoverReceiver( const entityView_t &entities, int receiver, idStrList &clips ) {
+		return Roots( entities, NULL, NULL, receiver ) && Collect( clips, true );
+	}
+
+private:
+	bool Collect( idStrList &clips, bool cast ) {
 		for ( int i = 0; i < queue.Num( ); ++i ) {
 			const animationProgram_t program = queue[ i ];
 			assetReference_t		 source;
@@ -53,7 +64,7 @@ public:
 			icarusView_t view;
 			if ( !assets.Read( source, bytes, icarusView_t::MAX_BYTES ) || bytes.Num( ) > budget ||
 				 !view.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), academy ) ||
-				 !Scan( view, program.receiver, clips, receiverFilter != NULL ) ) {
+				 !Scan( view, program.receiver, clips, cast ) ) {
 				common->Warning( "jkxQ3Convert: invalid animation script %s", source.name );
 				return false;
 			}
@@ -63,7 +74,6 @@ public:
 		return true;
 	}
 
-private:
 	assetSet_t				  &assets;
 	bool					   academy;
 	const char				  *actor;
@@ -98,6 +108,10 @@ private:
 			 !assets.Read( source, bytes ) || !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) ) {
 			return false;
 		}
+		return Roots( entities, filter, receiverFilter, -1 );
+	}
+
+	bool Roots( const entityView_t &entities, rootFilter_t filter, rootFilter_t receiverFilter, int selected ) {
 		for ( int i = 0; i < entities.Count( ); ++i ) {
 			if ( filter && !filter( entities, i ) ) {
 				continue;
@@ -112,7 +126,10 @@ private:
 			}
 			bool receiver = !actor || ( target && entities.Equal( *target, actor ) );
 			bool registerAlias = false;
-			if ( receiverFilter ) {
+			if ( selected >= 0 ) {
+				receiver	  = i == selected;
+				registerAlias = receiver;
+			} else if ( receiverFilter ) {
 				// Keep every caller in the scan, but only collect clips on the
 				// selected receivers. A cast member may direct a different rig.
 				receiver	  = receiverFilter( entities, i );
@@ -152,7 +169,13 @@ private:
 					continue;
 				}
 				char script[ 512 ];
-				if ( !entities.CopyString( pair.value, script, sizeof( script ) ) || !Queue( script, receiver ) ) {
+				if ( !entities.CopyString( pair.value, script, sizeof( script ) ) ) {
+					return false;
+				}
+				if ( !idStr::Icmpn( script, "bs_", 3 ) || !idStr::Icmp( script, "default" ) ) {
+					continue;
+				}
+				if ( !Queue( script, receiver ) ) {
 					return false;
 				}
 			}

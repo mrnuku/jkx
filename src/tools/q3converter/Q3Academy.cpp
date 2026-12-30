@@ -1414,6 +1414,8 @@ static bool SceneInputs( const idStr &selected, idStrList &stems ) {
 	return stems.Num( ) > 0;
 }
 
+#include "Q3AcademyCast.inl"
+
 // BOTH_CIN identifiers are reused across independent animation banks. Carry
 // the selected group through skin conversion, pose binding and event lookup.
 struct castLibrary_t {
@@ -1432,9 +1434,8 @@ struct castExport_t {
 	const char *clipPrefix;
 };
 
-static const castExport_t introExport	  = { "yavin1", "cin_" };
+static const castExport_t introExport	  = { sharedCastStem, "cin_" };
 static const castExport_t companionExport = { "yavin1b", "y1b_" };
-static const castExport_t ceremonyExport  = { "academy1", "academy1_" };
 
 // SP_NPC_Jedi rolls 0..11 in this order, rerolling the player family.
 static const int studentCount = int( sizeof( campaignStudentRoles ) / sizeof( campaignStudentRoles[ 0 ] ) );
@@ -1697,6 +1698,12 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 		if ( student ) {
 			StudentColorField( *student, out );
 		}
+		if ( scene->model.FindKey( "npc" ) ) {
+			out += va( "\"npc_type\" \"%s\"\n", scene->model.GetString( "npc" ) );
+		}
+		if ( scene->model.FindKey( "playerModel" ) ) {
+			out += va( "\"playerModel\" \"%s\"\n", scene->model.GetString( "playerModel" ) );
+		}
 		out += "\"health\" \"100\"\n"
 			   "\"team\" \"0\"\n"
 			   "\"cinematic\" \"1\"\n"
@@ -1710,7 +1717,6 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			   "\"maxs\" \"16 16 64\"\n"
 			   "\"ik_numLegs\" \"0\"\n"
 			   "\"cinematic_hand_props\" \"1\"\n"
-			   "\"cinematic_datapad_model\" \"cin_datapad_model\"\n"
 			   "\"cinematic_hand_left_joint\" \"lhang_tag_bone\"\n"
 			   "\"cinematic_hand_left_offset\" \"0 0 0\"\n"
 			   "\"cinematic_hand_left_angles\" \"0 -90 0\"\n";
@@ -1723,8 +1729,8 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 			if ( rolePrefix != "cin_" ) {
 				out += "\"cinematic_model_prefix\" \"" + rolePrefix + "\"\n";
 			}
-			out +=
-				"\"custom_character\" \"1\"\n\"npc_type\" \"player\"\n\"blaster_attachment\" \"academy_pistol_held\"\n";
+			out += "\"custom_character\" \"1\"\n\"npc_type\" \"player\"\n\"playerModel\" \"player\"\n"
+				   "\"blaster_attachment\" \"academy_pistol_held\"\n";
 		}
 		if ( scene->model.FindKey( "attachment" ) ) {
 			out += va( "\"def_attach_scepter\" \"%s\"\n", scene->model.GetString( "attachment" ) );
@@ -2046,8 +2052,6 @@ bool Actor( assetSet_t &assets, const idStr &role, const idStr &actor, idStr &ou
 	return true;
 }
 
-#include "Q3AcademyCast.inl"
-
 static bool StudentRoot( const entityView_t &entities, int index ) {
 	const entityString_t *type = entities.LastField( index, "classname" );
 	float				  flags;
@@ -2063,12 +2067,13 @@ static bool CastRoot( const entityView_t &entities, int index ) {
 	return !StudentRoot( entities, index );
 }
 
-static bool CastPlayerReceiver( const entityView_t &entities, int index ) {
+static bool CastReceiver( const entityView_t &entities, int index ) {
 	const entityString_t *type = entities.LastField( index, "classname" );
 	float				  flags;
 	bool				  found;
-	return type && entities.Equal( *type, "NPC_Player" ) && entities.Scalar( index, "spawnflags", flags, found ) &&
-		   found && flags >= 0 && flags <= 65535 && ( int( flags ) & 32 );
+	return type && ( entities.Equal( *type, "NPC_Player" ) ||
+					 ( entities.Scalar( index, "spawnflags", flags, found ) && found && flags >= 0 && flags <= 65535 &&
+					   ( int( flags ) & 32 ) && AcademyCastRole( entities, *type, int( flags ), true, index ) ) );
 }
 
 static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool students, castLibrary_t &scene,
@@ -2100,11 +2105,11 @@ static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool st
 	assetReference_t events;
 	scene.settings.SetBool( "events", assets.Find( "models/players/" + library + "/animevents.cfg", events ) );
 	if ( !splitStudents ) {
-		if ( scene.roles.GetBool( "rosh" ) || playerOnly ) {
+		if ( scene.roles.GetBool( "rosh" ) || scene.roles.GetBool( "jaden" ) ) {
 			scene.settings.Set( "gait", "rosh_penin" );
 		}
 		scene.settings.SetBool( "castAAS", scene.roles.GetBool( "master" ) || scene.roles.GetBool( "trainer" ) );
-		scene.settings.SetBool( "playerAAS", scene.roles.GetBool( "companion" ) || playerOnly );
+		scene.settings.SetBool( "playerAAS", scene.roles.GetBool( "companion" ) || scene.roles.GetBool( "jaden" ) );
 		if ( scene.roles.GetBool( "master" ) ) {
 			scene.skins.Set( "jedimaster", stem + "_master" );
 		}
@@ -2114,7 +2119,7 @@ static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool st
 		if ( scene.roles.GetBool( "jedi" ) ) {
 			scene.skins.Set( "jedi2", stem + "_jedi2" );
 		}
-		if ( scene.roles.GetBool( "stormtrooper" ) ) {
+		if ( scene.roles.GetBool( "stormtrooper" ) || scene.roles.GetBool( "trooperSkin" ) ) {
 			scene.skins.Set( "stormtrooper", idStr( prefix ) + "trooper" );
 		}
 	}
@@ -2126,7 +2131,11 @@ static bool CastAnimations( assetSet_t &assets, const castExport_t &job, bool st
 	if ( splitStudents ) {
 		filter = students ? StudentRoot : CastRoot;
 	}
-	if ( !scan.Discover( map, requested, filter, playerOnly ? CastPlayerReceiver : NULL ) || !requested.Num( ) ) {
+	// Keep every caller when finding scripted poses. Only humanoid cast
+	// receivers can contribute clips to this bank, not creatures or movers.
+	const bool ownedReceivers = !splitStudents && !companion && !shared;
+	if ( !scan.Discover( map, requested, filter, ownedReceivers ? CastReceiver : NULL ) ||
+		 ( !ownedReceivers && !requested.Num( ) ) ) {
 		common->Warning( "jkxQ3Convert: missing animation dependencies for %s", map );
 		return false;
 	}
@@ -2375,9 +2384,9 @@ static bool ReadAnimationSounds( assetSet_t &assets, const char *path, idList<an
 		const int probability = lex.ParseInt( );
 		const bool swing	   = numbered && name == "sound/weapons/saber/saberhup";
 		cue.weaponChannel = channel && bus == "CHAN_WEAPON" && upper && !cue.voice;
-		cue.distant			   = arena && channel && bus == "CHAN_LESS_ATTEN";
+		cue.distant			   = ( arena || cinematic ) && channel && bus == "CHAN_LESS_ATTEN";
 		cue.globalVoice		   = arena && channel && bus == "CHAN_VOICE_GLOBAL";
-		const bool announcer   = arena && channel && bus == "CHAN_ANNOUNCER";
+		const bool announcer   = ( arena || cinematic ) && channel && bus == "CHAN_ANNOUNCER";
 		if ( lex.HadError( ) ||
 			 ( channel && bus != "CHAN_AUTO" && !cue.weaponChannel && !cue.distant && !cue.globalVoice &&
 			   !announcer ) ||
@@ -2560,15 +2569,19 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 }
 
 static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animationSound_t> &sounds,
-							bool *includeHumanoid = NULL ) {
+							bool *includeHumanoid = NULL, bool cinematic = false ) {
 	const int				 firstModelSound = sounds.Num( );
 	idList<animationSound_t> overlay;
 	const idStr				 path = va( "models/players/%s/animevents.cfg", model );
-	if ( !ReadAnimationSounds( assets, path, overlay, false, false, NULL, includeHumanoid ) ) {
+	if ( !ReadAnimationSounds( assets, path, overlay, false, false, NULL, includeHumanoid, cinematic ) ) {
 		return false;
 	}
 	for ( int i = 0; i < overlay.Num( ); ++i ) {
 		animationSound_t &cue = overlay[ i ];
+		if ( cue.fireEvent ) {
+			sounds.Append( cue );
+			continue;
+		}
 		// The shipped hand-loss event names bodyfall1/2, absent from Academy.
 		// Leave unrelated gestures and the skeleton's own events intact.
 		idStr source;
@@ -2601,8 +2614,8 @@ static bool AddModelSounds( assetSet_t &assets, const char *model, idList<animat
 		int slot = firstModelSound;
 		for ( ; slot < sounds.Num( ); ++slot ) {
 			const animationSound_t &base = sounds[ slot ];
-			if ( base.upper == cue.upper && base.channelEvent == cue.channelEvent && base.offset == cue.offset &&
-				 !base.clip.Icmp( cue.clip ) ) {
+			if ( !base.fireEvent && base.upper == cue.upper && base.channelEvent == cue.channelEvent &&
+				 base.offset == cue.offset && !base.clip.Icmp( cue.clip ) ) {
 				break;
 			}
 		}
@@ -2633,7 +2646,7 @@ static bool BindAnimationSounds( assetSet_t &assets, const idDict &frames, const
 	if ( scene && scene->settings.GetBool( "events" ) &&
 		 output.Find( "\"models/jk3/" + prefix + "both_cin_", false, modelStart ) >= 0 ) {
 		const idStr directory = idStr( "models/players/" ) + scene->settings.GetString( "bank" ) + "/";
-		if ( !ReadAnimationSounds( assets, directory + "animevents.cfg", sounds, false, false, NULL, NULL, true ) ||
+		if ( !AddModelSounds( assets, scene->settings.GetString( "bank" ), sounds, NULL, true ) ||
 			 !Source( assets, directory + "animation.cfg", configuration ) ) {
 			return false;
 		}
@@ -2832,10 +2845,20 @@ static bool HumanoidSteps( assetSet_t &assets, const idDict &frames, const idDic
 
 static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 	idList<animationSound_t> sounds;
-	const idStr				 path = idStr( "models/players/_humanoid_" ) + introExport.stem + "/animevents.cfg";
+	idList<assetReference_t> events;
 	if ( !ReadAnimationSounds( assets, "models/players/_humanoid/animevents.cfg", sounds ) ||
-		 !ReadAnimationSounds( assets, path, sounds ) ) {
+		 !assets.List( "models/players", ".cfg", events, bspSettings_t( ), true ) ) {
 		return false;
+	}
+	for ( int i = 0; i < events.Num( ); ++i ) {
+		idStr path = events[ i ].name;
+		path.ToLower( );
+		idStr stem = path;
+		if ( stem.StripLeadingOnce( "models/players/_humanoid_" ) && stem.StripTrailingOnce( "/animevents.cfg" ) &&
+			 idGameDirPolicy::IsPortableSegment( stem ) &&
+			 !AddModelSounds( assets, "_humanoid_" + stem, sounds, NULL, true ) ) {
+			return false;
+		}
 	}
 	if ( !ReadAnimationSounds( assets, "models/players/assassin_droid/animevents.cfg", sounds ) ||
 		 !ReadAnimationSounds( assets, "models/players/saber_droid/animevents.cfg", sounds ) ) {
@@ -2852,7 +2875,7 @@ static bool AnimationSounds( assetSet_t &assets, idStr &jobs ) {
 	idDict banks;
 	for ( int i = 0; i < sounds.Num( ); ++i ) {
 		const animationSound_t &cue = sounds[ i ];
-		if ( cue.voice || cue.shader.Find( "jk3/npc/" ) == 0 ) {
+		if ( cue.fireEvent || cue.voice || cue.shader.Find( "jk3/npc/" ) == 0 ) {
 			continue;
 		}
 		const idStr				range = va( "%d %d", cue.first, cue.last );
@@ -3087,7 +3110,8 @@ struct cinematicModel_t {
 
 // A bank's animation directory can belong to a different mission. Resolve
 // the cast from the scene's own entities, never from that directory.
-static bool CinematicModels( const castLibrary_t &scene, bool exportSkins, idList<cinematicModel_t> &models ) {
+static bool CinematicModels( assetSet_t &assets, const castLibrary_t &scene, bool exportSkins,
+							 idList<cinematicModel_t> &models ) {
 	const idDict &present = scene.roles;
 	const idDict &skins	  = scene.skins;
 
@@ -3110,8 +3134,14 @@ static bool CinematicModels( const castLibrary_t &scene, bool exportSkins, idLis
 					 { "trainer", "jeditrainer", "" },
 					 // In SP_NPC_Jedi a zero draw selects Jedi2.
 					 { "jedi_1", "jedi2", "" },
-					 { "jedi_2", "jedi", "duelist_jedi" } };
+					 { "jedi_2", "jedi", "duelist_jedi" },
+					 { "stormtrooper", "stormtrooper", "" } };
 
+	idList<assetReference_t> sources;
+	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	idDict resolved;
 	for ( const castProfile_t &profile : profiles ) {
 		if ( !present.GetBool( !idStr::Cmpn( profile.role, "jedi_", 5 ) ? "jedi" : profile.role ) ) {
 			continue;
@@ -3121,7 +3151,17 @@ static bool CinematicModels( const castLibrary_t &scene, bool exportSkins, idLis
 		model.settings.Set( "source", exportSkins ? profile.npc : skins.GetString( profile.npc, profile.mesh ) );
 		if ( !idStr::Cmp( profile.npc, "jaden" ) ) {
 			model.settings.SetBool( "customCharacter", true );
+		} else {
+			const char *npc = model.role == "tavion" && !present.GetBool( "equipped" ) ? "tavion_new" : profile.npc;
+			idDict		actor;
+			if ( !ReadActorProfile( assets, sources, npc, actor ) ) {
+				common->Warning( "jkxQ3Convert: missing cast profile %s", npc );
+				return false;
+			}
+			model.settings.Set( "npc", npc );
+			model.settings.Set( "playerModel", actor.GetString( "playerModel" ) );
 		}
+		resolved.SetBool( profile.role, true );
 		if ( model.role == "tavion" && present.GetBool( "equipped" ) ) {
 			if ( scene.separateScepter ) {
 				model.settings.SetBool( "scepter", true );
@@ -3134,6 +3174,41 @@ static bool CinematicModels( const castLibrary_t &scene, bool exportSkins, idLis
 			model.settings.SetBool( "shared", true );
 		}
 	}
+	// Other scripted humanoids retain the same skin as their ordinary
+	// profile, but receive their own model declaration and animation bank.
+	int pending = 0;
+	for ( const char *role : academyCombatRoles ) {
+		if ( present.GetBool( role ) && !resolved.GetBool( role ) && idStr::Cmp( role, "jedi" ) ) {
+			++pending;
+		}
+	}
+	idDict appearances;
+	for ( const char *role : academyCombatRoles ) {
+		if ( !pending ) {
+			break;
+		}
+		if ( !idStr::Cmp( role, "reborn" ) ) {
+			continue;
+		}
+		idDict actor;
+		if ( !ReadActorProfile( assets, sources, role, actor ) ) {
+			return false;
+		}
+		const idStr source = actor.GetString( "playerModel" );
+		idStr		skin   = idStr( "model_" ) + actor.GetString( "customSkin", "default" );
+		ResolveRebornSkin( assets, source, skin );
+		const idStr mesh = AcademyAppearanceMesh( appearances, source + "/" + skin, role );
+		if ( !present.GetBool( role ) || resolved.GetBool( role ) || !idStr::Cmp( role, "jedi" ) ) {
+			continue;
+		}
+		cinematicModel_t &model = models.Alloc( );
+		model.role				= role;
+		model.settings.Set( "npc", role );
+		model.settings.Set( "playerModel", source );
+		model.settings.Set( "source", mesh );
+		model.settings.SetBool( "shared", true );
+		--pending;
+	}
 	return models.Num( ) > 0;
 }
 
@@ -3141,7 +3216,7 @@ static bool WriteCastModels( assetSet_t &assets, idStr &out, castLibrary_t &scen
 	const idStr				 prefix = scene.settings.GetString( "rolePrefix" );
 	idDict					 seen;
 	idList<cinematicModel_t> models;
-	if ( !CinematicModels( scene, false, models ) ) {
+	if ( !CinematicModels( assets, scene, false, models ) ) {
 		return false;
 	}
 	for ( int i = 0; i < models.Num( ); ++i ) {
@@ -3156,6 +3231,21 @@ static bool WriteCastModels( assetSet_t &assets, idStr &out, castLibrary_t &scen
 			return false;
 		}
 		seen.Set( role, mesh );
+	}
+	for ( const academyAppearanceGroup_t &choice : academyAppearanceGroups ) {
+		if ( !scene.roles.GetBool( choice.group ) ) {
+			continue;
+		}
+		const int count = choice.members[ 2 ] ? 4 : 2;
+		out += va( "entityDef %s%s\n{\n\"title\" \"jk3\"\n\"spawn_variants\" \"%d\"\n}\n", prefix.c_str( ),
+				   choice.group, count );
+		for ( int i = 0; i < count; ++i ) {
+			if ( !seen.FindKey( choice.members[ i ] ) ) {
+				return false;
+			}
+			out += va( "entityDef %s%s_%d\n{\n\"inherit\" \"%s%s\"\n}\n", prefix.c_str( ), choice.group, i + 1,
+					   prefix.c_str( ), choice.members[ i ] );
+		}
 	}
 	scene.model.Clear( );
 	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
@@ -3194,6 +3284,51 @@ static bool WriteCastModels( assetSet_t &assets, idStr &out, castLibrary_t &scen
 	return true;
 }
 
+// A cinematic library is a reusable asset of its title. Discover banks
+// from the winning GLA entries even if their maps are not selected for setup.
+static bool CastList( assetSet_t &assets ) {
+	idList<assetReference_t> rigs;
+	if ( !assets.List( "models/players", ".gla", rigs, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	idStrList banks;
+	for ( int i = 0; i < rigs.Num( ); ++i ) {
+		idStr file = rigs[ i ].name;
+		file.ToLower( );
+		idStr stem = file;
+		stem.StripPath( );
+		stem.StripFileExtension( );
+		if ( !stem.StripLeadingOnce( "_humanoid_" ) || !idGameDirPolicy::IsPortableSegment( stem ) ||
+			 stem == introExport.stem || stem == companionExport.stem ) {
+			continue;
+		}
+		const idStr		 directory = "models/players/_humanoid_" + stem + "/";
+		assetReference_t source;
+		if ( file != directory + "_humanoid_" + stem + ".gla" || !assets.Find( directory + "animation.cfg", source ) ||
+			 !assets.Find( "maps/" + stem + ".bsp", source ) ) {
+			continue;
+		}
+		idList<byte> bytes;
+		bspView_t	 bsp;
+		entityView_t entities;
+		idStr		 prefix;
+		bool		 scepter, playerOnly;
+		if ( !assets.Read( source, bytes ) || !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) ||
+			 !DiscoverCastBank( assets, stem, entities, prefix, scepter, playerOnly ) ) {
+			return false;
+		}
+		if ( !prefix.IsEmpty( ) ) {
+			banks.AddUnique( stem );
+		}
+	}
+	banks.Sort( );
+	idStr jobs;
+	for ( int i = 0; i < banks.Num( ); ++i ) {
+		jobs += "cast " + banks[ i ] + "\n";
+	}
+	return WriteText( "jobs/cast-list.txt", jobs.IsEmpty( ) ? "\n" : jobs.c_str( ) );
+}
+
 static bool SceneCast( assetSet_t &assets, const castExport_t &job, bool plan ) {
 	const idStr	  stem = job.stem;
 	castLibrary_t scene;
@@ -3202,7 +3337,8 @@ static bool SceneCast( assetSet_t &assets, const castExport_t &job, bool plan ) 
 		return false;
 	}
 	if ( plan ) {
-		return CastSkins( assets, scene, out ) && WriteText( "jobs/" + stem + ".txt", out );
+		return CastSkins( assets, scene, out ) &&
+			   WriteText( "jobs/" + stem + ".txt", out.IsEmpty( ) ? "\n" : out.c_str( ) );
 	}
 	if ( !WriteCastModels( assets, out, scene ) ) {
 		return false;
@@ -3447,6 +3583,45 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 	return WriteText( "def/jk3_yavin1b_cast.def", out );
 }
 
+static bool CastProps( assetSet_t &assets, bool plan, idStr &output ) {
+	idDict skins, rigs, props;
+	if ( !ScriptAppearanceRequests( assets, skins, rigs, &props ) ) {
+		return false;
+	}
+	idStr definitions, jobs, hilt;
+	if ( plan && !SaberCatalog( assets, definitions, jobs, hilt ) ) {
+		return false;
+	}
+
+	// The catalog hilt and Tavion's equipped scepter are also requested
+	// outside SET. The loose scepter has its own two-bone animation library.
+	const struct prop_t {
+		const char *model;
+		const char *rig;
+		const char *name;
+		const char *mesh;
+		bool		equipment;
+	} bindings[] = { { "models/items/datapad.glm", "*default", "datapad", "datapad", false },
+					 { hilt.c_str( ), "*default", "hilt", "hilt_single_1", true },
+					 { "models/weapons2/sith_scepter/sith_scepter_w.glm", "*default", "scepter", "scepter", true },
+					 { "models/weapons2/sith_scepter/sith_scepter_only.glm",
+					   "models/weapons2/sith_scepter/unused/sith_scepter_only.gla", "scepter_only", "scepter_only",
+					   false },
+					 { "models/map_objects/cinematics/comlink.glm", "*default", "comlink", "comlink", false } };
+
+	for ( const prop_t &prop : bindings ) {
+		if ( !prop.equipment && !props.FindKey( prop.model ) ) {
+			continue;
+		}
+		if ( plan ) {
+			output += va( "skeletal-skin %s %s - cin_%s\n", prop.model, prop.rig, prop.mesh );
+		} else {
+			output += va( "model cin_%s_model\n{\nmesh models/jk3/cin_%s.md5mesh\n}\n", prop.name, prop.mesh );
+		}
+	}
+	return true;
+}
+
 bool Cast( assetSet_t &assets, bool students, bool plan ) {
 
 	castLibrary_t scene;
@@ -3463,31 +3638,20 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 		StudentSpawner( out, scene.settings.GetString( "rolePrefix" ) );
 		StudentSpawner( out, "academy_" );
 	} else if ( !plan ) {
-		out = "model cin_datapad_model\n"
-			  "{\n"
-			  "mesh models/jk3/cin_datapad.md5mesh\n"
-			  "}\n"
-			  "model cin_hilt_model\n"
-			  "{\n"
-			  "mesh models/jk3/cin_hilt_single_1.md5mesh\n"
-			  "}\n"
-			  "model cin_scepter_model\n"
-			  "{\n"
-			  "mesh models/jk3/cin_scepter.md5mesh\n"
-			  "}\n"
-			  "model cin_scepter_only_model\n{\nmesh models/jk3/cin_scepter_only.md5mesh\n}\n"
-			  "model cin_comlink_model\n{\nmesh models/jk3/cin_comlink.md5mesh\n}\n"
-			  "entityDef cin_tavion_scepter\n"
-			  "{\n"
-			  "\"inherit\" \"cinematic_hand_prop\"\n"
-			  "\"model\" \"cin_scepter_model\"\n"
-			  "\"joint\" \"lhang_tag_bone\"\n"
-			  "\"angles\" \"0 -90 0\"\n"
-			  "}\n";
+		if ( !CastProps( assets, false, out ) ) {
+			return false;
+		}
+		out += "entityDef cin_tavion_scepter\n"
+			   "{\n"
+			   "\"inherit\" \"cinematic_hand_prop\"\n"
+			   "\"model\" \"cin_scepter_model\"\n"
+			   "\"joint\" \"lhang_tag_bone\"\n"
+			   "\"angles\" \"0 -90 0\"\n"
+			   "}\n";
 	}
 
 	idList<cinematicModel_t> models;
-	if ( !students && !CinematicModels( scene, true, models ) ) {
+	if ( !students && !CinematicModels( assets, scene, true, models ) ) {
 		return false;
 	}
 	idDict speakers;
@@ -3532,22 +3696,8 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 			out += va( "entityDef academy_student_%d\n{\n\"inherit\" \"academy_%s\"\n}\n", i + 1, role.c_str( ) );
 		}
 	}
-	if ( !students ) {
-		if ( plan ) {
-			idStr definitions;
-			idStr jobs;
-			idStr model;
-			if ( !SaberCatalog( assets, definitions, jobs, model ) ) {
-				return false;
-			}
-			out += "skeletal-skin models/items/datapad.glm *default - cin_datapad\n";
-			out += va( "skeletal-skin %s *default - cin_hilt_single_1\n", model.c_str( ) );
-			out += "skeletal-skin models/weapons2/sith_scepter/sith_scepter_w.glm *default - cin_scepter\n";
-			// The separate scepter prop uses its own two-bone GLA, unlike the equipped weapon.
-			out += "skeletal-skin models/weapons2/sith_scepter/sith_scepter_only.glm "
-				   "models/weapons2/sith_scepter/unused/sith_scepter_only.gla - cin_scepter_only\n";
-			out += "skeletal-skin models/map_objects/cinematics/comlink.glm *default - cin_comlink\n";
-		}
+	if ( !students && plan && !CastProps( assets, true, out ) ) {
+		return false;
 	}
 	if ( plan ) {
 		return WriteText( "jobs/cast.txt", out );
@@ -4705,14 +4855,13 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
 		return true;
 	}
-	if ( task == "ceremony" || task == "ceremony-plan" ) {
-		return SceneCast( assets, ceremonyExport, task == "ceremony-plan" );
+	if ( task == "cast-list" ) {
+		return args.Argc( ) == 4 && CastList( assets );
 	}
 	if ( ( task == "cast" || task == "cast-plan" ) && args.Argc( ) == 5 ) {
 		const idStr		  stem	= args.Argv( 4 );
-		const mapEntry_t *entry = FindMap( "jk3/" + stem, "sp", true );
-		if ( !entry || entry->derived || idStr::Cmp( entry->options, "brush_world" ) ||
-			 !idGameDirPolicy::IsPortableSegment( stem ) ) {
+		if ( !idGameDirPolicy::IsPortableSegment( stem ) || !stem.Icmp( introExport.stem ) ||
+			 !stem.Icmp( companionExport.stem ) ) {
 			return false;
 		}
 		const idStr		   prefix = stem + "_";

@@ -19,14 +19,17 @@ idFile *OpenJobOutput( const char *path ) {
 }
 
 // Job plans are native exporter outputs, never commands loaded from the VFS.
-bool ReadPlan( const char *path, idStrList &lines ) {
+bool ReadPlan( const char *path, idStrList &lines, bool allowEmpty = false ) {
 	if ( idStr::Cmpn( path, "jobs/", 5 ) || !idGameDirPolicy::IsPortableSegment( path + 5 ) ) {
 		return false;
 	}
 	idFile	   *source = OpenJobOutput( path );
 	idFileLocal file( source );
-	if ( !source || source->Length( ) <= 0 || source->Length( ) > 4 * 1024 * 1024 ) {
+	if ( !source || source->Length( ) < 0 || source->Length( ) > 4 * 1024 * 1024 ) {
 		return false;
+	}
+	if ( !source->Length( ) ) {
+		return allowEmpty;
 	}
 	const int	 length = source->Length( );
 	idList<char> data;
@@ -38,7 +41,7 @@ bool ReadPlan( const char *path, idStrList &lines ) {
 	idStr text	   = data.Ptr( );
 	text.Replace( "\r\n", "\n" );
 	idStr::Split( text, lines, '\n', '\0' );
-	return lines.Num( ) > 0;
+	return lines.Num( ) > 0 || ( allowEmpty && !text.Cmp( "\n" ) );
 }
 
 bool Generated( const idStr &name ) {
@@ -99,6 +102,45 @@ bool RunJob( const idStrList &words, const char *retail, bool allowVoice, campai
 	cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, args );
 	return Generated( output ) || ( op == "sound" && destination && destination->HasOutput( output ) );
 }
+
+// Scene banks can reference clips and skins already supplied by the common
+// character jobs. Run only leaf operations from a generated scene plan.
+bool RunCast( const idStrList &words, const char *retail, campaignOutput_t *output ) {
+	if ( words.Num( ) != 2 || words[ 0 ] != "cast" || !idGameDirPolicy::IsPortableSegment( words[ 1 ] ) ) {
+		return false;
+	}
+	const idStr &stem = words[ 1 ];
+	for ( const char *task : { "cast-plan", "cast" } ) {
+		idCmdArgs args;
+		args.AppendArg( "jkxQ3Convert" );
+		args.AppendArg( "--title" );
+		args.AppendArg( "jk3" );
+		args.AppendArg( "campaign-assets" );
+		args.AppendArg( retail );
+		args.AppendArg( task );
+		args.AppendArg( stem );
+		cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, args );
+		if ( !jkxSetup::Promote( output ) ) {
+			return false;
+		}
+		if ( !idStr::Cmp( task, "cast-plan" ) ) {
+			const idStr path = "jobs/" + stem + ".txt";
+			idStrList	lines;
+			if ( !ReadPlan( path, lines, true ) || !fileSystem->RemoveFileChecked( path ) ) {
+				return false;
+			}
+			for ( int i = 0; i < lines.Num( ); ++i ) {
+				idStrList job;
+				idStr::Split( lines[ i ], job, ' ', '\0' );
+				if ( !RunJob( job, retail, false, output ) ) {
+					common->Warning( "Failed Academy cast %s line %d: %s", path.c_str( ), i + 1, lines[ i ].c_str( ) );
+					return false;
+				}
+			}
+		}
+	}
+	return Generated( "def/jk3_" + stem + "_cast.def" );
+}
 } // namespace
 
 bool RunJobs( const char *path, const char *retail, campaignOutput_t *output ) {
@@ -109,11 +151,12 @@ bool RunJobs( const char *path, const char *retail, campaignOutput_t *output ) {
 	// Only actor plans can dispatch voice banks. Their nested voice plans
 	// contain sample jobs and cannot recursively dispatch another bank.
 	const bool allowVoice = !idStr::Cmp( path, "jobs/duelists.txt" ) || !idStr::Cmp( path, "jobs/yavin1b.txt" );
+	const bool cast		  = !idStr::Cmp( path, "jobs/cast-list.txt" );
 	for ( int i = 0; i < lines.Num( ); ++i ) {
 		idStrList words;
 		// Skin combinations use literal pipes and asterisks inside a single field.
 		idStr::Split( lines[ i ], words, ' ', '\0' );
-		if ( !RunJob( words, retail, allowVoice, output ) ) {
+		if ( !( cast ? RunCast( words, retail, output ) : RunJob( words, retail, allowVoice, output ) ) ) {
 			common->Warning( "Failed Academy job %s line %d: %s", path, i + 1, lines[ i ].c_str( ) );
 			return false;
 		}

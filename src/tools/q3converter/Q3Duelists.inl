@@ -457,7 +457,7 @@ static bool DuelistSounds( assetSet_t &assets, idStr &sounds ) {
 
 // AFFECT may select a different owner at runtime. Collect the requested skins
 // independently of the current level and match the rig by its retail directory.
-static bool ScriptSkinRequests( assetSet_t &assets, idDict &requests, idDict &rigs ) {
+static bool ScriptAppearanceRequests( assetSet_t &assets, idDict &requests, idDict &rigs, idDict *props = NULL ) {
 	idList<assetReference_t> scripts;
 	if ( !assets.List( "scripts", ".ibi", scripts, bspSettings_t( ), true ) ) {
 		return false;
@@ -468,7 +468,7 @@ static bool ScriptSkinRequests( assetSet_t &assets, idDict &requests, idDict &ri
 		icarusView_t view;
 		if ( !assets.Read( scripts[ i ], bytes, icarusView_t::MAX_BYTES ) || bytes.Num( ) > budget ||
 			 !view.Open( bytes.Ptr( ), bytes.Num( ), bspSettings_t( ), true ) ) {
-			common->Warning( "jkxQ3Convert: invalid skin dependency script %s", scripts[ i ].name );
+			common->Warning( "jkxQ3Convert: invalid appearance dependency script %s", scripts[ i ].name );
 			return false;
 		}
 		budget -= bytes.Num( );
@@ -478,11 +478,20 @@ static bool ScriptSkinRequests( assetSet_t &assets, idDict &requests, idDict &ri
 			offset = op.nextOffset;
 			icarusMember_t field, value;
 			if ( op.opcode != ravenIcarus::ID_SET || op.memberCount != 2 || !view.ReadMember( op, 0, field ) ||
-				 !field.Text( ) || idStr::Icmp( field.Text( ), "SET_SKIN" ) || !view.ReadMember( op, 1, value ) ||
-				 !value.Text( ) ) {
+				 !field.Text( ) || !view.ReadMember( op, 1, value ) || !value.Text( ) ) {
 				continue;
 			}
 			char path[ 512 ];
+			if ( props && ( !idStr::Icmp( field.Text( ), "SET_ADDLHANDBOLT_MODEL" ) ||
+							!idStr::Icmp( field.Text( ), "SET_ADDRHANDBOLT_MODEL" ) ) ) {
+				if ( archiveView_t::Normalize( value.Text( ), path ) && idStr::CheckExtension( path, ".glm" ) ) {
+					props->SetBool( path, true );
+				}
+				continue;
+			}
+			if ( idStr::Icmp( field.Text( ), "SET_SKIN" ) ) {
+				continue;
+			}
 			if ( !archiveView_t::Normalize( value.Text( ), path ) || idStr::Icmpn( path, "models/players/", 15 ) ||
 				 !idStr::CheckExtension( path, ".skin" ) ) {
 				common->Warning( "jkxQ3Convert: invalid script skin %s", value.Text( ) );
@@ -563,121 +572,131 @@ static bool PublishScriptSkins( const idDict &requests, const idDict &models ) {
 	return declarations.IsEmpty( ) || WriteText( "skins/jk3/script_actors.skin", declarations );
 }
 
-static bool Duelists( assetSet_t &assets, const idStr &task ) {
-	const bool				 plan	 = task == "duelists-plan";
-	const bool				 base	 = task == "academy_reborn";
-	const char				*roles[] = { "reborn",
-										 "reborn_new",
-										 "reborn_new2",
-										 "reborn_dual",
-										 "reborn_dual2",
-										 "reborn_staff",
-										 "reborn_staff2",
+static const char *const academyCombatRoles[] = { "reborn",
+												  "reborn_new",
+												  "reborn_new2",
+												  "reborn_dual",
+												  "reborn_dual2",
+												  "reborn_staff",
+												  "reborn_staff2",
 
-										 "rebornboss",
-										 "rebornforceuser",
-										 "rebornfencer",
-										 "rebornacrobat",
-										 "shadowtrooper",
-										 "shadowtrooper2",
-										 "jedi2",
-										 "jedimaster",
-										 "jeditrainer",
-										 "rebornmaster",
-										 "rebornmasterdual",
-										 "rebornmasterstaff",
-										 "cultist_saber",
-										 "cultist_saber_med",
-										 "cultist_saber_strong",
-										 "cultist_saber_all",
-										 "cultist_saber_throw",
-										 "cultist_saber_med_throw",
-										 "cultist_saber_strong_throw",
-										 "cultist_saber_all_throw",
-										 "cultist_saber2",
-										 "cultist_saber_med2",
-										 "cultist_saber_strong2",
-										 "cultist_saber_all2",
-										 "cultist_saber_throw2",
-										 "cultist_saber_med_throw2",
-										 "cultist_saber_strong_throw2",
-										 "cultist_saber_all_throw2",
-										 "cultist_destroyer",
-										 "cultist_drain",
-										 "cultist_grip",
-										 "cultist_lightning",
-										 "cultist",
-										 "cultistcommando",
-										 "jawa",
-										 "jawa_armed",
-										 "ugnaught",
-										 "ugnaught2",
-										 "jedi",
-										 "alora",
-										 "alora_dual",
-										 "tavion",
-										 "tavion_new",
-										 "tavion_scepter",
-										 "tavion_sith_sword",
-										 "kyle",
-										 "kyle_boss",
-										 "luke",
-										 "desann",
-										 "rosh_dark",
-										 "rosh_penin",
-										 "dkothos",
-										 "vkothos",
-										 "tusken",
-										 "tuskensniper",
-										 "noghri",
-										 "stormtrooper2",
-										 "stofficer",
-										 "stofficeralt",
-										 "stcommander",
-										 "stormpilot",
-										 "snowtrooper",
-										 "swamptrooper",
-										 "swamptrooper2",
-										 "imperial",
-										 "impofficer",
-										 "impcommander",
-										 "impworker",
-										 "rockettrooper",
-										 "saboteur",
-										 "saboteurpistol",
-										 "saboteurcommando",
-										 "saboteursniper",
-										 "gran",
-										 "gran2",
-										 "granboxer",
-										 "granshooter",
-										 "rodian",
-										 "rodian2",
-										 "weequay",
-										 "weequay2",
-										 "weequay3",
-										 "weequay4",
-										 "trandoshan",
-										 "human_merc",
-										 "human_merc_bow",
-										 "human_merc_rep",
-										 "human_merc_flc",
-										 "human_merc_cnc",
-										 "human_merc_key",
-										 "lannik_racto",
-										 "rax",
-										 "prisoner",
-										 "elder",
-										 "elder2",
-										 "merchant",
-										 "bartender",
-										 "chewie",
-										 "hazardtrooper",
-										 "hazardtrooperconcussion",
-										 "hazardtrooperofficer",
-										 "rockettrooper2",
-										 "rockettrooper2officer",
-										 "boba_fett" };
+												  "rebornboss",
+												  "rebornforceuser",
+												  "rebornfencer",
+												  "rebornacrobat",
+												  "shadowtrooper",
+												  "shadowtrooper2",
+												  "jedi2",
+												  "jedimaster",
+												  "jeditrainer",
+												  "rebornmaster",
+												  "rebornmasterdual",
+												  "rebornmasterstaff",
+												  "cultist_saber",
+												  "cultist_saber_med",
+												  "cultist_saber_strong",
+												  "cultist_saber_all",
+												  "cultist_saber_throw",
+												  "cultist_saber_med_throw",
+												  "cultist_saber_strong_throw",
+												  "cultist_saber_all_throw",
+												  "cultist_saber2",
+												  "cultist_saber_med2",
+												  "cultist_saber_strong2",
+												  "cultist_saber_all2",
+												  "cultist_saber_throw2",
+												  "cultist_saber_med_throw2",
+												  "cultist_saber_strong_throw2",
+												  "cultist_saber_all_throw2",
+												  "cultist_destroyer",
+												  "cultist_drain",
+												  "cultist_grip",
+												  "cultist_lightning",
+												  "cultist",
+												  "cultistcommando",
+												  "jawa",
+												  "jawa_armed",
+												  "ugnaught",
+												  "ugnaught2",
+												  "jedi",
+												  "alora",
+												  "alora_dual",
+												  "tavion",
+												  "tavion_new",
+												  "tavion_scepter",
+												  "tavion_sith_sword",
+												  "kyle",
+												  "kyle_boss",
+												  "luke",
+												  "desann",
+												  "rosh_dark",
+												  "rosh_penin",
+												  "dkothos",
+												  "vkothos",
+												  "tusken",
+												  "tuskensniper",
+												  "noghri",
+												  "stormtrooper2",
+												  "stofficer",
+												  "stofficeralt",
+												  "stcommander",
+												  "stormpilot",
+												  "snowtrooper",
+												  "swamptrooper",
+												  "swamptrooper2",
+												  "imperial",
+												  "impofficer",
+												  "impcommander",
+												  "impworker",
+												  "rockettrooper",
+												  "saboteur",
+												  "saboteurpistol",
+												  "saboteurcommando",
+												  "saboteursniper",
+												  "gran",
+												  "gran2",
+												  "granboxer",
+												  "granshooter",
+												  "rodian",
+												  "rodian2",
+												  "weequay",
+												  "weequay2",
+												  "weequay3",
+												  "weequay4",
+												  "trandoshan",
+												  "human_merc",
+												  "human_merc_bow",
+												  "human_merc_rep",
+												  "human_merc_flc",
+												  "human_merc_cnc",
+												  "human_merc_key",
+												  "lannik_racto",
+												  "rax",
+												  "prisoner",
+												  "elder",
+												  "elder2",
+												  "merchant",
+												  "bartender",
+												  "chewie",
+												  "hazardtrooper",
+												  "hazardtrooperconcussion",
+												  "hazardtrooperofficer",
+												  "rockettrooper2",
+												  "rockettrooper2officer",
+												  "boba_fett" };
+
+// Several NPC types share the same GLM and skin. Cinematic bindings need
+// the same first appearance in the export order, even during a clean plan.
+static idStr AcademyAppearanceMesh( idDict &models, const idStr &key, const char *role ) {
+	if ( !models.FindKey( key ) ) {
+		models.Set( key, !idStr::Icmp( role, "reborn" ) ? "academy_reborn" : va( "duelist_%s", role ) );
+	}
+	return models.GetString( key );
+}
+
+static bool Duelists( assetSet_t &assets, const idStr &task ) {
+	const bool				 plan = task == "duelists-plan";
+	const bool				 base = task == "academy_reborn";
 	idList<assetReference_t> sources;
 	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 		return false;
@@ -691,13 +710,13 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	idStr	  out;
 	idStr	  droidSounds;
 	idDict	  skinRequests, scriptedRigs;
-	if ( !base && !ScriptSkinRequests( assets, skinRequests, scriptedRigs ) ) {
+	if ( !base && !ScriptAppearanceRequests( assets, skinRequests, scriptedRigs ) ) {
 		return false;
 	}
 	if ( !base && !DroidProfiles( assets, sources, plan, out, droidSounds ) ) {
 		return false;
 	}
-	for ( const char *role : roles ) {
+	for ( const char *role : academyCombatRoles ) {
 		if ( !plan && base != ( idStr::Icmp( role, "reborn" ) == 0 ) ) {
 			continue;
 		}
@@ -777,11 +796,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			continue;
 		}
 		const idStr key		= model + "/" + skin;
-		idStr		mesh	= models.GetString( key );
-		const bool	newMesh = mesh.IsEmpty( );
+		const bool	newMesh = !models.FindKey( key );
+		const idStr mesh	= AcademyAppearanceMesh( models, key, role );
 		if ( newMesh ) {
-			mesh = base ? "academy_reborn" : va( "duelist_%s", role );
-			models.Set( key, mesh );
 			if ( plan ) {
 				out += va( "skeletal-skin models/players/%s/model.glm %s "
 						   "models/players/%s/%s.skin %s %s\n",
@@ -885,16 +902,10 @@ entityDef academy_shadow_pair_2
 }
 )def";
 
-		// SP_NPC_Gran and SP_NPC_Prisoner choose the second profile on a
-		// zero draw. SP_NPC_Weequay instead enumerates the four in order.
-		const struct {
-			const char *group;
-			const char *members[ 4 ];
-		} choices[] = { { "gran_pair", { "gran2", "gran" } },
-						{ "elder_pair", { "elder2", "elder" } },
-						{ "weequay_group", { "weequay", "weequay2", "weequay3", "weequay4" } } };
-
-		for ( const auto &choice : choices ) {
+		for ( const academyAppearanceGroup_t &choice : academyAppearanceGroups ) {
+			if ( !idStr::Cmp( choice.group, "storm_pair" ) ) {
+				continue; // The regular stormtrooper's voice is overridden below.
+			}
 			const int count = choice.members[ 2 ] ? 4 : 2;
 			out +=
 				va( "entityDef academy_%s\n{\n\"title\" \"jk3\"\n\"spawn_variants\" \"%d\"\n}\n", choice.group, count );

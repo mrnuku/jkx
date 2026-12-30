@@ -234,6 +234,7 @@ struct mapScriptRunner_t {
 	bool			 actorInitialCrouch;
 	bool			 actorSpawnCallback;
 	char				 actorSpawnDef[ 48 ];
+	char				  actorModelPrefix[ 48 ];
 	bool				  randomCultist;
 	bool				  noJediDelay;
 	char				 actorSpawnFunction[ 64 ];

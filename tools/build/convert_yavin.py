@@ -1165,7 +1165,8 @@ def ceremony_dependencies(base, run):
 
 
 def publish_followup_cast(base, run, ceremony=False, portraits=False, missing_only=False):
-    task = "ceremony" if ceremony else "followup"
+    task = "cast" if ceremony else "followup"
+    options = ("academy1",) if ceremony else ()
     prefix = "academy1" if ceremony else "y1b"
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
@@ -1188,7 +1189,7 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False, missing_on
             raise ValueError(f"Changed cast asset {key}")
     if ceremony and missing_only and complete:
         return
-    plan, = campaign_assets(base, run, task + "-plan")
+    plan, = campaign_assets(base, run, task + "-plan", *options)
     commands = []
     expected = []
     for job in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip"}):
@@ -1206,7 +1207,7 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False, missing_on
     for key in expected:
         require_file((installed if key in previous else game) / key)
     # Native cast declarations emit their own retail-relative sound dependencies.
-    keys = list(campaign_outputs(game, campaign_assets(base, run, task), previous))
+    keys = list(campaign_outputs(game, campaign_assets(base, run, task, *options), previous))
     for folder, pattern in (("models/jk3", f"{prefix}_*"), ("materials/jk3", f"{prefix}_*"),
                             ("textures/jk3", f"{prefix}_*"), ("def", f"jk3_sight_{prefix}_*.def")):
         for path in (game / folder).glob(pattern):

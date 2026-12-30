@@ -4043,6 +4043,10 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 	}
 	out.Text( "\"\n\"def_spawn_actor\" \"" );
 	out.Text( runner.actorSpawnDef );
+	if ( runner.actorModelPrefix[ 0 ] ) {
+		out.Text( "\"\n\"cinematic_model_prefix\" \"" );
+		out.Text( runner.actorModelPrefix );
+	}
 	if ( runner.actorRadius > 0 ) {
 		out.Text( "\"\n\"radius\" \"" );
 		out.Scalar( runner.actorRadius );
@@ -4195,8 +4199,10 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 	if ( !WriteNPCBehaviorFields( out, settings, runner.sourceEntity ) || !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
-	if ( cinematic3Actor ) {
-		out.Text( "\"source_spawnflags\" \"224\"\n" );
+	if ( cinematic3Actor || cockpitActor ) {
+		out.Text( "\"source_spawnflags\" \"" );
+		out.Integer( runner.actorSpawnFlags );
+		out.Text( "\"\n" );
 	}
 	const float footOffset	= ( cockpitActor || cinematic3Actor ) ? 0.0f : 24.0f;
 	WriteFormation( out, slots );
