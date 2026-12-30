@@ -10,13 +10,15 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
+**Live** 55 · **Fixture** 13 · **Unverified** 24 · **Separate** 2
+
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
 | Scope | Entry or state | Document | State key | Native owner | Evidence and reproduction check |
 |---|---|---|---|---|---|
 | All | Disconnected home and available title / mode switches | `menu/jedi` | `jedi.variant` | [HomeTitle](../../src/framework/jkx/HomeTitle.inl) | Live UI1/7 — Single-title checks and four-home desktop and touch-layout cycles at 960×720 HU, 1280×720 JA, 1680×720 KO and 3840×2160 ZH. |
 | All | Exit or Escape → confirm / stay | `menu/jedi` | `jedi.leaving` | [HomeTitle](../../src/framework/jkx/HomeTitle.inl) | Live UI1 — Interrupt exit, stay and check focus. |
-| JK2SP, JK2MP, JK3MP | Emblem or projector hotspot → credits | `menu/jedi` | `jedi.credits` | [HomeCredits](../../src/framework/jkx/HomeCredits.inl) | Unverified — Activate hotspot, dismiss credits and verify home focus. |
+| JK2SP, JK2MP, JK3MP | Emblem or projector hotspot → credits | `menu/jedi` | `jedi.credits` | [HomeCredits](../../src/framework/jkx/HomeCredits.inl) | Live UI7 — Activated three hotspots by pointer, dismissed with Back, click or Accept and restored initial focus. Academy SP projector stayed inactive. |
 | SP | New Game → difficulty | `menu/singleplayer` | `jk.rank` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) | Live UI3 — Select Jedi Master and back out. |
 | SP | Difficulty → density, variety, equipment and seed | `menu/singleplayer` | `jk.modifiers` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) | Live UI3 — Cancel the selection. Check seed changes separately. |
 | JK3SP | Creation → character (1) and saber (2) | `menu/singleplayer` | `jk.stage` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) | Live UI3 — Change head and blade, then Back through both stages. |
@@ -107,4 +109,4 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3MP | Vehicle damage indicators | `hud/status_damage` | `pilot.recovery` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Panel geometry only. Live check requires a supported mounted encounter. |
 | MP | Match clock and standings | `hud/status_standings` | `clockruns` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Two score rows per arena. Intermission remains unverified. |
 | MP | Ready and match notices | `hud/status_notices` | `readyScale` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Toggle ready and verify the match-start notice clears. |
-| SP | Campaign credits | `hud/status_credits` | `lines` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Run the complete credits roll and check return focus. |
+| SP | Campaign credits | `hud/status_credits` | `lines` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Triggered the closing rolls on Pit and Yavin1b, captured the first card and checked the ending movie policy and New Game focus. |

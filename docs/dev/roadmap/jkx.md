@@ -279,9 +279,9 @@ isolated profiles and English menus.
 ### UI7 evidence and limits
 
 The [screen inventory](../jkx-classic-screens.md) covers 94 routes or
-states across 72 documents, including nine touch variants. Of these, 51
-have a specific live observation, 13 have isolated fixture evidence and
-28 have only structure and a reproduction check. Two separate hosts
+states across 72 documents, including nine touch variants. The inventory
+counts live observations, isolated fixtures and pending checks from the
+individual rows. Two separate hosts
 (native Game Options and the Strogg wristcomm) have no confirmed
 independent Classic entry. Each row links to the responsible code.
 Run `python tools/tests/jkx_classic_screens.py` to check the register.
@@ -328,14 +328,27 @@ player and selected bot playing with navigation ready and returned
 to the right Play button on disconnect. Quick Bots is Academy-only.
 These checks do not qualify public hosting or a physical touch device.
 
+Run `tools/tests/jkx_ui_credits.py` with `--q4 <retail-root>` and again
+with `--reduced`. Both 720p runs opened the credits by pointer on
+the two Outcast emblems and the Academy MP projector. Back, click and
+Accept dismissed them and restored initial focus. The Academy SP
+projector did not open a dialog.
+
+`tools/tests/jkx_campaign_credits.py` with the same retail root and
+`--title jk2` or `--title jk3` triggered the closing credits on Pit
+and Yavin1b through the campaign cvar. Both captures showed the
+title-specific Project Leads card. The runs accelerated the game clock
+after the first card. Outcast finished the 5.7-second closing movie
+once before map shutdown. Academy returned directly. Each title
+restored New Game focus on its own home. This checks the closing
+sequence independently of the final mission scripts.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Interrupted transfer, Power Duel role
-changes, vote resolution, Siege results, mounted optics, intermission
-and complete campaign credits still need their respective gameplay
-checks. Recheck the UI3 Vulkan vertex ring warnings during campaign
+Live checks remain for interrupted transfers, Power Duel role changes,
+vote resolution, Siege results, mounted optics and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.
 
