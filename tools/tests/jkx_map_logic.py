@@ -259,6 +259,30 @@ def runner_bindings(tool, root, title):
                     source.replace("absent", "test")) == ["unresolved", "excluded"]
 
 
+def vehicle_bindings(tool, root, title):
+    world = entity(classname="worldspawn")
+    source = world + entity(classname="NPC_Droid_ATST", NPC_targetname="walker", spawnscript="test")
+    source += entity(classname="NPC_Vehicle" if title == "jk3" else "NPC_Droid_ATST",
+                     targetname="launch", deathscript="test")
+    scope = "jk3::" if title == "jk3" else ""
+    direct = entity(classname="academy_droid_atst" if title == "jk3" else "npc_droid_atst",
+                    name="walker", q3_source_entity=1, source_script_targetname="walker",
+                    scriptName_SET_SPAWNSCRIPT="test", vehicle_spawn_function=scope + "icarus_vehicle_spawn_1")
+    spawned = entity(classname="vehicle_spawner", name="factory", q3_source_entity=2, source_targetname="launch",
+                     scriptName_SET_DEATHSCRIPT="test", vehicle_death_function=scope + "icarus_vehicle_death_2")
+    script = "void icarus_vehicle_spawn_1(entity owner) {}\nvoid icarus_vehicle_death_2(entity owner) {}\n"
+
+    def results(export):
+        return {r["field"]: r["status"] for r in run(tool, root, title, source, world + export, script)}
+
+    rows = results(direct + spawned)
+    assert rows["spawnscript"] == rows["deathscript"] == "matched", rows
+    assert "scriptName_SET_SPAWNSCRIPT" not in rows and "scriptName_SET_DEATHSCRIPT" not in rows
+    broken = results(direct.replace("vehicle_spawn_function", "spawn_function")
+                     + spawned.replace("scriptName_SET_DEATHSCRIPT", "wrong_name"))
+    assert broken["spawnscript"] == "unsupported" and broken["scriptName_SET_DEATHSCRIPT"] == "missing", broken
+
+
 def trigger_bindings(tool, root, title):
     world = entity(classname="worldspawn")
     # PLAYER_ONLY wins over NPC_ONLY. Keep fire and MULTIPLE separate from
@@ -327,6 +351,7 @@ def main():
         for title in ("jk2", "jk3"):
             scene_bindings(tool, Path(work), title)
             runner_bindings(tool, Path(work), title)
+            vehicle_bindings(tool, Path(work), title)
             trigger_bindings(tool, Path(work), title)
             cast_bindings(tool, Path(work), title)
             for direct in (True, False):

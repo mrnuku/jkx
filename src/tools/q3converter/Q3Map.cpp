@@ -555,7 +555,8 @@ static bool WriteSpawnerFields( mapWriter_t &out, const mapSettings_t &settings,
 	if ( settings.entities && !settings.multiplayerArena && ( settings.jk2Campaign || settings.academyScene ) ) {
 		const entityView_t &source = *settings.entities;
 		const int			index  = runner.sourceEntity;
-		return WriteTargetString( out, source, index, "target", "source_spawn_target", false ) &&
+		return WriteTargetString( out, source, index, "script_targetname", "source_script_targetname", false ) &&
+			   WriteTargetString( out, source, index, "target", "source_spawn_target", false ) &&
 			   WriteTargetString( out, source, index, "closetarget", "source_close_target", false );
 	}
 	const char *const parameters[] = { runner.actorNavParameter, runner.actorSecondNavParameter,
@@ -2051,13 +2052,13 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 					out.Integer( i );
 					out.Text( "\"\n" );
 				}
-				for ( int slot = 1; slot <= 16; ++slot ) {
-					char key[ 24 ];
-					idStr::snPrintf( key, sizeof( key ), "source_parm%d", slot );
-					if ( !WriteTargetString( out, entities, i, key + 7, key, false ) ) {
-						report.error = MAP_BAD_INPUT;
-						return false;
-					}
+				if ( !WriteScriptParms( out, entities, i, 1 ) ||
+					 !WriteTargetValue( out, entities, entities.LastField( i, "spawnscript" ),
+										"scriptName_SET_SPAWNSCRIPT", false ) ||
+					 !WriteTargetValue( out, entities, entities.LastField( i, "deathscript" ),
+										"scriptName_SET_DEATHSCRIPT", false ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
 				}
 			}
 			if ( immediate ) {

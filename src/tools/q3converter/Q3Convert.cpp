@@ -2555,7 +2555,9 @@ static bool ReadActorSpawnFields( const entityView_t &entities, int index, mapSc
 	}
 	runner.actorCount  = count == 0 ? 1 : int( count );
 	runner.actorHealth = int( health );
-	return true;
+	// Both SP versions of NPC_Spawn give the actor NPC_targetname for
+	// both lookups. A script_targetname belongs to the spawner alone.
+	return RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) );
 }
 
 static bool ReadCreatureFields( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
@@ -2752,7 +2754,6 @@ static bool ReadOutcastSpawnerFields( const entityView_t &entities, int index, c
 									  mapScriptRunner_t &runner ) {
 	bool found;
 	if ( !ReadCreatureFields( entities, index, runner ) ||
-		 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
 		 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 		 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 		return false;
@@ -2773,7 +2774,6 @@ static bool ReadCampaignInfantry( const entityView_t &entities, int index, bool 
 	}
 	if ( !hasRunnerOrigin || ( !duelist && ( runner.actorSpawnFlags & 32 ) ) ||
 		 !RunnerText( entities, index, "NPC_type", authored, sizeof( authored ) ) ||
-		 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
 		 !RunnerText( entities, index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 		 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 		common->Warning( "jkxQ3Convert: deferred Outcast actor %d with unsupported spawner fields", index );
@@ -2859,9 +2859,7 @@ static bool ReadCampaignSquad( const entityView_t &entities, int index, bool imp
 															: "shuttle_guards";
 	if ( !haveGuardAssets || !hasRunnerOrigin ||
 		 ( imperial && fileSystem->ReadFile( va( "def/%s.def", bundle ), NULL ) <= 0 ) ||
-		 !entities.Scalar( index, "angle", runner.actorYaw, found ) ||
-		 !RunnerText( entities, index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ) {
+		 !entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 		common->Warning( "jkxQ3Convert: unsupported humanoid %d for target %s", index, runner.targetName );
 		return true;
 	}
@@ -3301,12 +3299,7 @@ static bool ReadCampaignGonk( const campaignEntity_t &input, mapScriptRunner_t &
 
 static void ReadCampaignInterrogator( const campaignEntity_t &input, mapScriptRunner_t &runner, int &deferred ) {
 	bool found;
-	// SFB_CINEMATIC is applied by the spawner on the droid, whose
-	// NPC_targetname must remain distinct from the triggerable spawner.
 	if ( !input.pointName || ( input.flags != 0 && input.flags != 32 ) || !input.hasRunnerOrigin ||
-		 ( input.entities.Find( input.index, "NPC_targetname" ) &&
-		   !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-						sizeof( runner.scriptTargetName ) ) ) ||
 		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) || !found ) {
 		common->Warning( "jkxQ3Convert: deferred unsupported JK2 interrogator %d", input.index );
 		++deferred;
@@ -3470,8 +3463,6 @@ static void ReadCampaignCompanionActor( const campaignEntity_t &input, mapScript
 		}
 	}
 	if ( !input.hasRunnerOrigin ||
-		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
 		 !RunnerText( input.entities, input.index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
 		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ) {
 		common->Warning( "jkxQ3Convert: deferred Jan entity %d (invalid actor fields)", input.index );
@@ -4362,8 +4353,8 @@ campaignStep_t campaignReader_t::ReadFields( ) {
 	count = floorStation ? 0 : ( counter ? 2 : 1 );
 	bool found;
 	if ( !RunnerText( scene.entities, index, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||
-		 !RunnerText( scene.entities, index, "script_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
+		 ( !npcSource && !RunnerText( scene.entities, index, "script_targetname", runner.scriptTargetName,
+									  sizeof( runner.scriptTargetName ) ) ) ||
 		 !RunnerText( scene.entities, index, "usescript", callback, sizeof( callback ) ) ||
 		 !scene.entities.Vector( index, "origin", runner.origin, hasRunnerOrigin ) ||
 		 !scene.entities.Scalar( index, "count", count, found ) ||
@@ -4545,9 +4536,7 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 			if ( !scene.haveGuardAssets || fileSystem->ReadFile( "def/base_lab_miners.def", NULL ) <= 0 ||
 				 fileSystem->ReadFile( "models/jk2/base_miner_grip.md5anim", NULL ) <= 0 || flags != 32 ||
 				 runner.delay != 0 || runner.wait != 0 || !hasRunnerOrigin ||
-				 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ||
-				 !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
-							  sizeof( runner.scriptTargetName ) ) ) {
+				 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) || !found ) {
 				common->Warning( "jkxQ3Convert: cannot export Base lab miner %d (missing assets or unsupported fields)",
 								 index );
 				return STEP_ERROR;
@@ -4558,11 +4547,8 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 			return STEP_DONE;
 		}
 		if ( baseAmbushGuard ) {
-			if ( !scene.haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
-				 runner.scriptTargetName[ 0 ] != '\0' || runner.wait != 0 || runner.delay != 0 ||
-				 scene.entities.Find( index, "origin" ) == NULL ||
-				 !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
-							  sizeof( runner.scriptTargetName ) ) ||
+			if ( !scene.haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
+				 runner.delay != 0 || scene.entities.Find( index, "origin" ) == NULL ||
 				 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) ||
 				 ( baseAmbushCrouched &&
 				   ( fileSystem->ReadFile( "models/jk2/stormtrooper_crouch_idle.md5anim", NULL ) <= 0 ||
@@ -4586,11 +4572,8 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 			return STEP_DONE;
 		}
 
-		if ( !scene.haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
-			 runner.scriptTargetName[ 0 ] != '\0' || runner.wait != 0 || runner.delay != 0 ||
-			 scene.entities.Find( index, "origin" ) == NULL ||
-			 !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
-						  sizeof( runner.scriptTargetName ) ) ||
+		if ( !scene.haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
+			 runner.delay != 0 || scene.entities.Find( index, "origin" ) == NULL ||
 			 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) ) {
 			common->Warning( "jkxQ3Convert: deferred shuttle guard %d (missing skeletal assets or unsupported fields)",
 							 index );
@@ -4608,8 +4591,6 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 	if ( cast != CAST_NONE ) {
 		bool found;
 		if ( !input.hasRunnerOrigin ||
-			 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-						  sizeof( runner.scriptTargetName ) ) ||
 			 !RunnerText( input.entities, input.index, "NPC_target", runner.relayTarget,
 						  sizeof( runner.relayTarget ) ) ||
 			 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ) {
@@ -6738,7 +6719,6 @@ static bool ReadAcademyActor( const academySceneContext_t &source, mapScriptRunn
 		 runner.actorWait < -600 || runner.actorWait > 600 ||
 		 !RunnerText( entities, i, "opentarget", runner.actorOpenTarget, sizeof( runner.actorOpenTarget ) ) ||
 		 !RunnerText( entities, i, "target3", runner.actorRemoveTarget, sizeof( runner.actorRemoveTarget ) ) ||
-		 !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName, sizeof( runner.scriptTargetName ) ) ||
 		 !entities.Scalar( i, "angle", runner.actorYaw, found ) ||
 		 !RunnerText( entities, i, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 		return false;

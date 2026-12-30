@@ -79,6 +79,14 @@ void jkxVehicleSpawner::Event_Create( ) {
 		}
 		args.Set( "vehicle_spawn_function", spawnArgs.GetString( "vehicle_spawn_function" ) );
 		args.Set( "vehicle_death_function", spawnArgs.GetString( "vehicle_death_function" ) );
+		// GET returns the authored BSET strings, even if the linked
+		// callbacks use a generated name on the spawned mount.
+		const char *const names[] = { "scriptName_SET_SPAWNSCRIPT", "scriptName_SET_DEATHSCRIPT" };
+		for ( const char *name : names ) {
+			if ( spawnArgs.FindKey( name ) ) {
+				args.Set( name, spawnArgs.GetString( name ) );
+			}
+		}
 		for ( const idKeyValue *parm = spawnArgs.MatchPrefix( "source_parm" ); parm;
 			  parm					 = spawnArgs.MatchPrefix( "source_parm", parm ) ) {
 			args.Set( parm->GetKey( ), parm->GetValue( ) );

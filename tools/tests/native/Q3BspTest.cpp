@@ -1837,9 +1837,11 @@ static void TestEntities( ) {
 	const char *linkedText = reinterpret_cast<const char *>( callbacks.bytes.Ptr( ) );
 	Check( strstr( linkedText,
 				   "\"source_targetname\" \"scripted\"\n"
-				   "\"vehicle_death_function\" \"jk3::icarus_vehicle_death_7\"\n\"source_parm16\" \"text\"" ) &&
+				   "\"vehicle_death_function\" \"jk3::icarus_vehicle_death_7\"\n\"source_parm16\" \"text\"\n"
+				   "\"scriptName_SET_DEATHSCRIPT\" \"die\"" ) &&
 			   strstr( linkedText, "\"source_targetname\" \"dormant\"\n"
-								   "\"vehicle_spawn_function\" \"jk3::icarus_vehicle_spawn_8\"" ) &&
+								   "\"vehicle_spawn_function\" \"jk3::icarus_vehicle_spawn_8\"\n"
+								   "\"scriptName_SET_SPAWNSCRIPT\" \"start\"" ) &&
 			   !strstr( linkedText, "\"spawn_function\"" ),
 		   "Academy callbacks must belong to the spawned vehicle" );
 	course.vehicleCallbacks			   = NULL;
@@ -2900,7 +2902,7 @@ static void TestBaseCoolantHurt( ) {
 	{
 		const char			  source[] = "{ classname worldspawn }\n"
 										 "{ classname NPC_Stormtrooper target wave_done closetarget wave_dead "
-										 "parm2 +002 parm16 \"last goal\" }\n";
+										 "script_targetname wave_gate parm2 +002 parm16 \"last goal\" }\n";
 		idList<unsigned char> data	   = EntityFixture( source, sizeof( source ) );
 		bspView_t			  sourceBsp;
 		entityView_t		  actors;
@@ -2920,8 +2922,10 @@ static void TestBaseCoolantHurt( ) {
 		emitted.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( emitted.bytes.Ptr( ) );
 		Check( strstr( text, "\"spawn_count\" \"2\"" ) && strstr( text, "\"source_spawn_target\" \"wave_done\"" ) &&
-				   strstr( text, "\"spawn_function\" \"BS_SEARCH\"" ) && strstr( text, "\"behavior\" \"BS_SEARCH\"" ) &&
-				   !strstr( text, "\"script_init\"" ) && strstr( text, "\"source_close_target\" \"wave_dead\"" ) &&
+				   strstr( text, "\"source_script_targetname\" \"wave_gate\"" ) &&
+				   !strstr( text, "\"spawn_actor_alias\"" ) && strstr( text, "\"spawn_function\" \"BS_SEARCH\"" ) &&
+				   strstr( text, "\"behavior\" \"BS_SEARCH\"" ) && !strstr( text, "\"script_init\"" ) &&
+				   strstr( text, "\"source_close_target\" \"wave_dead\"" ) &&
 				   strstr( text, "\"source_parm2\" \"+002\"" ) && strstr( text, "\"source_parm16\" \"last goal\"" ) &&
 				   !strstr( text, "\"source_parm1\"" ),
 			   "sparse actor parameters and final spawn links" );

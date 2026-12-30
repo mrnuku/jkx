@@ -307,6 +307,16 @@ class logicAudit_t {
 		}
 	}
 
+	const logicEntity_t *VehicleOwner( int id ) const {
+		for ( int i = first[ id ]; i >= 0; i = next[ i ] ) {
+			const char *cls = out[ i ].Get( "classname" );
+			if ( LogicEqual( cls, "npc_droid_atst" ) || LogicEqual( cls, "academy_droid_atst" ) ||
+				 LogicEqual( cls, "vehicle_spawner" ) || LogicPrefix( cls, "jk3_vehicle_" ) )
+				return &out[ i ];
+		}
+		return nullptr;
+	}
+
 	const logicEntity_t *ActorOwner( int id ) const {
 		const logicEntity_t *direct = nullptr;
 		for ( int i = first[ id ]; i >= 0; i = next[ i ] ) {
@@ -541,7 +551,10 @@ class logicAudit_t {
 		const char *cls		= e.Get( "classname" );
 		const bool	npc		= LogicPrefix( cls, "NPC_" );
 		const bool	emitted = first[ id ] >= 0;
-		const logicEntity_t *actor	 = npc && !LogicEqual( cls, "NPC_Vehicle" ) ? ActorOwner( id ) : nullptr;
+		const bool vehicle = ( LogicEqual( cls, "NPC_Droid_ATST" ) || LogicEqual( cls, "NPC_Vehicle" ) ) && Campaign( );
+		const logicEntity_t *actor	 = vehicle									  ? VehicleOwner( id )
+									   : npc && !LogicEqual( cls, "NPC_Vehicle" ) ? ActorOwner( id )
+																				  : nullptr;
 		const char			*owner	 = actor ? actor->Get( "name" ) : Get( id, "name" );
 		const char			*profile = actor ? actor->Get( "def_spawn_actor" ) : Get( id, "def_spawn_actor" );
 		if ( *profile && !HasLogicName( index.classes, profile ) )
@@ -578,7 +591,14 @@ class logicAudit_t {
 			available |= exists;
 			const char *f	   = actor ? actor->Get( slot.key ) : Get( id, slot.key );
 			const bool	spawn  = LogicEqual( slot.source, "spawnscript" );
-			const bool	legacy = actor && !SpawnerClass( *actor ) && spawn && !*f && *actor->Get( "script_init" );
+			const bool	vehicleSlot = vehicle && ( spawn || LogicEqual( slot.source, "deathscript" ) );
+			if ( vehicleSlot ) {
+				// Mount::Spawn and Killed use separate keys. A triggerable
+				// spawner copies both onto the allocated vehicle.
+				f = actor ? actor->Get( spawn ? "vehicle_spawn_function" : "vehicle_death_function" ) : "";
+			}
+			const bool legacy =
+				!vehicle && actor && !SpawnerClass( *actor ) && spawn && !*f && *actor->Get( "script_init" );
 			if ( actor )
 				BehaviorName( e, *actor, slot, program );
 			if ( legacy )
@@ -591,9 +611,9 @@ class logicAudit_t {
 					f = Get( id, "entity_spawn_function" );
 				}
 			}
-			if ( !actor && !*f && slot.alternate )
+			if ( !vehicleSlot && !actor && !*f && slot.alternate )
 				f = Get( id, slot.alternate );
-			if ( !actor && !*f && slot.vehicle )
+			if ( !vehicleSlot && !actor && !*f && slot.vehicle )
 				f = Get( id, slot.vehicle );
 			if ( !actor && !*f && LogicEqual( slot.source, "usescript" ) )
 				f = Get( id, "call" );
