@@ -2373,17 +2373,14 @@ void R_DeriveTangents( srfTriangles_t *tri, bool allocFacePlanes ) {
 
 /*
 =================
-R_RemoveDuplicatedTriangles
+RemoveDuplicateTriangles
 
-silIndexes must have already been calculated
-
-silIndexes are used instead of indexes, because duplicated
-triangles could have different texture coordinates.
+The keys select either shared positions or complete draw vertices.
 =================
 */
-void R_RemoveDuplicatedTriangles( srfTriangles_t *tri ) {
-	if ( tri == NULL || tri->indexes == NULL || tri->silIndexes == NULL || tri->numIndexes < 3 ) {
-		return;
+static int RemoveDuplicateTriangles( srfTriangles_t *tri, const glIndex_t *keys ) {
+	if ( tri == NULL || tri->indexes == NULL || keys == NULL || tri->numIndexes < 6 ) {
+		return 0;
 	}
 
 	const int numTris = tri->numIndexes / 3;
@@ -2396,9 +2393,9 @@ void R_RemoveDuplicatedTriangles( srfTriangles_t *tri ) {
 	// is considered different
 	for ( int readTri = 0; readTri < numTris; ++readTri ) {
 		const int srcBase = readTri * 3;
-		int a = tri->silIndexes[srcBase + 0];
-		int b = tri->silIndexes[srcBase + 1];
-		int c = tri->silIndexes[srcBase + 2];
+		int		  a		  = keys[ srcBase + 0 ];
+		int		  b		  = keys[ srcBase + 1 ];
+		int		  c		  = keys[ srcBase + 2 ];
 
 		// Canonicalize cyclic rotation lexicographically so all rotations
 		// (including triangles with repeated indices) produce the same key.
@@ -2421,9 +2418,9 @@ void R_RemoveDuplicatedTriangles( srfTriangles_t *tri ) {
 		bool duplicate = false;
 		for ( int h = hash.First( hashKey ); h >= 0; h = hash.Next( h ) ) {
 			const int hBase = h * 3;
-			const int ha = tri->silIndexes[hBase + 0];
-			const int hb = tri->silIndexes[hBase + 1];
-			const int hc = tri->silIndexes[hBase + 2];
+			const int ha	= keys[ hBase + 0 ];
+			const int hb	= keys[ hBase + 1 ];
+			const int hc	= keys[ hBase + 2 ];
 			if ( ( ha == a && hb == b && hc == c ) ||
 				 ( hb == a && hc == b && ha == c ) ||
 				 ( hc == a && ha == b && hb == c ) ) {
@@ -2441,20 +2438,29 @@ void R_RemoveDuplicatedTriangles( srfTriangles_t *tri ) {
 			tri->indexes[dstBase + 0] = tri->indexes[srcBase + 0];
 			tri->indexes[dstBase + 1] = tri->indexes[srcBase + 1];
 			tri->indexes[dstBase + 2] = tri->indexes[srcBase + 2];
-			tri->silIndexes[dstBase + 0] = a;
-			tri->silIndexes[dstBase + 1] = b;
-			tri->silIndexes[dstBase + 2] = c;
+			if ( tri->silIndexes ) {
+				tri->silIndexes[ dstBase + 0 ] = tri->silIndexes[ srcBase + 0 ];
+				tri->silIndexes[ dstBase + 1 ] = tri->silIndexes[ srcBase + 1 ];
+				tri->silIndexes[ dstBase + 2 ] = tri->silIndexes[ srcBase + 2 ];
+			}
 		}
 		hash.Add( hashKey, writeTri );
 		writeTri++;
 	}
 
 	tri->numIndexes = writeTri * 3;
+	return c_removed;
+}
 
+void R_RemoveDuplicatedTriangles( srfTriangles_t *tri ) {
+	const int c_removed = RemoveDuplicateTriangles( tri, tri ? tri->silIndexes : NULL );
 	if ( c_removed ) {
 		common->Printf( "removed %i duplicated triangles\n", c_removed );
 	}
+}
 
+void R_RemoveDuplicateDrawTriangles( srfTriangles_t *tri ) {
+	RemoveDuplicateTriangles( tri, tri ? tri->indexes : NULL );
 }
 
 /*

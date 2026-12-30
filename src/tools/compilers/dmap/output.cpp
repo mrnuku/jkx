@@ -355,7 +355,6 @@ static void CleanupUTriangles( srfTriangles_t *tri ) {
 
 	R_RangeCheckIndexes( tri );
 	R_CreateSilIndexes( tri );
-//	R_RemoveDuplicatedTriangles( tri );	// this may remove valid overlapped transparent triangles
 	R_RemoveDegenerateTriangles( tri );
 //	R_RemoveUnusedVerts( tri );
 
@@ -562,6 +561,14 @@ static void WriteOutputSurfaces( int entityNum, int areaNum ) {
 		FreeTriList( ambient );
 
 		CleanupUTriangles( uTri );
+		// Imported brushes can repeat a face. Keep intentional layers and
+		// seams by matching full draw indices only on opaque static surfaces.
+		const idMaterial *material = group->material;
+		if ( dmapGlobals.uEntities[ 0 ].mapEntity->epairs.GetBool( "q3_brush_world" ) &&
+			 material->Coverage( ) == MC_OPAQUE && material->GetSort( ) == SS_OPAQUE && !material->IsDiscrete( ) &&
+			 !material->TestMaterialFlag( MF_POLYGONOFFSET ) ) {
+			R_RemoveDuplicateDrawTriangles( uTri );
+		}
 		WriteUTriangles( uTri, vertexColors );
 		R_FreeStaticTriSurf( uTri );
 
