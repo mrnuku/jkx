@@ -6778,12 +6778,28 @@ bool R_PBRMaterialParserSelfTest( void ) {
 // must preserve complementary masks on both diffuse and specular.
 bool idMaterial::CanApplyGeneratedPBR( const char *sourceImage ) const {
 	if ( !sourceImage || !globalImages || HasPBR( ) || Coverage( ) != MC_OPAQUE ||
-		 ( numStages != 3 && numStages != 6 ) || TestMaterialFlag( MF_DEFAULTED ) ||
+		 ( numStages != 3 && numStages != 4 && numStages != 6 ) || TestMaterialFlag( MF_DEFAULTED ) ||
 		 TestMaterialFlag( MF_POLYGONOFFSET ) ) {
 		return false;
 	}
+	// SortInteractionStages puts the converted actor's optional parm10
+	// ambient fill first. Leave that independent additive pass untouched.
+	const int first = numStages == 4 ? 1 : 0;
+	if ( first ) {
+		const shaderStage_t &fill = stages[ 0 ];
+		if ( fill.lighting != SL_AMBIENT || fill.newStage || fill.hasAlphaTest || fill.privatePolygonOffset != 0.0f ||
+			 fill.vertexColor != SVC_IGNORE || fill.texture.cinematic || fill.texture.hasMatrix ||
+			 fill.texture.dynamic != DI_STATIC || fill.texture.texgen != TG_EXPLICIT || !fill.texture.image ||
+			 idStr::Icmp( fill.texture.image->GetName( ), sourceImage ) ||
+			 ( fill.drawStateBits & ( GLS_SRCBLEND_BITS | GLS_DSTBLEND_BITS ) ) !=
+				 ( GLS_SRCBLEND_ONE | GLS_DSTBLEND_ONE ) ||
+			 fill.color.registers[ 0 ] != EXP_REG_PARM10 || fill.color.registers[ 1 ] != EXP_REG_PARM10 ||
+			 fill.color.registers[ 2 ] != EXP_REG_PARM10 ) {
+			return false;
+		}
+	}
 	bool matched = false;
-	for ( int i = 0; i < numStages; i += 3 ) {
+	for ( int i = first; i < numStages; i += 3 ) {
 		const idImage *source	= stages[ i + 1 ].texture.image;
 		const idImage *specular = stages[ i + 2 ].texture.image;
 		if ( stages[ i ].lighting != SL_BUMP || stages[ i ].texture.image != globalImages->flatNormalMap ||
@@ -6797,9 +6813,9 @@ bool idMaterial::CanApplyGeneratedPBR( const char *sourceImage ) const {
 	if ( !matched ) {
 		return false;
 	}
-	for ( int i = 0; i < numStages; ++i ) {
-		const shaderStage_t &stage = stages[ i ];
-		const stageVertexColor_t mask  = numStages == 3 || i % 3 == 0 ? SVC_IGNORE
+	for ( int i = first; i < numStages; ++i ) {
+		const shaderStage_t		&stage = stages[ i ];
+		const stageVertexColor_t mask  = numStages != 6 || i % 3 == 0 ? SVC_IGNORE
 										 : i < 3					  ? SVC_INVERSE_MODULATE
 																	  : SVC_MODULATE;
 		float				 condition;
@@ -6846,6 +6862,7 @@ static bool R_LoadGeneratedTexture( pbrMaterialTexture_t &target, const char *na
 }
 
 bool idMaterial::ApplyGeneratedPBR( const char *sourceImage, const char *cacheBase, float weight ) const {
+	const int diffuse = numStages == 4 ? 2 : 1;
 	if ( !cacheBase && pbrInfo.generatedLayers ) {
 		R_RenderThread_Sync( "retire generated terrain" );
 		pbrInfo.enabled					   = false;
@@ -6864,8 +6881,8 @@ bool idMaterial::ApplyGeneratedPBR( const char *sourceImage, const char *cacheBa
 		return true;
 	}
 	if ( pbrInfo.generatedWeight ) {
-		if ( !sourceImage || numStages != 3 || !stages[ 1 ].texture.image ||
-			 idStr::Icmp( sourceImage, stages[ 1 ].texture.image->GetName( ) ) ) {
+		if ( !sourceImage || ( numStages != 3 && numStages != 4 ) || !stages[ diffuse ].texture.image ||
+			 idStr::Icmp( sourceImage, stages[ diffuse ].texture.image->GetName( ) ) ) {
 			return false;
 		}
 		if ( !cacheBase ) {
@@ -6905,7 +6922,7 @@ bool idMaterial::ApplyGeneratedPBR( const char *sourceImage, const char *cacheBa
 	}
 	// Acquire all typed image handles before publishing any change. The
 	// original diffuse needs an sRGB view for interpolation in linear light.
-	const idImage	 &source	= *stages[ 1 ].texture.image;
+	const idImage	 &source	= *stages[ diffuse ].texture.image;
 	pbrMaterialInfo_t candidate = pbrInfo;
 	idStr			  roughness = base + "/roughness.tga";
 	if ( candidate.generatedProfile ) {

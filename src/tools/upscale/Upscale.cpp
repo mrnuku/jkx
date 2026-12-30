@@ -8,6 +8,7 @@
 #include <SDL3/SDL_thread.h>
 #include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_atomic.h>
+#include <SDL3/SDL_timer.h>
 
 namespace jkxUpscale {
 namespace {
@@ -617,6 +618,8 @@ bool Recommend( idStr &model, int &workers, bool verbose ) {
 	model = selected;
 	return true;
 }
+
+#include "Shared.inl"
 
 void Command( const idCmdArgs &args ) {
 	if ( active ) {
