@@ -1,5 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "WalkerOrder.h"
+#include "../script/TargetName.h"
+#include "../../script/Behavior.h"
 #include "../../script/MoveTask.h"
 #include "../../../ai/AI_Manager.h"
 #include "../ai/Perception.h"
@@ -116,6 +118,65 @@ bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {
 	return true;
 }
 
+void jkxMount::Event_SetActor( const char *field, float value ) {
+	if ( gameLocal.isMultiplayer || !spawnArgs.GetBool( "autonomous" ) ) {
+		Event_SetActorUnsupported( field, value );
+		return;
+	}
+	const bool enabled = value != 0;
+	if ( !idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) && ( value == 1 || value == 7 ) ) {
+		spawnArgs.Set( "behavior", jkx::behaviorOrders[ int( value ) ] );
+	} else if ( !idStr::Icmp( field, "SET_CHASE_ENEMIES" ) ) {
+		spawnArgs.SetBool( "chaseEnemies", enabled );
+	} else if ( !idStr::Icmp( field, "SET_LOOK_FOR_ENEMIES" ) ) {
+		spawnArgs.SetBool( "look_for_enemies", enabled );
+	} else if ( !idStr::Icmp( field, "SET_IGNOREENEMIES" ) ) {
+		spawnArgs.SetBool( "walkerIgnoreEnemies", enabled );
+	} else if ( !idStr::Icmp( field, "SET_IGNOREPAIN" ) ) {
+		spawnArgs.SetBool( "ignore_pain", enabled );
+	} else if ( !idStr::Icmp( field, "SET_IGNOREALERTS" ) ) {
+		spawnArgs.SetBool( "ignore_alerts", enabled );
+	} else if ( !idStr::Icmp( field, "SET_LOCKED_ENEMY" ) ) {
+		spawnArgs.SetBool( "locked_enemy", enabled );
+	} else if ( !idStr::Icmp( field, "SET_RUNNING" ) || !idStr::Icmp( field, "SET_WALKING" ) ) {
+		const bool run = !idStr::Icmp( field, "SET_RUNNING" );
+		spawnArgs.SetBool( run ? "walkerRun" : "walkerWalk", enabled );
+		if ( enabled ) {
+			spawnArgs.Delete( run ? "walkerWalk" : "walkerRun" );
+		}
+	} else if ( !idStr::Icmp( field, "SET_SHOOTDIST" ) ) {
+		spawnArgs.SetFloat( "shootDistance", value );
+	} else if ( !idStr::Icmp( field, "SET_USE_CP_NEAREST" ) ) {
+		spawnArgs.SetBool( "use_cp_nearest", enabled );
+	} else if ( enabled || ( idStr::Icmp( field, "SET_LOCKYAW_OFF" ) && idStr::Icmp( field, "SET_CROUCHED" ) &&
+							 idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) ) {
+		Event_SetActorUnsupported( field, value );
+		return;
+	}
+	idThread::ReturnInt( 1 );
+}
+
+void jkxMount::Event_SetNamedEnemy( const char *target ) {
+	if ( gameLocal.isMultiplayer || !spawnArgs.GetBool( "autonomous" ) || health <= 0 ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	if ( !idStr::Icmp( target, "null" ) || !idStr::Icmp( target, "none" ) ) {
+		if ( GetGameTitle( ) != jkx::GAME_JK3 || !spawnArgs.GetBool( "locked_enemy" ) ) {
+			spawnArgs.Delete( "walkerEnemy" );
+		}
+	} else {
+		// Q3_SetEnemy also accepts an authored damageable mover.
+		idEntity *entity = jkx::FindScriptTargetSP( *this, target );
+		if ( entity && entity != this && !entity->fl.notarget && entity->health > 0 ) {
+			spawnArgs.SetInt( "walkerEnemy", gameLocal.GetSpawnId( entity ) );
+		} else {
+			gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
+		}
+	}
+	idThread::ReturnInt( 1 );
+}
+
 // Both SP behavior sets walk to assigned markers during patrol and idle.
 // A pending task belongs to one marker instance, even if a name is reused.
 void jkxMount::Event_StartNavGoal( const char *goalName ) {
@@ -173,8 +234,10 @@ void jkxMount::ATSTPatrol( const idVec3 *aim ) {
 			if ( distance > 0 ) {
 				cmd.forwardmove = 127;
 			}
-			if ( aim ) {
+			if ( aim ? !spawnArgs.GetBool( "walkerWalk" ) : spawnArgs.GetBool( "walkerRun" ) ) {
 				cmd.buttons |= BUTTON_RUN;
+			}
+			if ( aim ) {
 				DriveATST( cmd, aim->ToAngles( ) );
 				idVec3 direction( delta.x, delta.y, 0 );
 				direction.Normalize( );
@@ -307,18 +370,26 @@ static idActor *WalkerNearestEnemySP( jkxMount &walker, bool academy, const idVe
 }
 
 void jkxMount::ATSTAttack( ) {
-	idEntityPtr<idActor> enemy;
+	// NPC_BSCinematic follows the scripted marker even with a live enemy.
+	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_cinematic" ) ||
+		 spawnArgs.GetBool( "walkerIgnoreEnemies" ) ) {
+		ATSTPatrol( );
+		return;
+	}
+	idEntityPtr<idEntity> enemy;
 	enemy.SetSpawnId( spawnArgs.GetInt( "walkerEnemy" ) );
 	const idVec3 origin	 = physicsObj.GetOrigin( );
 	const idVec3 eye	 = idActor::GetEyePosition( );
 	const bool	 academy = GetGameTitle( ) == jkx::GAME_JK3;
 	const float	 hfov	 = spawnArgs.GetFloat( "hfov", "120" );
 	const float	 vfov	 = spawnArgs.GetFloat( "vfov", "22" );
-	idActor		*target	 = enemy.GetEntity( );
+	idEntity	*target	 = enemy.GetEntity( );
 	const int	 cull	 = gameLocal.world ? gameLocal.world->spawnArgs.GetInt( "distanceCull" ) : 0;
 	const float	 visual	 = spawnArgs.GetFloat( "visrange", "1024" );
 	const float	 range = jkx::WalkerSightRangeSP( academy, academy ? jkx::InitialVisrangeJK3( visual, cull ) : visual );
-	if ( !WalkerOpponentSP( *this, target, academy ) ) {
+	if ( !target ||
+		 ( target->IsType( idActor::Type ) ? !WalkerOpponentSP( *this, static_cast<idActor *>( target ), academy )
+										   : target->health <= 0 || target->fl.notarget || target->IsHidden( ) ) ) {
 		target = NULL;
 		if ( spawnArgs.GetInt( "walkerEnemy" ) ) {
 			spawnArgs.Delete( "locked_enemy" );
@@ -371,7 +442,8 @@ void jkxMount::ATSTAttack( ) {
 		ATSTPatrol( );
 		return;
 	}
-	const idVec3 aim	 = target->GetEyePosition( );
+	idActor		*actor	 = target->IsType( idActor::Type ) ? static_cast<idActor *>( target ) : NULL;
+	const idVec3 aim	 = actor ? actor->GetEyePosition( ) : target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
 	const idVec3 heading = aim - eye;
 	if ( jkx::WalkerFollowsMarkerSP( order, spawnArgs.GetInt( "walkerGoalStatus", "-1" ) ) ) {
 		ATSTPatrol( &heading );
@@ -397,7 +469,8 @@ void jkxMount::ATSTAttack( ) {
 		return;
 	}
 	spawnArgs.SetInt( "nextScan", gameLocal.time + 100 );
-	const bool visible = WalkerClearSightSP( *this, *target, eye );
+	const bool visible =
+		actor ? WalkerClearSightSP( *this, *actor, eye ) : jkx::ClearSightSegmentSP( *this, eye, aim, *target );
 	if ( !visible && order == jkx::walkerOrder_t::Hunt ) {
 		return;
 	}

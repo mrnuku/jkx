@@ -38,6 +38,41 @@ void idMover_Binary::SetBinaryTravel( const idVec3 &from, const idVec3 &to, int 
 	}
 }
 
+void idMover_Binary::Event_MoveToTagParameter( int parameter, float seconds ) {
+	if ( const char *tag = MoveTagParameter( *this, parameter ) ) {
+		Event_MoveToTag( tag, seconds );
+	} else {
+		idThread::ReturnInt( 0 );
+	}
+}
+
+void idMover_Binary::Event_MoveToTag( const char *tag, float seconds ) {
+	const idEntity *destination = idThread::FindTag( tag, this );
+	if ( !destination || gameLocal.isMultiplayer || !SourceBinaryMover( ) ||
+		 !( seconds >= 0.0f && seconds <= ( 1 << 22 ) * 0.001f ) ||
+		 gameLocal.time > idMath::INT_MAX - jkx::ScriptTravelTime( seconds ) ) {
+		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (tag '%s', duration %g)", GetName( ), tag, seconds );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+
+	// Q3_Lerp2Pos replaces the endpoints in the direction opposite to the
+	// last trip. A script can take over while the ordinary door is moving.
+	const bool opening = moverState == MOVER_POS1 || moverState == MOVER_2TO1;
+	physicsObj.GetLocalOrigin( opening ? pos1 : pos2 );
+	( opening ? pos2 : pos1 ) = GetLocalCoordinates( destination->GetPhysics( )->GetOrigin( ) );
+	duration				  = jkx::ScriptTravelTime( seconds );
+	CancelEvents( &EV_Mover_ReturnToPos1 );
+	CancelEvents( &EV_BinaryMoverGo );
+	if ( moverState == MOVER_POS1 ) {
+		ProcessEvent( &EV_Mover_OpenPortal );
+	}
+	MatchActivateTeam( opening ? MOVER_1TO2 : MOVER_2TO1, gameLocal.time );
+	jkx::AssignMoveTask( spawnArgs );
+	spawnArgs.SetBool( "script_travel", true );
+	idThread::ReturnInt( 1 );
+}
+
 void idMover_Binary::ReturnAfter( int msec ) {
 	CancelEvents( &EV_Mover_ReturnToPos1 );
 	if ( msec >= 0 ) {

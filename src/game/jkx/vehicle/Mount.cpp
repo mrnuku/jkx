@@ -54,6 +54,8 @@ static const idEventDef EV_MountDeathUpdate( "<mountDeathUpdate>", "EEdvd" );
 static const idEventDef EV_VehicleSpawnScript( "<vehicleSpawnScript>" );
 
 CLASS_DECLARATION( rvVehicleAnimated, jkxMount )
+EVENT( AI_SetActor, jkxMount::Event_SetActor )
+EVENT( AI_SetNamedEnemy, jkxMount::Event_SetNamedEnemy )
 EVENT( AI_StartNavGoal, jkxMount::Event_StartNavGoal )
 EVENT( AI_NavGoalStatus, jkxMount::Event_NavGoalStatus )
 EVENT( EV_MountTransfer, jkxMount::Event_Transfer )
@@ -178,7 +180,7 @@ void jkxMount::Spawn( ) {
 	}
 	healthMax	  = health;
 	fl.takedamage = health > 0;
-	if ( !legacy && !arena && *spawnArgs.GetString( "vehicle_spawn_function" ) ) {
+	if ( !arena && *spawnArgs.GetString( "vehicle_spawn_function" ) ) {
 		PostEventMS( &EV_VehicleSpawnScript, gameLocal.GetMSec( ) );
 	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
@@ -1683,6 +1685,9 @@ static void VehicleImpactEffectJK3( jkxMount &ride, const idVec3 &direction ) {
 #include "../jk3mp/vehicle/Impact.inl"
 
 bool jkxMount::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "ignore_pain" ) ) {
+		return false;
+	}
 	if ( gameLocal.isMultiplayer && ConfiguredWalker( ) ) {
 		if ( !jkx::WalkerPainJK3MP( walkerSaberHit, damage ) ) {
 			return false;

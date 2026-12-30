@@ -39,6 +39,7 @@ struct freezeTarget_t {
 // An explicit script_targetname already lives on the receiver. ValidEnt
 // promotes targetname only once, after the spawn function has run.
 void AssociateScriptAlias( idEntity &entity );
+void InitScriptEntity( idEntity &entity );
 void ReleaseScriptAlias( const idEntity &entity );
 bool MatchesScriptAlias( const idEntity &entity, const char *name );
 

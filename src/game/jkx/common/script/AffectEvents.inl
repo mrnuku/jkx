@@ -15,10 +15,10 @@ static bool HasScriptBehavior( const idDict &args ) {
 		return true;
 	}
 	const char *const keys[] = {
-		"function",			"spawn_function",	"mover_use_function", "actor_use_function", "actor_pain_function",
-		"pain_function",	"death_function",	"anger_function",	  "attack_function",	"victory_function",
-		"blocked_function", "ffdeath_function", "mindtrick_function", "ffire_function",		"delayed_function",
-		"awakescript",		"lostenemyscript",	"fleescript" };
+		"function",			"spawn_function",	"mover_use_function", "actor_use_function",	  "actor_pain_function",
+		"pain_function",	"death_function",	"anger_function",	  "attack_function",	  "victory_function",
+		"blocked_function", "ffdeath_function", "mindtrick_function", "ffire_function",		  "delayed_function",
+		"awakescript",		"lostenemyscript",	"fleescript",		  "entity_spawn_function" };
 	for ( const char *key : keys ) {
 		if ( *args.GetString( key ) ) {
 			return true;
@@ -52,6 +52,21 @@ void jkx::AssociateScriptAlias( idEntity &entity ) {
 	// is freed. Clearing the behavior must not undo the initial association.
 	if ( HasScriptBehavior( args ) ) {
 		args.Set( "scriptOriginalAlias", args.GetString( "source_targetname" ) );
+	}
+}
+
+void jkx::InitScriptEntity( idEntity &entity ) {
+	// G_SpawnGEntityFromSpawnVars associates the owner before BSET_SPAWN.
+	// NPCs run their own spawn behavior when the spawner creates the actor.
+	AssociateScriptAlias( entity );
+	if ( gameLocal.isMultiplayer ) {
+		return;
+	}
+	const char *callback = entity.spawnArgs.GetString( "entity_spawn_function" );
+	if ( *callback ) {
+		if ( const function_t *function = FindTargetScript( callback, entity ) ) {
+			RunTargetScript( function, &entity, callback, entity );
+		}
 	}
 }
 
@@ -193,6 +208,10 @@ static idStr FindBehaviorProgram( const idStr &program, const char *field ) {
 }
 
 static const char *ScriptBehaviorKey( const idEntity &owner, const char *field ) {
+	if ( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_SPAWNSCRIPT" ) &&
+		 owner.spawnArgs.FindKey( "entity_spawn_function" ) ) {
+		return "entity_spawn_function";
+	}
 	if ( const jkx::campaignBehaviorField_t *slot = jkx::CampaignBehaviorField( field ) ) {
 		return slot->Binding( gameLocal.isMultiplayer );
 	}
@@ -207,6 +226,10 @@ static const char *ScriptBehaviorKey( const idEntity &owner, const char *field )
 	// mover physics. Clearing it must disable the next brush activation.
 	if ( owner.IsType( jkxBreakableBrush::Type ) ) {
 		return "function";
+	}
+	if ( !gameLocal.isMultiplayer && owner.IsType( idMover_Binary::GetClassType( ) ) &&
+		 owner.spawnArgs.FindKey( "mover_use_function" ) ) {
+		return "mover_use_function";
 	}
 	return owner.IsType( idMover::GetClassType( ) ) ? "mover_use_function" : "function";
 }

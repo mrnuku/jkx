@@ -8417,7 +8417,7 @@ idEntity *idGameLocal::SpawnEntityType( const idTypeInfo &classdef, const idDict
 		obj = classdef.CreateInstance();
 		obj->CallSpawn();
 		if ( jkx::TargetScriptAuthority( GameVariant( ), isClient ) ) {
-			jkx::AssociateScriptAlias( *static_cast<idEntity *>( obj ) );
+			jkx::InitScriptEntity( *static_cast<idEntity *>( obj ) );
 		}
 	}
 	
@@ -8626,7 +8626,7 @@ bool idGameLocal::SpawnEntityDef( const idDict &args, idEntity **ent, bool setDe
 
 		obj->CallSpawn();
 		if ( jkx::TargetScriptAuthority( GameVariant( ), isClient ) && obj->IsType( idEntity::GetClassType( ) ) ) {
-			jkx::AssociateScriptAlias( *static_cast<idEntity *>( obj ) );
+			jkx::InitScriptEntity( *static_cast<idEntity *>( obj ) );
 		}
 
 // RAVEN BEGIN

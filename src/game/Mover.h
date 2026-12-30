@@ -484,6 +484,8 @@ protected:
 	void UseBinaryMoverGo( );
 	void UseSourceMover( idEntity *activator, bool clientUse );
 	void SetBinaryTravel( const idVec3 &from, const idVec3 &to, int time );
+	void Event_MoveToTag( const char *tag, float seconds );
+	void Event_MoveToTagParameter( int parameter, float seconds );
 	void ReachedSourceMover( bool opened );
 
 	void					UpdateMoverSound( moverState_t state );

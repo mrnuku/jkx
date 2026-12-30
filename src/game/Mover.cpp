@@ -1617,18 +1617,24 @@ void idMover::Event_MoveToPos( idVec3 &pos ) {
 	MoveToPos( pos );
 }
 
-void idMover::Event_MoveToTagParameter( int parameter, float seconds ) {
+static const char *MoveTagParameter( const idEntity &owner, int parameter ) {
 	if ( parameter < 1 || parameter > 16 ) {
-		idThread::ReturnInt( 0 );
-		return;
+		return NULL;
 	}
-	const char *tag = spawnArgs.GetString( va( "source_parm%d", parameter ) );
+	const char *tag = owner.spawnArgs.GetString( va( "source_parm%d", parameter ) );
 	if ( tag[ 0 ] == '\0' ) {
-		gameLocal.Warning( "JKX_MOVE_PARAMETER_MISSING on '%s' (parm %d)", GetName( ), parameter );
-		idThread::ReturnInt( 0 );
-		return;
+		gameLocal.Warning( "JKX_MOVE_PARAMETER_MISSING on '%s' (parm %d)", owner.GetName( ), parameter );
+		return NULL;
 	}
-	Event_MoveToTag( tag, seconds );
+	return tag;
+}
+
+void idMover::Event_MoveToTagParameter( int parameter, float seconds ) {
+	if ( const char *tag = MoveTagParameter( *this, parameter ) ) {
+		Event_MoveToTag( tag, seconds );
+	} else {
+		idThread::ReturnInt( 0 );
+	}
 }
 
 static void ReleaseRoffThinkJK3MP( idEntity &entity ) {
@@ -3800,6 +3806,8 @@ const idEventDef EV_Mover_Disable( "disable", NULL );
 CLASS_DECLARATION( idEntity, idMover_Binary )
 EVENT( EV_StartNamedRoff, idMover_Binary::Event_StartPropRoff )
 EVENT( EV_BinaryMoverGo, idMover_Binary::UseBinaryMoverGo )
+EVENT( EV_MoveToTag, idMover_Binary::Event_MoveToTag )
+EVENT( EV_MoveToTagParameter, idMover_Binary::Event_MoveToTagParameter )
 EVENT( EV_FindGuiTargets, idMover_Binary::Event_FindGuiTargets )
 EVENT( EV_Thread_SetCallback, idMover_Binary::Event_SetCallback )
 EVENT( EV_Mover_ReturnToPos1, idMover_Binary::Event_ReturnToPos1 )
@@ -4281,6 +4289,13 @@ void idMover_Binary::SetMoverState( moverState_t newstate, int time ) {
 		CancelRoff( spawnArgs.GetInt( "roff_scope" ) );
 	}
 
+	if ( spawnArgs.GetBool( "script_travel" ) ) {
+		if ( move_thread ) {
+			idThread::ObjectMoveDone( move_thread, this );
+		}
+		spawnArgs.Delete( "script_move_task" );
+		spawnArgs.Delete( "script_travel" );
+	}
 	moverState = newstate;
 	move_thread = 0;
 	delta = pos2 - pos1;
@@ -4471,6 +4486,9 @@ idMover_Binary::Event_Reached_BinaryMover
 ================
 */
 void idMover_Binary::Event_Reached_BinaryMover( void ) {
+	// Raven's moverCallback completes TID_MOVE_NAV instead of running
+	// the ordinary door return timer and endpoint target chain.
+	const bool scripted = spawnArgs.GetBool( "script_travel" );
 
 	if ( moverState == MOVER_1TO2 ) {
 		// reached pos2
@@ -4492,7 +4510,7 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 
 		if ( SourceBinaryMover( ) ) {
 			SetBlocked( false );
-			if ( !gameLocal.isClient ) {
+			if ( !gameLocal.isClient && !scripted ) {
 				ReachedSourceMover( true );
 			}
 			return;
@@ -4534,7 +4552,7 @@ void idMover_Binary::Event_Reached_BinaryMover( void ) {
 
 		if ( SourceBinaryMover( ) ) {
 			SetBlocked( false );
-			if ( !gameLocal.isClient ) {
+			if ( !gameLocal.isClient && !scripted ) {
 				ReachedSourceMover( false );
 			}
 			return;
@@ -5838,6 +5856,10 @@ idDoor::Event_Reached_BinaryMover
 ================
 */
 void idDoor::Event_Reached_BinaryMover( void ) {
+	if ( spawnArgs.GetBool( "script_travel" ) ) {
+		idMover_Binary::Event_Reached_BinaryMover( );
+		return;
+	}
 	if ( moverState == MOVER_2TO1 ) {
 		SetBlocked( false );
 		const idKeyValue *kv = spawnArgs.MatchPrefix( "triggerClosed" );

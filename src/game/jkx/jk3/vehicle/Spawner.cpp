@@ -50,14 +50,18 @@ void jkxVehicleSpawner::Event_Activate( idEntity *activator ) {
 
 void jkxVehicleSpawner::Event_Create( ) {
 	const int count = spawnArgs.GetInt( "count" );
-	if ( gameLocal.gameTitle != jkx::GAME_JK3 || ( gameLocal.isMultiplayer && !gameLocal.isServer ) || !count ||
-		 spawnArgs.GetBool( "spawning" ) ) {
+	if ( ( gameLocal.isMultiplayer && !gameLocal.isServer ) || !count || spawnArgs.GetBool( "spawning" ) ) {
 		return;
 	}
 	const char	 *vehicle	 = spawnArgs.GetString( "def_vehicle" );
 	const idDict *definition = gameLocal.FindEntityDefDict( vehicle, false );
 	if ( !definition || idStr::Icmp( definition->GetString( "spawnclass" ), "jkxMount" ) ) {
 		gameLocal.Warning( "Invalid vehicle '%s' on spawner %s", vehicle, GetName( ) );
+		return;
+	}
+	const bool walker = definition->GetBool( "legacy_walker" ) && definition->GetBool( "autonomous" );
+	if ( gameLocal.gameTitle != jkx::GAME_JK3 &&
+		 !( walker && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2SP ) ) {
 		return;
 	}
 
@@ -70,6 +74,9 @@ void jkxVehicleSpawner::Event_Create( ) {
 		args.SetInt( "vehicle_no_vis_time", spawnArgs.GetInt( "vehicle_no_vis_time" ) );
 	}
 	if ( !gameLocal.isMultiplayer ) {
+		if ( walker && spawnArgs.FindKey( "health" ) ) {
+			args.Set( "health", spawnArgs.GetString( "health" ) );
+		}
 		args.Set( "vehicle_spawn_function", spawnArgs.GetString( "vehicle_spawn_function" ) );
 		args.Set( "vehicle_death_function", spawnArgs.GetString( "vehicle_death_function" ) );
 		for ( const idKeyValue *parm = spawnArgs.MatchPrefix( "source_parm" ); parm;

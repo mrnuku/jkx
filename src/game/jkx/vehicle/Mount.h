@@ -213,6 +213,8 @@ private:
 	int postHoverLevel = -1;
 	void SetWalkerHatch( bool open );
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
+	void Event_SetActor( const char *field, float value );
+	void Event_SetNamedEnemy( const char *target );
 	void Event_StartNavGoal( const char *goalName );
 	void Event_NavGoalStatus( const char *goalName );
 	void ATSTPatrol( const idVec3 *aim = NULL );
