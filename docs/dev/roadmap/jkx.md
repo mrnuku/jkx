@@ -42,7 +42,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | Stage | Depends on | Work and acceptance |
 |---|---|---|
 | IB0 | Existing exports | Complete. Native logical validation established the two-title baseline and grouped findings by map, field, class and status. |
-| IB1 | IB0 | Route eligible exits and Academy mission confirmation through first-use preparation. Remove the Kejim Base milestone stop and fixed exit IDs. Verify cold and cached travel from Post to Base to Artus Mine and Yavin1 to Yavin1b to Academy1. Preserve destination policy, spawn targets, inventory and real failure handling. |
+| IB1 | IB0 | Complete. Route eligible exits and Academy mission confirmation through first-use preparation. Remove the Kejim Base milestone stop and fixed exit IDs. Verify cold and cached travel from Post to Base to Artus Mine and Yavin1 to Yavin1b to Academy1. Preserve destination policy, spawn targets, inventory and real failure handling. |
 | IB2 | IB0 | Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
 | IB3 | IB2 | Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
 | IB4 | IB3 | Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
@@ -73,15 +73,24 @@ relationship, including the Kejim Base exit to Artus Mine. Retain the loose
 Post export check for a verified Base. Managed exits and Academy mission
 confirmation accept a verified SP catalog entry backed by a mounted map
 member before its first compile. Loose destinations still need both source
-and PROC. Refresh the Base and brush-world exports before testing new links.
+and PROC. The IB1 managed export retained
+all 25 Outcast level changes. The Release RBSP fixture accepted renumbered
+entities and rejected a broken trigger relationship. A hidden Vulkan run
+on loose Kejim Post skipped the opening once, restored both objectives and
+player movement, retained live Jan and entered Base through its trigger.
 
-The Release RBSP fixture accepted renumbered entities and rejected a broken
-trigger relationship. A hidden Vulkan run on loose Kejim Post skipped the
-opening once, restored both objectives and player movement, retained live Jan
-and crossed the authored trigger into playable Base. This checks the runtime
-handoff on existing loose data. IB1 remains open for cold and cached travel
-on refreshed banks along both chains above, including transfer state,
-Academy selection and failure paths. Reuse the IB0 baseline until IB10.
+`tools/tests/jkx_packed_travel.py --q4 <retail-root> --profile <isolated-profile> --title jk2`
+and its `jk3` run passed both routes on the IB1 banks. Start with neither
+destination cached, or use `--cached` to recheck reuse. Both runs exercised
+the original opening skip, then activated the second exit directly.
+Cold destinations prepared on demand. Repeating each route preserved the
+PROC, CM, AAS32, manifest and receipt hashes and modification times. Kyle
+retained armor 50 and weapons 4097. Jaden retained armor 100 and saber bit
+4 through Yavin1b. Academy1 start 75 cleared weapons as authored by flag
+64 (`NOWEAPON`, Academy `g_client.cpp`). The loose Vulkan selection fixture
+rejected missing exits and missions and restored the confirmed loadout
+(weapons 8718, Heal 1, power cells 300). These checks qualify the handoff,
+not full mission traversal. Reuse the IB0 baseline until IB10.
 
 IB2 first profile pass. The IB0 rows include 155 unmatched scripted Outcast
 stormtroopers. Triggered squads rejected officer and weapon flags before

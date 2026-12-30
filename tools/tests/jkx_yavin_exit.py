@@ -224,7 +224,7 @@ def verify(mode, log):
         if re.search(r"cannot spawn 'cin_academy1_|JKX_SOURCE_AFFECT_EMPTY|JKX_CAMERA_\w+_INVALID", intro):
             raise RuntimeError("Missing Academy ceremony actor or camera binding")
         if not transition or not any(marker in ceremony for marker in (
-            "configured compiled map 'jk3/yavin2'", "Map: jk3/yavin2"
+            "campaign destination unavailable: jk3/yavin2", "Map: jk3/yavin2"
         )):
             raise RuntimeError("Missing Academy arrival or authored yavin2 request")
         player = re.search(r"^Academy character (jedi_\S+ .+)$", ceremony if mode == "ceremony" else log, re.M)

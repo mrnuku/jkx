@@ -519,10 +519,11 @@ void verify() {
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+set", "ui_retained", "1", "+set", "cg_hudStyle", "classic",
+                          "+set", "win_allowMultipleInstances", "1", "+set", "sys_allowMultipleInstances", "1",
                           "+set", "in_mouse", "0", "+set", "in_joystick", "0",
                           "+set", "r_hiddenWindow", "1", "+set", "fs_screenshotPath", "savepath",
                           "+set", "r_screenshotCopyClipboard", "0", "+exec", "configs/" + cfg.name],
-                         480, visible=True, render_api="vulkan", script_quits=True)
+                         480, visible=False, render_api="vulkan", script_quits=True)
     finally:
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
@@ -557,7 +558,7 @@ void verify() {
         raise ValueError("Missing tier completion sequence")
     if pages != list("81562323434"):
         raise ValueError("Unexpected menu navigation")
-    for marker in ["configured compiled map 'jk3/missing_test_exit'", "SELECTION_MAP_OK", "campaign destination unavailable: missing_ui5_mission",
+    for marker in ["campaign destination unavailable: jk3/missing_test_exit", "SELECTION_MAP_OK", "campaign destination unavailable: missing_ui5_mission",
                    "SELECTION_REJECT_OK", "campaign restored story=1 weapons=8718 heal=1 powercell=300",
                    "SELECTION_RANKS_OK", "SELECTION_OBJECTIVES_OK", "SELECTION_COMMIT_OK", "SELECTION_DONE"]:
         if marker not in log:
