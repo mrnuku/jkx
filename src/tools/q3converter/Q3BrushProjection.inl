@@ -428,13 +428,19 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			idWinding footprint;
 			for ( int j = 0; j < 3; ++j ) {
 				const idVec3 point( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
-				const idVec3 facing( points[ j ].normal[ 0 ], points[ j ].normal[ 1 ], points[ j ].normal[ 2 ] );
-				if ( idMath::Fabs( normal * point - side.plane.distance ) > planeTolerance || facing * normal <= 0 ) {
+				if ( idMath::Fabs( normal * point - side.plane.distance ) > planeTolerance ) {
 					break;
 				}
 				footprint.AddPoint( point );
 			}
 			if ( footprint.GetNumPoints( ) != 3 ) {
+				continue;
+			}
+			// Phong normals can point behind an adjacent cliff face. Use
+			// the Raven triangle winding to decide facing, as for terrain soup.
+			const idVec3 a = footprint[ 2 ].ToVec3( ) - footprint[ 0 ].ToVec3( );
+			const idVec3 b = footprint[ 1 ].ToVec3( ) - footprint[ 0 ].ToVec3( );
+			if ( a.Cross( b ) * normal <= 0 ) {
 				continue;
 			}
 			for ( int j = 0; j < terrain->sides.Num( ); ++j ) {
