@@ -532,6 +532,28 @@ redraw submission without sampling the final pixels. The separate
 `--guard mutual` run missed the damaging strike required for interception.
 Keep that combat check open and repeat with synchronized attacks.
 
+The following checks cover the remaining three HUD documents at 1280×720
+on Vulkan. All 92 Classic routes now have at least one live observation.
+That count does not cover every state within a document.
+
+- `tools/tests/jkx_ui_ranks.py --q4 <retail-root>` held Scores on two
+  FFA Raven clients and two FFA2 clients. At 0–0 both local rows were
+  blue. After player two died and respawned at −1, first remained blue
+  and second turned red. Both highlights cleared on release. The graph
+  remained below the rows and moved back above Academy's taller dial.
+- `tools/tests/jkx_ui_rocket.py --q4 <retail-root>` followed temporary
+  actors on Pit and Yavin1b. Three wedges grew to eight and stayed at
+  eight during a 17-unit rise. Each guided shot reported a 1,200 ms lock.
+  The red sector cleared in both captures even though the last wedge
+  count remained in player state.
+- `tools/tests/jkx_fighter_mp.py --q4 <retail-root> --panel --loss-ms 0 --latency 0 --x 0`
+  mounted an X-wing in the isolated contact fixture. Its pilot panel
+  appeared after boarding, remained after landing and cleared on exit.
+  Hull health replicated from 1,498 to 1,496. This impact did not visibly
+  change a component. For the other states in `jk3mp/hud/DamageHud.inl`,
+  target a second fighter, break aim for three seconds and check the fade.
+  Damage individual hull regions and compare icon colors to the damage bits.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
