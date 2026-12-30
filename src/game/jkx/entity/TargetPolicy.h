@@ -43,16 +43,11 @@ constexpr bool RelayAllowsClient( int flags, bool red, bool blue ) {
 	return ( !( flags & 1 ) || red ) && ( !( flags & 2 ) || blue );
 }
 
-// A compiled SET_USESCRIPT replaces the next callback even when an
-// older save selected a fixed alternate. Clearing never runs the old one.
-constexpr const char *RunnerCallback( bool replaced, int selection, const char *current, const char *alternate ) {
+// Older saves may select a callback by index. A later SET_USESCRIPT
+// has priority, including when it explicitly cleared the handler.
+constexpr const char *RestoredRunnerCallback( bool replaced, int selection, const char *current,
+											  const char *alternate ) {
 	return replaced || selection < 0 ? current : selection == 1 ? alternate : "";
-}
-
-constexpr bool RunnerSelection( gameVariant_t variant, bool enabled, float selection ) {
-	// The zero selector represents a literal NULL, including scripts
-	// without a run table. The fixed crystal alternate is Outcast-only.
-	return selection == 0 || ( selection == 1 && enabled && variant == gameVariant_t::JK2SP );
 }
 
 constexpr bool ConsumeRunnerCount( int &count ) {

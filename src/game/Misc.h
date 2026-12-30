@@ -452,7 +452,6 @@ public:
 	virtual void		ReadFromSnapshot( const idBitMsgDelta &msg );
 
 private:
-	void Event_ClearModelUse( float selection );
 	void				Event_Activate( idEntity *activator );
 
 	int					spawnTime;

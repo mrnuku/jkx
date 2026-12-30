@@ -608,11 +608,7 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 					Event_SetScriptActorValue( field, argument );
 					return;
 				case jkx::immediateSet_t::Scale:
-					if ( gameLocal.isMultiplayer ) {
-						Event_SetScriptActorValue( field, float( atof( value ) ) );
-					} else {
-						Event_CrystalProperty( 0, float( atof( value ) ) );
-					}
+					Event_SetScriptActorValue( field, float( atof( value ) ) );
 					return;
 				case jkx::immediateSet_t::FullName:
 					Event_SetScriptFullName( value );
@@ -953,9 +949,6 @@ void idEntity::Event_SetScriptField( const char *field, const char *value ) {
 	if ( behavior ) {
 		const char *key = ScriptBehaviorKey( *this, field );
 		spawnArgs.Set( key, value );
-		if ( !idStr::Icmp( key, "function" ) ) {
-			spawnArgs.SetBool( "script_use_override", true );
-		}
 		// Literal SET writes the authored spelling after this binding succeeds.
 		const char *rawKey = slot ? slot->original : ScriptBehaviorNameKey( field );
 		if ( computed && program.Icmp( "NULL" ) ) {

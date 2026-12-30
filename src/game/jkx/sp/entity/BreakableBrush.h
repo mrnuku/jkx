@@ -21,7 +21,6 @@ public:
 private:
 	void Impact( idEntity *obstacle, int amount );
 	void Event_Blocked( idEntity *part, idEntity *obstacle );
-	void Event_SetUseScript( float selection );
 	void Event_Use( idEntity *activator );
 	void Die( idEntity *attacker );
 	void Event_DieGo( idEntity *attacker );

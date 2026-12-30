@@ -2552,7 +2552,6 @@ void idLiquidVolume::Spawn( void ) {
 
 CLASS_DECLARATION( idEntity, idStaticEntity )
 EVENT( EV_StartNamedRoff, idStaticEntity::Event_StartPropRoff )
-EVENT( EV_SetUseScript, idStaticEntity::Event_ClearModelUse )
 EVENT( EV_Activate, idStaticEntity::Event_Activate )
 END_CLASS
 
@@ -2822,15 +2821,6 @@ void idStaticEntity::Show( void ) {
 	} else if ( spawnArgs.GetBool( "solid" ) ) {
 		GetPhysics()->SetContents( CONTENTS_SOLID );
 	}
-}
-
-void idStaticEntity::Event_ClearModelUse( float selection ) {
-	if ( gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || selection != 0 || spawnArgs.GetInt( "model_frames" ) <= 0 ) {
-		idThread::ReturnFloat( 0 );
-		return;
-	}
-	spawnArgs.Delete( "function" );
-	idThread::ReturnFloat( 1 );
 }
 
 /*

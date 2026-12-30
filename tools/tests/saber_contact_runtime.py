@@ -601,9 +601,9 @@ def check_prop_callbacks(root, profile, q4, native_run):
     cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
     script.parent.mkdir(parents=True, exist_ok=True)
     with script.open("x", encoding="ascii") as stream:
-        stream.write('''scriptEvent float jkxSetUseScript( float selection );
+        stream.write('''scriptEvent float jkxSetScriptField( string field, string value );
 void propUse(entity owner) {
-    if (!owner.jkxSetUseScript(0)) { return; }
+    if (!owner.jkxSetScriptField("SET_USESCRIPT", "")) { return; }
     owner.setKey("actor_pain_function", "");
     sys.println("PROP_USE " + owner.getName());
 }

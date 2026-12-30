@@ -13,7 +13,6 @@ CLASS_DECLARATION( idMover, jkxBreakableBrush )
 EVENT( EV_StartNamedRoff, jkxBreakableBrush::Event_StartPropRoff )
 EVENT( EV_TeamBlocked, jkxBreakableBrush::Event_Blocked )
 EVENT( EV_Activate, jkxBreakableBrush::Event_Use )
-EVENT( EV_SetUseScript, jkxBreakableBrush::Event_SetUseScript )
 EVENT( EV_BreakableBrushDie, jkxBreakableBrush::Event_DieGo )
 END_CLASS
 
@@ -153,10 +152,6 @@ bool jkxBreakableBrush::Pain( idEntity *inflictor, idEntity *attacker, int damag
 	}
 	spawnArgs.SetInt( "painDebounceTime", jkx::BreakableBrushDebounce( gameLocal.time, spawnArgs.GetFloat( "wait" ) ) );
 	return true;
-}
-
-void jkxBreakableBrush::Event_SetUseScript( float selection ) {
-	idThread::ReturnInt( jkx::SetModelUseScript( *this, selection ) );
 }
 
 void jkxBreakableBrush::Event_Use( idEntity *activator ) {

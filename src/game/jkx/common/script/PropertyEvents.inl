@@ -220,7 +220,14 @@ void idEntity::Event_SetScriptActorValue( const char *field, float value ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
-	if ( gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_SCALE" ) ) {
+	if ( !idStr::Icmp( field, "SET_SCALE" ) ) {
+		if ( !gameLocal.isMultiplayer ) {
+			// Both Q3_SetScale implementations truncate into entityState::scale.
+			// Their renderer reads modelScale separately.
+			spawnArgs.SetInt( "script_scale", int( value ) );
+			idThread::ReturnInt( 1 );
+			return;
+		}
 		int percent;
 		if ( !jkx::ScriptScaleJK3MP( value, percent ) ) {
 			idThread::ReturnInt( 0 );
@@ -599,24 +606,16 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
+// Older exported campaign and asteroid scripts reference this event.
+// Keep the original argument order while sharing the ordinary SET handlers.
 void idEntity::Event_CrystalProperty( int property, float value ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 !( ( property == 0 && value >= -2147483648.0f && value < 2147483648.0f ) ||
-			( property == 1 && spawnArgs.GetBool( "cinematic_crystal" ) && ( value == 0.0f || value == 1.0f ) ) ) ) {
-		gameLocal.Warning( "JKX_CRYSTAL_PROPERTY_INVALID on '%s' (property %d, value %g)", GetName( ), property,
-						   value );
-		idThread::ReturnInt( 0 );
-		return;
-	}
 	if ( property == 0 ) {
-		// Raven writes to integer entityState::scale; its MD3 renderer reads modelScale instead.
-		spawnArgs.SetInt( "legacy_crystal_scale", int( value ) );
-	} else {
-		// The older crystal-specific callback also represents SET_INVISIBLE.
+		Event_SetScriptActorValue( "SET_SCALE", value );
+	} else if ( property == 1 && !gameLocal.isMultiplayer && spawnArgs.GetBool( "cinematic_crystal" ) ) {
 		Event_SetScriptInvisible( value );
-		return;
+	} else {
+		idThread::ReturnInt( 0 );
 	}
-	idThread::ReturnInt( 1 );
 }
 
 // Both campaigns and Academy MP clear contents on hide. Revealing

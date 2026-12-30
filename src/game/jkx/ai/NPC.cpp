@@ -2836,7 +2836,6 @@ EVENT( AI_StartNavGoal, jkxNPC::Event_StartNavGoal )
 EVENT( AI_SetActor, jkxNPC::Event_SetActor )
 EVENT( AI_LookTarget, jkxNPC::Event_LookTarget )
 EVENT( AI_SetNamedEnemy, jkxNPC::Event_SetNamedEnemy )
-EVENT( EV_SetUseScript, jkxNPC::Event_SetUseScript )
 EVENT( EV_StartNamedRoff, jkxNPC::Event_StartPropRoff )
 EVENT( AI_FacingDone, jkxNPC::Event_FacingDone )
 EVENT( AI_ViewTarget, jkxNPC::Event_ViewTarget )
@@ -5317,22 +5316,6 @@ void jkxNPC::Event_SetNamedLeader( const char *target ) {
 	}
 	SetLeader( destination );
 	idThread::ReturnInt( 1 );
-}
-
-void jkxNPC::Event_SetUseScript( float selection ) {
-	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ) {
-		idThread::ReturnFloat( 0.0f );
-		return;
-	}
-	// The numeric event only supports clearing. Authored replacements use
-	// SET_USESCRIPT and the converter's linked behavior table.
-	if ( selection != 0.0f ) {
-		idThread::ReturnFloat( 0.0f );
-		return;
-	}
-	spawnArgs.Delete( "actor_use_function" );
-	spawnArgs.Delete( "scriptName_SET_USESCRIPT" );
-	idThread::ReturnFloat( 1.0f );
 }
 
 void jkxNPC::Event_SetNamedEnemy( const char *target ) {

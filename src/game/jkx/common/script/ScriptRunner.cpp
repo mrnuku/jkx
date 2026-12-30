@@ -16,16 +16,14 @@ CLASS_DECLARATION( idTarget, jkxScriptRunner )
 EVENT( AI_SetNamedEnemy, jkxScriptRunner::Event_SetNamedEnemy )
 EVENT( EV_Activate, jkxScriptRunner::Event_Use )
 EVENT( EV_RunnerExecute, jkxScriptRunner::Event_Run )
-EVENT( EV_SetUseScript, jkxScriptRunner::Event_SetUseScript )
 END_CLASS
 
 void jkxScriptRunner::Spawn( ) {
 	if ( !spawnArgs.GetInt( "count" ) ) {
 		spawnArgs.SetInt( "count", 1 );
 	}
-	nextUseTime		   = 0;
-	pending			   = false;
-	useScriptSelection = -1;
+	nextUseTime = 0;
+	pending		= false;
 	if ( !gameLocal.isMultiplayer && TargetExcludedOnSkill( spawnArgs ) ) {
 		spawnArgs.Delete( "source_targetname" );
 		PostEventMS( &EV_Remove, 0 );
@@ -46,7 +44,7 @@ void jkxScriptRunner::Save( idSaveGame *savefile ) const {
 	savefile->WriteInt( spawnArgs.GetInt( "count" ) );
 	savefile->WriteInt( nextUseTime );
 	savefile->WriteBool( pending );
-	savefile->WriteInt( useScriptSelection );
+	savefile->WriteInt( -1 ); // Reserved callback selector in the existing save layout.
 }
 
 void jkxScriptRunner::Restore( idRestoreGame *savefile ) {
@@ -57,7 +55,21 @@ void jkxScriptRunner::Restore( idRestoreGame *savefile ) {
 	// Raven's ReadGEntities loads timers before resuming ICARUS. Here the restored
 	// event already carries the deadline and activator. Posting it again would run the use twice.
 	savefile->ReadBool( pending );
-	savefile->ReadInt( useScriptSelection );
+	int selection;
+	savefile->ReadInt( selection );
+	// Restore old callback selections once. Future SET_USESCRIPT writes
+	// replace this same receiver slot, including an explicit clear.
+	if ( selection >= 0 ) {
+		const idStr callback = jkx::RestoredRunnerCallback( spawnArgs.GetBool( "script_use_override" ), selection,
+															spawnArgs.GetString( "function" ),
+															spawnArgs.GetString( "alternate_use_script" ) );
+		spawnArgs.Set( "function", callback );
+		if ( callback.IsEmpty( ) ) {
+			spawnArgs.Delete( "scriptName_SET_USESCRIPT" );
+		}
+	}
+	spawnArgs.Delete( "script_use_override" );
+	spawnArgs.Delete( "alternate_use_script" );
 }
 
 bool jkxScriptRunner::SetScriptEnemy( const idEntity *candidate ) {
@@ -100,24 +112,6 @@ void jkxScriptRunner::Event_SetNamedEnemy( const char *target ) {
 		}
 		gameLocal.Warning( "JKX_ENEMY_INVALID on '%s' (target '%s')", GetName( ), target );
 	}
-	idThread::ReturnInt( 1 );
-}
-
-void jkxScriptRunner::Event_SetUseScript( float selection ) {
-	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
-		 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) ||
-		 !jkx::RunnerSelection( gameLocal.GameVariant( ), spawnArgs.GetBool( "allow_use_script_switch" ),
-								selection ) ) {
-		gameLocal.Warning( "JKX runner '%s' rejected use script selection %g", GetName( ), selection );
-		idThread::ReturnInt( 0 );
-		return;
-	}
-	if ( selection == 1.0f && FindTargetScript( spawnArgs.GetString( "alternate_use_script" ), *this ) == NULL ) {
-		idThread::ReturnInt( 0 );
-		return;
-	}
-	spawnArgs.Delete( "script_use_override" );
-	useScriptSelection = int( selection );
 	idThread::ReturnInt( 1 );
 }
 
@@ -185,9 +179,9 @@ void jkxScriptRunner::Event_Run( idEntity *activator ) {
 	}
 	spawnArgs.SetInt( "count", count );
 	const bool	world = spawnArgs.GetBool( "world_spawn" );
-	const idStr name =
-		jkx::RunnerCallback( spawnArgs.GetBool( "script_use_override" ), useScriptSelection,
-							 spawnArgs.GetString( "function" ), spawnArgs.GetString( "alternate_use_script" ) );
+	// Q3_SetBehaviorSet changes the next use. Resolve it at execution,
+	// after any delay, without changing the currently running callback.
+	const idStr name = spawnArgs.GetString( "function" );
 	if ( !name.IsEmpty( ) ) {
 		idEntity *owner = !world && spawnArgs.GetBool( "run_on_activator" ) ? activator : this;
 		if ( !owner || ( gameLocal.isMultiplayer && owner->GetInstance( ) != GetInstance( ) ) ) {

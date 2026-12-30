@@ -28,8 +28,6 @@ idTarget
 CLASS_DECLARATION( idEntity, idTarget )
 END_CLASS
 
-const idEventDef EV_SetUseScript( "jkxSetUseScript", "f", 'f' );
-
 const function_t *FindTargetScript( const char *name, const idEntity &target ) {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 		 ( gameLocal.isClient || target.GetGameTitle( ) != jkx::GAME_JK3 ) ) {

@@ -12,7 +12,6 @@
 
 CLASS_DECLARATION( idMoveable, jkxThrownModel )
 EVENT( EV_Activate, jkxThrownModel::Event_Activate )
-EVENT( EV_SetUseScript, jkxThrownModel::Event_SetUseScript )
 EVENT( EV_SetLinearVelocity, jkxThrownModel::Event_SetLinearVelocity )
 END_CLASS
 
@@ -172,10 +171,6 @@ void jkxThrownModel::ApplyImpulse( idEntity *ent, int id, const idVec3 &point, c
 	if ( before != after ) {
 		RememberTrajectory( after );
 	}
-}
-
-void jkxThrownModel::Event_SetUseScript( float selection ) {
-	idThread::ReturnInt( jkx::SetModelUseScript( *this, selection ) );
 }
 
 void jkxThrownModel::Event_Activate( idEntity *activator ) {

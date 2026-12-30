@@ -737,7 +737,6 @@ private:
 	void Event_SetActor( const char *field, float value );
 	void Event_LookTarget( const char *target );
 	void Event_SetNamedEnemy( const char *target );
-	void Event_SetUseScript( float selection );
 	void Event_FacingDone( );
 	void Event_ViewTarget( const char *target );
 	void Event_CaptureGoal( const char *target );

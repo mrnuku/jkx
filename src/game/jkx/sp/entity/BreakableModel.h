@@ -4,7 +4,6 @@
 namespace jkx {
 bool BreakableAttacker( const idEntity &model, const idEntity *attacker );
 void BreakableAlerts( idEntity *attacker, const idVec3 &origin, bool splash );
-bool SetModelUseScript( idEntity &model, float selection );
 void UseModel( idEntity &model, idEntity *activator );
 bool ModelPain( idEntity &model );
 void ModelDie( idEntity &model, idEntity *attacker );
@@ -21,7 +20,6 @@ public:
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 private:
-	void Event_SetUseScript( float selection );
 	void Event_Activate( idEntity *activator );
 	void Event_ExplodeDeath( );
 };
