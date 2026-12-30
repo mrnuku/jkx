@@ -173,4 +173,5 @@
 	"#str_989999"	"4×"
 	"#str_990000"	"Enter a number from 0 to 2147483647."
 	"#str_990001"	"Purple"
+	"#str_990002"	"Move backward to exit."
 }

@@ -127,7 +127,10 @@ int jkxEmplaced::AddDriver( int position, idActor *driver ) {
 		return added;
 	}
 	if ( driver == gameLocal.GetLocalPlayer( ) ) {
-		jkx::ExitViewPromptSP( );
+		// Outcast's original RunEmplacedWeapon ignores Jump despite the
+		// shared camera prompt. Back exits the chair in both campaigns.
+		jkx::CenterPrintSP( GetGameTitle( ) == jkx::GAME_JK3 ? "#str_91130204" : "#str_990002",
+							jkx::ExitViewYSP( false ) );
 	}
 	spawnArgs.SetInt( "emplaced_delay", gameLocal.time );
 	const rvVehiclePosition *seat	= GetPosition( added );

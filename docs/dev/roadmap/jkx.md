@@ -565,12 +565,22 @@ That count does not cover every state within a document.
   target a second fighter, break aim for three seconds and check the fade.
   Damage individual hull regions and compare icon colors to the damage bits.
 
+Run `tools/tests/jkx_ui_chairs.py --q4 <retail-root>` for stationary guns.
+Both campaigns mounted their own converted turret chair by activation.
+At 720p Vulkan, damage from 100 to 30 health reduced the sampled red
+area from 2,688 to 798 pixels on Pit and 1,110 to 308 on Yavin1b.
+Both returned to their on-foot readings after exit. Outcast 85f5846
+accepts Backward or Use in `RunEmplacedWeapon` even though the original
+prompt says Jump. OpenJK's Outcast import and Academy d71d53e also
+accept Jump. The localized Outcast chair prompt now names backward
+movement. The test follows that prompt and Academy's Jump prompt.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live checks remain for interrupted transfers, stationary emplacements
-and other modes' intermissions. Recheck the UI3 Vulkan vertex ring warnings during campaign
+Live checks remain for interrupted transfers and other modes' intermissions.
+Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.
 

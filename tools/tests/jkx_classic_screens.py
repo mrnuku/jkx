@@ -88,7 +88,7 @@ STATUS = (
     ("SP", "campaign", "chargeAlpha", "Pickups and campaign warnings", "Live UI7 — Both titles showed the battery bolt and disruptor pickup, cleared both, then removed the empty-ammo warning after refill."),
     ("All", "selector", "jk.inventory", "Weapon, Force or inventory selection", "Live UI6 — Cycle inventory in SP. Verify MP selector expiry separately."),
     ("JK3SP", "pad", "page", "Datapad artwork and Moves", "Live UI6 — Open Moves and inspect saber clearance."),
-    ("SP", "vehicle", "page", "Mount and emplacement indicators", "Live UI7 — Pit and Yavin1b walkers showed distinct meters and mounted aim. Dismount restored both on-foot HUDs. Check emplacements separately."),
+    ("SP", "vehicle", "page", "Mount and emplacement indicators", "Live UI7 — Pit and Yavin1b walkers showed distinct meters and mounted aim. Stationary gun meters tracked 100 → 30 health. Backward in Outcast and Jump in Academy restored on-foot HUDs."),
     ("All", "lock", "count", "Rocket lock", "Live UI7 — Pit and Yavin1b reached eight wedges, tracked a rising target and cleared on guided release."),
     ("All", "blob", "blob", "Damage overlay", "Live UI7 — First-person lightning tint rose, faded and cleared on Pit and Yavin1b."),
     ("All", "tint", "rage", "Power tint", "Live UI7 — Academy SP first-person Rage reddened the view and faded into recovery. Arena tints retain UI6 fixture coverage."),
