@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0, IB1, IB3 and IB4 complete, IB2 in qualification, IB5–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0, IB1 and IB3–IB5 complete, IB2 in qualification, IB6–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -46,7 +46,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB2 | IB0 | Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
 | IB3 | IB2 | Complete. Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
 | IB4 | IB3 | Complete. Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
-| IB5 | IB4 | Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
+| IB5 | IB4 | Complete. Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
 | IB6 | IB3, IB4 | Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
 | IB7 | IB4, IB6 | Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Verify NS Hideout carts, Bespin Undercity statics, Artus Topside cannons and Hoth 2 props and E-Web. Respect retail removal of temporary navigation entities. |
 | IB8 | IB5, IB7 | Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
@@ -172,6 +172,37 @@ export under the isolated stem `ib4_keys` preserved officers 229, 216,
 and its generated spawn function kills self and requests `BOTH_DEAD9`.
 Verify the regenerated officer clip in IB10 and the actual scripted death
 and key recovery in IB11.
+
+IB5 cast binding. Campaign version 33 selects Outcast doubles from the
+NPC role, spawn conditions, receiver animation requests and hand prop
+callbacks. The loose Kejim Post export retained seated Jan and Kyle
+(1407 and 1409) and the separate walkway Kyle (1832). Base kept the
+comlink Kyle (1283) separate from the crystal cast (1472, 1473 and 1702).
+These IDs identify test observations only. Check the regenerated Outcast
+actor declarations and prop playback at IB10 and IB11 respectively.
+
+Academy discovers scene libraries from the effective PK3 inventory and
+resolves roles, appearance groups and hand attachments from authored
+data. All 30 additional scene banks produced loose
+cast declarations in the isolated profile using converted models from the
+managed packs and native clip and skin jobs. The two Yavin opening banks
+retain their own export paths. The sound bank exported with a warning for
+T2 Rancor and T3 Stamp. Both reference `sound/chars_new/kyle/kyle_okaykid.wav`
+on `BOTH_CIN_2`. Neither WAV nor MP3 was present in the installed archives.
+Leave this cue absent unless a source pack supplies it. Recheck the packed
+cast job sequence and unresolved script references such as `falcon_obj`
+under IB10. Declaration export alone does not verify scene playback.
+
+Keep the player model separate from the cinematic behavior flag. In
+particular, T1 Fatal 869 and T2 Rancor 501 use unflagged player doubles.
+The native logical fixtures check wrong owners, aliases and profiles.
+The Release build, RBSP and Raven text fixtures passed. In hidden Vulkan
+on Pit, `tools/tests/jkx_spawner_lifecycle.py --cast` kept playable Kyle
+separate from his cinematic double. Both Academy doubles used the selected
+female human appearance with distinct Academy1 and Hoth 2 animation banks.
+Only the flagged double started with `bs_cinematic`. The staged DLL matched
+the linked module at SHA-256
+`CBB64858486602593AAA236BEBA48C2838F6DE1284EB81DC431EEC6C69B45713`.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,

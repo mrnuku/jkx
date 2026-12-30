@@ -49,6 +49,13 @@ a source ID do not supply a spawner's missing fields.
 | `spawn_count` | Missing or zero retail `count` means one. Preserve finite repeats and unlimited `-1`. |
 | `def_spawn_actor` | Each spawner needs a nonempty actor definition. |
 | `spawner` | Review additional spawners with the same source ID. Separate sources may share an alias. |
+| `cast_owner` | Check direct Outcast actors and triggered cast against their expected owner. Academy player doubles use the cinematic spawner only with flag 32. |
+| `cast_profile` | Preserve the Outcast role across banks and prop variants. Bind an Academy player double to the scene's Jaden profile or the ordinary player double as appropriate. |
+| `source_script_targetname` | Direct Outcast cast members retain the authored `NPC_targetname`. |
+
+These checks use the source classname, NPC type and flags independently of
+the converter. They cannot establish which pose played, whether a hand prop
+appeared on the correct frame or which player appearance the runtime selected.
 
 The behavior audit follows all 15 SP slots on direct actors and generated
 spawners. It checks the linked entry or native `bs_*` value on the owning

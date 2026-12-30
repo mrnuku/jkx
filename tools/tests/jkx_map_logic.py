@@ -25,7 +25,9 @@ def run(tool, root, title, source, export, script):
     (root / "export.map").write_text(export, encoding="ascii")
     (root / "linked.script").write_text(script, encoding="ascii")
     (root / "programs.txt").write_text(f"scripts/{title}/test.script\n", encoding="ascii")
-    (root / "declarations.def").write_text("entityDef stormtrooper {\n}\n", encoding="ascii")
+    profiles = ("stormtrooper", "cinematic2_kyle_with_props", "cin_sample_jaden", "cin_jaden",
+                "academy_player_double", "cin_sample_jan")
+    (root / "declarations.def").write_text("".join(f"entityDef {name} {{\n}}\n" for name in profiles), encoding="ascii")
     report = root / "report.tsv"
     report.unlink(missing_ok=True)
     subprocess.run([tool, "--logic", title, "sample", "source.bsp", "export.map", "linked.script",
@@ -161,6 +163,48 @@ def behavior_slots(tool, root, title, direct):
         raise AssertionError(rows)
 
 
+def cast_bindings(tool, root, title):
+    world = entity(classname="worldspawn")
+    cinematic = "cinematic_actor_spawner"
+    combat = "combat_actor_spawner"
+    if title == "jk2":
+        source = (world + entity(classname="NPC_Jan", spawnflags=224, NPC_targetname="pilot")
+                  + entity(classname="NPC_Kyle", spawnflags=96, targetname="door", NPC_targetname="guide"))
+        first = dict(classname="cinematic_jan", source_script_targetname="pilot")
+        second = dict(classname=cinematic, def_spawn_actor="cinematic2_kyle_with_props",
+                      spawn_actor_alias="guide", source_targetname="door")
+    else:
+        source = (world + entity(classname="NPC_Player", spawnflags=32, NPC_targetname="pilot")
+                  + entity(classname="NPC_Player", targetname="door", NPC_targetname="guide"))
+        first = dict(classname=cinematic, def_spawn_actor="cin_sample_jaden", spawn_actor_alias="pilot", spawn_on_start=1)
+        second = dict(classname=combat, def_spawn_actor="academy_player_double",
+                      spawn_actor_alias="guide", source_targetname="door")
+
+    source += entity(classname="trigger_once", target="door")
+
+    def findings():
+        export = ("Version 3\n" + world + entity(name="first", q3_source_entity=1, **first)
+                  + entity(name="second", q3_source_entity=2, **second)
+                  + entity(classname="trigger_once", q3_source_entity=3, source_target="door"))
+        rows = run(tool, root, title, source, export, "void main() {}\n")
+        return {(r["owner"], r["field"]) for r in rows if r["severity"] != "info"}
+
+    assert not findings()
+    if title == "jk2":
+        first.pop("source_script_targetname")
+        first["classname"] = "cinematic_kyle"
+        second.update(classname=combat, spawn_actor_alias="door")
+        assert findings() == {("first", "source_script_targetname"), ("first", "cast_profile"),
+                              ("second", "cast_owner"), ("second", "spawn_actor_alias")}
+    else:
+        first["def_spawn_actor"] = "cin_jaden"
+        assert not findings()
+        first.update(classname=combat, def_spawn_actor="cin_sample_jan")
+        second.update(classname=cinematic, def_spawn_actor="cin_jaden")
+        assert findings() == {(owner, field) for owner in ("first", "second")
+                              for field in ("cast_owner", "cast_profile")}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mapvalidator", type=Path)
@@ -169,6 +213,7 @@ def main():
     scratch.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="map-logic-", dir=scratch) as work:
         for title in ("jk2", "jk3"):
+            cast_bindings(tool, Path(work), title)
             for direct in (True, False):
                 behavior_slots(tool, Path(work), title, direct)
             for case in (

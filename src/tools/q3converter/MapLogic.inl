@@ -312,10 +312,62 @@ class logicAudit_t {
 		for ( int i = first[ id ]; i >= 0; i = next[ i ] ) {
 			if ( SpawnerClass( out[ i ] ) )
 				return &out[ i ];
-			if ( HasField( out[ i ], "source_script_targetname" ) || HasField( out[ i ], "script_init" ) )
+			if ( HasField( out[ i ], "source_script_targetname" ) || HasField( out[ i ], "script_init" ) ||
+				 LogicPrefix( out[ i ].Get( "classname" ), "cinematic" ) )
 				direct = &out[ i ];
 		}
 		return direct;
+	}
+
+	void Cast( const logicEntity_t &source, const logicEntity_t *actor ) const {
+		const char *cls		= source.Get( "classname" );
+		const bool	generic = LogicEqual( cls, "NPC_spawner" );
+		const char *role	= generic ? source.Get( "NPC_type" ) : cls + 4;
+		const int	flags	= int( strtol( source.Get( "spawnflags" ), nullptr, 10 ) );
+		const bool	player	= LogicEqual( title, "jk3" ) && LogicEqual( cls, "NPC_Player" );
+		if ( !player ) {
+			if ( !LogicEqual( title, "jk2" ) )
+				return;
+			const bool	nonSolidCast = ( flags & 32 ) && ( flags & 64 );
+			const char *npc			 = source.Get( "NPC_type" );
+			const bool	officer		 = *npc ? !LogicEqual( npc, "imperial" ) : ( flags & 3 ) != 0;
+			if ( LogicEqual( role, "MonMothma" ) ) {
+				role = "mon_mothma";
+			} else if ( !LogicEqual( role, "Kyle" ) && !( nonSolidCast && LogicEqual( role, "Jan" ) ) &&
+						!( nonSolidCast && !officer && LogicEqual( role, "Imperial" ) ) &&
+						!( ( flags & 32 ) && ( generic || !( flags & 1 ) ) && LogicEqual( role, "Galak" ) ) ) {
+				return;
+			}
+		}
+		const char *alias	 = source.Get( "NPC_targetname" );
+		const char *owner	 = actor ? actor->Get( "name" ) : "";
+		const char *actual	 = actor ? actor->Get( "classname" ) : "";
+		const bool	spawner	 = actor && SpawnerClass( *actor );
+		const char *expected = player && !( flags & 32 ) ? "combat_actor_spawner" : "cinematic_actor_spawner";
+		if ( !actor || ( ( spawner || player || *source.Get( "targetname" ) ) && !LogicEqual( actual, expected ) ) )
+			Row( source, "cast_owner", expected, owner, actual, "missing", "cast owner absent or wrong class" );
+		if ( !actor )
+			return;
+		if ( !spawner && !LogicEqual( alias, actor->Get( "source_script_targetname" ) ) )
+			Row( source, "source_script_targetname", alias, owner, actor->Get( "source_script_targetname" ), "missing",
+				 "direct NPC_targetname changed" );
+		const char *profile = spawner ? actor->Get( "def_spawn_actor" ) : actual;
+		if ( player ) {
+			const size_t length = strlen( profile );
+			const bool	 jaden =
+				length >= 9 && LogicPrefix( profile, "cin_" ) && LogicEqual( profile + length - 6, "_jaden" );
+			if ( flags & 32 ? !jaden : !LogicEqual( profile, "academy_player_double" ) )
+				Row( source, "cast_profile", flags & 32 ? "cin_*jaden" : "academy_player_double", owner, profile,
+					 "missing", "player double has the wrong character binding" );
+			return;
+		}
+		const char *suffix = LogicPrefix( profile, "cinematic_" ) ? profile + 10
+							 : LogicPrefix( profile, "cinematic2_" ) || LogicPrefix( profile, "cinematic3_" )
+								 ? profile + 11
+								 : "";
+		if ( !LogicPrefix( suffix, role ) ||
+			 ( suffix[ strlen( role ) ] && !LogicEqual( suffix + strlen( role ), "_with_props" ) ) )
+			Row( source, "cast_profile", role, owner, profile, "missing", "Outcast cinematic role changed" );
 	}
 
 	void BehaviorName( const logicEntity_t &source, const logicEntity_t &actor, const logicSlot_t &slot,
@@ -400,6 +452,7 @@ class logicAudit_t {
 		}
 		if ( npc ) {
 			Spawners( e );
+			Cast( e, actor );
 			static const char *const fields[] = { "npc", "scripted_npc" };
 			for ( const char *field : fields ) {
 				if ( !scripted && LogicEqual( field, "scripted_npc" ) )
