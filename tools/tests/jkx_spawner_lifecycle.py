@@ -14,6 +14,42 @@ DRIVER = """scriptEvent entity jkxAffectReceiver(string target);
 scriptEvent entity jkxRouteAffect(string target, string source, entity keeper, string group);
 scriptEvent void jkxAffect(string target, string callback, string source);
 
+scriptEvent float jkxSetScriptField(string field, string value);
+
+void sharedSlot(entity receiver) {
+    sys.println("IB_USE " + receiver.getKey("source_death_target"));
+    sys.wait(0.35);
+    sys.println("IB_RETURN " + receiver.getKey("source_death_target"));
+}
+
+void replacementSlot(entity receiver) {
+    sys.println("IB_INTERRUPT " + receiver.getKey("source_death_target"));
+}
+
+void inspectSlots(entity receiver) {
+    entity level = sys.getEntity("*4094");
+    if (receiver.getKey("source_parm1") != "tests/shared") { return; }
+    if (receiver.getKey("source_parm2") != "" || receiver.getKey("source_parm16") != "NULL") { return; }
+    if (receiver.getKey("behavior") != "bs_cinematic") { return; }
+    if (receiver.getKey("spawn_function") != "bs_cinematic") { return; }
+    level.setKey("scriptBinding_scripts/tests/shared.ibi", "sharedSlot");
+    level.setKey("scriptBinding_scripts/tests/interrupt.ibi", "replacementSlot");
+    receiver.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM1");
+    receiver.jkxSetScriptField("SET_PAINSCRIPT", "GET:SET_USESCRIPT");
+    receiver.activate($player1);
+    sys.wait(0.1);
+    if (receiver.getKey("actor_use_function") != "sharedSlot") { return; }
+    if (receiver.getKey("actor_pain_function") != "sharedSlot") { return; }
+    receiver.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM8");
+    receiver.activate($player1);
+    sys.wait(0.1);
+    receiver.jkxSetScriptField("SET_USESCRIPT", "GET:SET_PARM16");
+    if (receiver.getKey("actor_use_function") != "" || receiver.getKey("scriptName_SET_USESCRIPT") != "") { return; }
+    if (receiver.getKey("actor_pain_function") != "sharedSlot") { return; }
+    sys.wait(0.4);
+    sys.println("IB_SLOTS " + receiver.getKey("source_death_target"));
+}
+
 void staleWaveEffect(entity receiver) {
     sys.println("IB_STALE_EFFECT " + receiver.getName());
 }
@@ -52,6 +88,7 @@ void inspectWave() {
                 sys.wait(0.1);
                 if (sibling.getKey("ib_effect") != "current") { return; }
             }
+            inspectSlots(sibling);
             found = found + 1;
             sibling.remove();
             sys.wait(0.1);
@@ -108,7 +145,8 @@ def commands(title, model, label):
         f'spawn combat_actor_spawner name ib_negative wait "-1" {gate}', "wait 5",
         "trigger ib_negative", "wait 5", *sample("first", "ib_negative"),
         "trigger ib_negative", "wait 5", *sample("final", "ib_negative"),
-        f"spawn combat_actor_spawner name ib_wave wait 0.25 {gate}", "wait 5",
+        f"spawn combat_actor_spawner name ib_wave wait 0.25 {gate} spawn_function bs_cinematic "
+        "source_parm1 tests/shared source_parm8 tests/interrupt source_parm16 NULL", "wait 5",
         "trigger ib_wave", "wait 4", "trigger ib_wave", "waitMsec 600", *sample("pending", "ib_wave"),
         f"saveGame {label}", "wait 40", f"loadGame {label}", "wait 35", *sample("restored", "ib_wave"),
         f"testMission call inspectWave configs/{label}.script", "wait 6",
@@ -147,6 +185,10 @@ def verify(log, title):
         raise RuntimeError(f"Unexpected restored admissions {actors} in {log}")
     if "IB_STALE_EFFECT" in text or re.findall(r"IB_CURRENT_EFFECT (\w+)", text) != [title]:
         raise RuntimeError(f"Stale AFFECT was delivered or fresh AFFECT failed in {log}")
+    for sibling in ("ib_regular", "ib_final"):
+        events = re.findall(rf"IB_(USE|INTERRUPT|RETURN|SLOTS) {sibling}\b", text)
+        if events != ["USE", "INTERRUPT", "RETURN", "SLOTS"]:
+            raise RuntimeError(f"Incorrect callback sequence for {sibling}: {events} in {log}")
     # Outcast g_spawn reads F_INT. Academy SP_NPC_spawner reads the float.
     delay = re.findall(r"IB_DELAY ([0-9.]+)", text)
     expected_delay = 1.0 if title == "jk2" else 1.5

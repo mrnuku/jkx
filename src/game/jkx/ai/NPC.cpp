@@ -5313,15 +5313,14 @@ void jkxNPC::Event_SetUseScript( float selection ) {
 		idThread::ReturnFloat( 0.0f );
 		return;
 	}
-	if ( selection == 0.0f ) {
-		spawnArgs.Delete( "actor_use_function" );
-	} else if ( selection == 2.0f && idStr::Icmp( spawnArgs.GetString( "source_script_targetname" ), "jan" ) == 0 &&
-				FindTargetScript( "icarus_post_jan_busy", *this ) != NULL ) {
-		spawnArgs.Set( "actor_use_function", "icarus_post_jan_busy" );
-	} else {
+	// The numeric event only supports clearing. Authored replacements use
+	// SET_USESCRIPT and the converter's linked behavior table.
+	if ( selection != 0.0f ) {
 		idThread::ReturnFloat( 0.0f );
 		return;
 	}
+	spawnArgs.Delete( "actor_use_function" );
+	spawnArgs.Delete( "scriptName_SET_USESCRIPT" );
 	idThread::ReturnFloat( 1.0f );
 }
 

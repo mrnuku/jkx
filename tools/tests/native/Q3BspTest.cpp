@@ -2909,6 +2909,7 @@ static void TestBaseCoolantHurt( ) {
 		actor.sourceEntity		= 1;
 		actor.actorSpawnCombat	= true;
 		actor.actorCount		= 2;
+		Check( actor.AddBehavior( "behavior", "BS_SEARCH" ), "builtin spawn behavior" );
 		memcpy( actor.actorSpawnDef, "stormtrooper", sizeof( "stormtrooper" ) );
 		mapSettings_t authored = settings;
 		authored.entities	   = &actors;
@@ -2919,10 +2920,30 @@ static void TestBaseCoolantHurt( ) {
 		emitted.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( emitted.bytes.Ptr( ) );
 		Check( strstr( text, "\"spawn_count\" \"2\"" ) && strstr( text, "\"source_spawn_target\" \"wave_done\"" ) &&
-				   strstr( text, "\"source_close_target\" \"wave_dead\"" ) &&
+				   strstr( text, "\"spawn_function\" \"BS_SEARCH\"" ) && strstr( text, "\"behavior\" \"BS_SEARCH\"" ) &&
+				   !strstr( text, "\"script_init\"" ) && strstr( text, "\"source_close_target\" \"wave_dead\"" ) &&
 				   strstr( text, "\"source_parm2\" \"+002\"" ) && strstr( text, "\"source_parm16\" \"last goal\"" ) &&
 				   !strstr( text, "\"source_parm1\"" ),
 			   "sparse actor parameters and final spawn links" );
+		mapScriptRunner_t direct = { };
+		direct.sourceEntity		 = 1;
+		direct.actorKind		 = MAP_ACTOR_BASE_AMBUSH_GUARD;
+		Check( direct.AddBehavior( "script_init", "icarus_spawn_1" ) &&
+				   direct.AddBehavior( "actor_use_function", "icarus_use_1" ) &&
+				   direct.AddBehavior( "actor_pain_function", "icarus_pain_1" ),
+			   "direct actor behavior slots" );
+		authored.scriptRunners = &direct;
+		testFile_t directOutput;
+		Check( WriteMap( bsp, 0, directOutput, authored, report ), "direct actor export" );
+		directOutput.bytes.Append( 0 );
+		text = reinterpret_cast<const char *>( directOutput.bytes.Ptr( ) );
+		Check( strstr( text, "\"script_init\" \"icarus_spawn_1\"" ) &&
+				   strstr( text, "\"spawn_function\" \"icarus_spawn_1\"" ) &&
+				   strstr( text, "\"actor_use_function\" \"icarus_use_1\"" ) &&
+				   strstr( text, "\"actor_pain_function\" \"icarus_pain_1\"" ) &&
+				   strstr( text, "\"source_parm2\" \"+002\"" ) && strstr( text, "\"source_parm16\" \"last goal\"" ) &&
+				   !strstr( text, "\"source_parm1\"" ) && !strstr( text, "\"source_spawn_target\"" ),
+			   "direct actor lost spawn identity, independent events or sparse parameters" );
 	}
 	parameterGuard.numericParms[ 2 ] = 2000;
 	testFile_t twoGoalOutput;
@@ -3459,7 +3480,10 @@ static void TestBaseCoolantHurt( ) {
 
 	mapScriptRunner_t mouse[ 2 ] = { };
 	mouse[ 0 ].sourceEntity		 = 644;
-	mouse[ 0 ].mouseSpawner		 = true;
+	mouse[ 0 ].actorSpawnCombat	 = true;
+	mouse[ 0 ].actorCount		 = -1;
+	memcpy( mouse[ 0 ].actorSpawnDef, "mouse_droid", sizeof( "mouse_droid" ) );
+	memcpy( mouse[ 0 ].relayTarget, "nextmouse", sizeof( "nextmouse" ) );
 	Check( mouse[ 0 ].AddBehavior( "spawn_function", "icarus_base_mouse_spawn" ), "mouse callback rejected" );
 	mouse[ 0 ].actorYaw			 = 360;
 	memcpy( mouse[ 0 ].targetName, "nextmouse", sizeof( "nextmouse" ) );
@@ -3477,10 +3501,14 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteMap( bsp, 0, mouseOutput, settings, report ), "Base mouse circuit export failed" );
 	mouseOutput.bytes.Append( 0 );
 	const char *mouseMap = reinterpret_cast<const char *>( mouseOutput.bytes.Ptr( ) );
-	Check( strstr( mouseMap, "\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_644\"" ) != NULL &&
-			   strstr( mouseMap, "\"source_targetname\" \"nextmouse\"\n\"mouse_alias\" \"mouse\"" ) != NULL &&
+	Check( strstr( mouseMap, "\"classname\" \"combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_644\"" ) !=
+				   NULL &&
+			   strstr( mouseMap, "\"source_targetname\" \"nextmouse\"" ) &&
+			   strstr( mouseMap, "\"spawn_actor_alias\" \"mouse\"" ) &&
+			   strstr( mouseMap, "\"source_death_target\" \"nextmouse\"" ) &&
+			   strstr( mouseMap, "\"def_spawn_actor\" \"mouse_droid\"" ) &&
 			   strstr( mouseMap, "\"spawn_function\" \"icarus_base_mouse_spawn\"" ) != NULL &&
-			   strstr( mouseMap, "\"mouse_one_shot\"" ) == NULL &&
+			   strstr( mouseMap, "\"spawn_count\" \"-1\"" ) &&
 			   strstr( mouseMap, "\"name\" \"q3_trigger_645\"" ) != NULL &&
 			   strstr( mouseMap, "\"source_target\" \"mouse_door2\"\n\"wait\" \"4\"" ) != NULL &&
 			   strstr( mouseMap, "\"noClient\" \"1\"\n\"npc_touch\" \"1\"" ) != NULL,

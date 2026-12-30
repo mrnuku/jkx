@@ -2457,20 +2457,13 @@ static bool StartActorCallback( idAI &actor, const char *key ) {
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return false;
 	}
-	// Both campaigns' G_ActivateBehavior consults BSTable before ICARUS
-	// for every NPC slot. A pain response can switch directly to wandering.
-	if ( actor.IsType( jkxNPC::Type ) && static_cast<jkxNPC &>( actor ).ActivateBehaviorOrderSP( name ) ) {
-		return true;
+	// G_ActivateBehavior consults BSTable before ICARUS. Even when use and
+	// pain share a program, each slot stays bound until the script changes it.
+	if ( actor.IsType( jkxNPC::Type ) ) {
+		return static_cast<jkxNPC &>( actor ).ActivateBehaviorSlot( key );
 	}
 	const function_t *function = FindTargetScript( name, actor );
 	if ( function != NULL ) {
-		// A shared use/pain callback retires both slots before its deferred thread starts.
-		if ( ( strcmp( key, "actor_use_function" ) == 0 || strcmp( key, "actor_pain_function" ) == 0 ) &&
-			 name == actor.spawnArgs.GetString( "actor_use_function" ) &&
-			 name == actor.spawnArgs.GetString( "actor_pain_function" ) ) {
-			actor.spawnArgs.Delete( "actor_use_function" );
-			actor.spawnArgs.Delete( "actor_pain_function" );
-		}
 		RunTargetScript( function, &actor, name, actor );
 		return true;
 	}

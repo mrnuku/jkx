@@ -86,6 +86,8 @@ struct logicCall_t {
 	const char *field, *name, *offset;
 };
 
+static bool RebindField( const char *method, const char *key );
+
 struct logicIndex_t {
 	idList<const char *> functions, classes, programs;
 	idList<logicCall_t>	 calls;
@@ -116,10 +118,10 @@ struct logicIndex_t {
 				const char *where = i + 4 < tokens.Num( ) && tokens[ i + 4 ].quoted ? tokens[ i + 4 ].text : "";
 				calls.Append( logicCall_t{ affect ? "affect" : "use",
 										   tokens[ i + 2 ].quoted ? tokens[ i + 2 ].text : "", where } );
-			} else if ( LogicEqual( word, "jkxSetScriptField" ) && i + 4 < tokens.Num( ) && tokens[ i + 2 ].quoted ) {
+			} else if ( i + 4 < tokens.Num( ) && tokens[ i + 2 ].quoted && RebindField( word, tokens[ i + 2 ].text ) ) {
 				const char *name = tokens[ i + 4 ].quoted ? tokens[ i + 4 ].text : nullptr;
-				if ( !name || *name )
-					calls.Append( logicCall_t{ "rebind", name ? name : "", tokens[ i + 2 ].text } );
+				calls.Append(
+					logicCall_t{ name && !*name ? "clear" : "rebind", name ? name : "", tokens[ i + 2 ].text } );
 			}
 		}
 		while ( *library ) {
@@ -138,7 +140,7 @@ struct logicIndex_t {
 	}
 
 	bool Available( const char *title, const char *name ) const {
-		if ( LogicPrefix( name, "scripts/" ) )
+		if ( LogicPrefix( name, "scripts/" ) || LogicPrefix( name, "scripts\\" ) )
 			name += 8;
 		size_t len = strlen( name );
 		if ( len >= 4 && LogicEqual( name + len - 4, ".ibi" ) )
@@ -176,6 +178,38 @@ static const logicSlot_t logicSlots[] = { { "spawnscript", "spawn_function", "sc
 
 static bool ScriptValue( const char *value ) {
 	return *value && !LogicEqual( value, "none" ) && !LogicEqual( value, "null" ) && !LogicEqual( value, "default" );
+}
+
+// Q3Icarus emits direct setKey calls for fixed actor callbacks, and
+// jkxSetScriptField for USE, DELAYED and receiver-dependent GET copies.
+// The same event also serves unrelated SETs, including SET_COUNT.
+static bool RebindField( const char *method, const char *key ) {
+	if ( LogicEqual( method, "jkxSetScriptField" ) ) {
+		if ( LogicEqual( key, "SET_DELAYEDSCRIPT" ) )
+			return true;
+		if ( !LogicPrefix( key, "SET_" ) || LogicEqual( key, "SET_DELAYSCRIPT" ) )
+			return false;
+		for ( const logicSlot_t &slot : logicSlots )
+			if ( LogicEqual( key + 4, slot.source ) )
+				return true;
+	} else if ( LogicEqual( method, "setKey" ) ) {
+		for ( const logicSlot_t &slot : logicSlots )
+			if ( LogicEqual( key, slot.key ) )
+				return true;
+	}
+	return false;
+}
+
+static bool SpawnerClass( const logicEntity_t &entity ) {
+	const char *cls = entity.Get( "classname" );
+	return LogicEqual( cls, "combat_actor_spawner" ) || LogicEqual( cls, "cinematic_actor_spawner" );
+}
+
+static bool HasField( const logicEntity_t &entity, const char *key ) {
+	for ( int i = 0; i < entity.pairs.Num( ); ++i )
+		if ( LogicEqual( entity.pairs[ i ].key, key ) )
+			return true;
+	return false;
 }
 
 class logicAudit_t {
@@ -241,7 +275,7 @@ class logicAudit_t {
 			// trigger name from a helper entity to complete this spawner.
 			const logicEntity_t &spawner = out[ i ];
 			const char			*cls	 = spawner.Get( "classname" );
-			if ( !LogicEqual( cls, "combat_actor_spawner" ) && !LogicEqual( cls, "cinematic_actor_spawner" ) )
+			if ( !SpawnerClass( spawner ) )
 				continue;
 			const char *owner = spawner.Get( "name" );
 			if ( seen )
@@ -273,13 +307,41 @@ class logicAudit_t {
 		}
 	}
 
+	const logicEntity_t *ActorOwner( int id ) const {
+		const logicEntity_t *direct = nullptr;
+		for ( int i = first[ id ]; i >= 0; i = next[ i ] ) {
+			if ( SpawnerClass( out[ i ] ) )
+				return &out[ i ];
+			if ( HasField( out[ i ], "source_script_targetname" ) || HasField( out[ i ], "script_init" ) )
+				direct = &out[ i ];
+		}
+		return direct;
+	}
+
+	void BehaviorName( const logicEntity_t &source, const logicEntity_t &actor, const logicSlot_t &slot,
+					   const char *program ) const {
+		// In both campaigns Q3_GetString reads the source spelling, even
+		// when several actors share one linked function. MINDTRICK is SET-only.
+		if ( LogicEqual( slot.source, "mindtrickscript" ) )
+			return;
+		char key[ 64 ];
+		snprintf( key, sizeof( key ), "scriptName_SET_%s",
+				  LogicEqual( slot.source, "delayscript" ) ? "delayedscript" : slot.source );
+		for ( char *p = key + sizeof( "scriptName_SET_" ) - 1; *p; ++p )
+			*p = char( toupper( ( unsigned char )*p ) );
+		const char *value = actor.Get( key );
+		if ( strcmp( value, program ) )
+			Row( source, key, program, actor.Get( "name" ), value, "missing", "ICARUS GET name absent or changed" );
+	}
+
 	void Entity( const logicEntity_t &e ) const {
 		const int	id		= e.id;
 		const char *cls		= e.Get( "classname" );
 		const bool	npc		= LogicPrefix( cls, "NPC_" );
 		const bool	emitted = first[ id ] >= 0;
-		const char *owner	= Get( id, "name" );
-		const char *profile = Get( id, "def_spawn_actor" );
+		const logicEntity_t *actor	 = npc && !LogicEqual( cls, "NPC_Vehicle" ) ? ActorOwner( id ) : nullptr;
+		const char			*owner	 = actor ? actor->Get( "name" ) : Get( id, "name" );
+		const char			*profile = actor ? actor->Get( "def_spawn_actor" ) : Get( id, "def_spawn_actor" );
 		if ( *profile && !HasLogicName( index.classes, profile ) )
 			Row( e, "def_spawn_actor", profile, owner, "", "unresolved", "profile absent from provided declarations" );
 		if ( LogicEqual( cls, "target_scriptrunner" ) ) {
@@ -297,15 +359,21 @@ class logicAudit_t {
 			const bool builtin = LogicPrefix( program, "bs_" );
 			const bool exists  = !builtin && index.Available( title, program );
 			available |= exists;
-			const char *f = Get( id, slot.key );
-			if ( !*f && slot.alternate )
+			const char *f	   = actor ? actor->Get( slot.key ) : Get( id, slot.key );
+			const bool	spawn  = LogicEqual( slot.source, "spawnscript" );
+			const bool	legacy = actor && !SpawnerClass( *actor ) && spawn && !*f && *actor->Get( "script_init" );
+			if ( actor )
+				BehaviorName( e, *actor, slot, program );
+			if ( legacy )
+				f = actor->Get( "script_init" );
+			if ( !actor && !*f && slot.alternate )
 				f = Get( id, slot.alternate );
-			if ( !*f && slot.vehicle )
+			if ( !actor && !*f && slot.vehicle )
 				f = Get( id, slot.vehicle );
-			if ( !*f && LogicEqual( slot.source, "usescript" ) )
+			if ( !actor && !*f && LogicEqual( slot.source, "usescript" ) )
 				f = Get( id, "call" );
-			if ( builtin && !*f && LogicEqual( slot.source, "spawnscript" ) )
-				f = Get( id, "behavior" );
+			if ( builtin && !*f && spawn )
+				f = actor ? actor->Get( "behavior" ) : Get( id, "behavior" );
 			if ( builtin ) {
 				bool retained = LogicEqual( f, program );
 				Row( e, slot.source, program, owner, f, retained ? "builtin" : "unresolved",
@@ -316,7 +384,8 @@ class logicAudit_t {
 					 valid															   ? "matched"
 					 : LogicPrefix( f, "jk3::icarus_" ) || LogicPrefix( f, "icarus_" ) ? "missing"
 																					   : "unresolved",
-					 valid ? "linked entry" : "callback definition not found" );
+					 valid ? ( legacy ? "legacy direct script_init" : "linked entry" )
+						   : "callback definition not found" );
 			} else if ( LogicEqual( cls, "waypoint_navgoal" ) && LogicEqual( title, "jk3" ) ) {
 				Row( e, slot.source, program, owner, f, "excluded", "temporary navigation entity" );
 			} else {
@@ -346,12 +415,17 @@ class logicAudit_t {
 			char key[ 32 ];
 			snprintf( key, sizeof( key ), "source_parm%d", i );
 			const char *expected = e.Get( key + 7 );
-			if ( !*expected )
+			if ( actor && !HasField( e, key + 7 ) ) {
+				if ( HasField( *actor, key ) )
+					Row( e, key + 7, "", owner, actor->Get( key ), "missing", "unexpected parameter in sparse slot" );
 				continue;
-			const char *actual = Get( id, key );
-			if ( !*actual )
+			}
+			if ( !actor && !*expected )
+				continue;
+			const char *actual = actor ? actor->Get( key ) : Get( id, key );
+			if ( !actor && !*actual )
 				actual = Get( id, key + 7 );
-			bool same = !strcmp( actual, expected );
+			bool same = !strcmp( actual, expected ) && ( !actor || HasField( *actor, key ) );
 			Row( e, key + 7, expected, owner, actual,
 				 same			  ? "matched"
 				 : emitted && npc ? "missing"
@@ -384,6 +458,13 @@ class logicAudit_t {
 		}
 		for ( int i = 0; i < index.calls.Num( ); ++i ) {
 			const auto &call		= index.calls[ i ];
+			if ( LogicEqual( call.field, "clear" ) ||
+				 ( LogicEqual( call.field, "rebind" ) && LogicPrefix( call.name, "bs_" ) ) ) {
+				const logicEntity_t script;
+				Row( script, "rebind", call.name, "", call.offset, "builtin",
+					 *call.name ? "native behavior" : "clear handler" );
+				continue;
+			}
 			bool		affect		= LogicEqual( call.field, "affect" );
 			bool		rebind		= LogicEqual( call.field, "rebind" );
 			const char *owner		= "";

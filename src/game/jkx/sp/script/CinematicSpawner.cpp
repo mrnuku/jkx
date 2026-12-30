@@ -213,7 +213,8 @@ void jkxCinematicSpawner::Event_BeginSpawn( const char *selected, int reserved, 
 		return;
 	}
 	const function_t *function = NULL;
-	if ( callback[ 0 ] != '\0' ) {
+	const bool		  order	   = !idStr::Icmpn( callback, "bs_", 3 );
+	if ( !order && callback[ 0 ] != '\0' ) {
 		function = FindTargetScript( callback, *this );
 		if ( function == NULL ) {
 			return;
@@ -293,8 +294,14 @@ void jkxCinematicSpawner::Event_BeginSpawn( const char *selected, int reserved, 
 		args.SetBool( "cinematic", true );
 		args.Set( "behavior", "bs_cinematic" );
 	}
-	const char *const behaviorKeys[] = { "behavior",
-										 "scriptName_SET_USESCRIPT",
+	// New exports keep BSET_SPAWN independently of the initial order.
+	// An explicit clear or replacement must not revive an old built-in.
+	if ( order ) {
+		args.Set( "behavior", callback );
+	} else if ( !spawnArgs.FindKey( "spawn_function" ) && spawnArgs.FindKey( "behavior" ) ) {
+		args.Set( "behavior", spawnArgs.GetString( "behavior" ) );
+	}
+	const char *const behaviorKeys[] = { "scriptName_SET_USESCRIPT",
 										 "scriptName_SET_DELAYEDSCRIPT",
 										 "delayed_function",
 										 "actor_use_function",
@@ -422,7 +429,9 @@ void jkxCinematicSpawner::Event_BeginSpawn( const char *selected, int reserved, 
 		jkx::SpawnReinforcements( *this, *actor );
 	}
 	FinishSpawn( finalUse );
-	if ( function != NULL ) {
+	if ( order && actor->IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( actor )->ActivateBehaviorOrderSP( callback );
+	} else if ( function != NULL ) {
 		RunTargetScript( function, actor, callback, *this );
 	}
 }

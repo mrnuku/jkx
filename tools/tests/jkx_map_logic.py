@@ -16,6 +16,27 @@ def entity(**fields):
     return "{\n" + "".join(f'"{key}" "{value}"\n' for key, value in fields.items()) + "}\n"
 
 
+def run(tool, root, title, source, export, script):
+    source = source.encode("ascii") + b"\0"
+    header = bytearray(152)
+    struct.pack_into("<4sIII", header, 0, b"RBSP", 1, 152, len(source))
+    struct.pack_into("<II", header, 8 + 7 * 8, 152 + len(source), 40)  # world model
+    (root / "source.bsp").write_bytes(header + source + bytes(40))
+    (root / "export.map").write_text(export, encoding="ascii")
+    (root / "linked.script").write_text(script, encoding="ascii")
+    (root / "programs.txt").write_text(f"scripts/{title}/test.script\n", encoding="ascii")
+    (root / "declarations.def").write_text("entityDef stormtrooper {\n}\n", encoding="ascii")
+    report = root / "report.tsv"
+    report.unlink(missing_ok=True)
+    subprocess.run([tool, "--logic", title, "sample", "source.bsp", "export.map", "linked.script",
+                    "programs.txt", report.name, "declarations.def"], cwd=root, check=True, timeout=30)
+    with report.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter="\t")
+        if reader.fieldnames != COLUMNS:
+            raise AssertionError(reader.fieldnames)
+        return list(reader)
+
+
 def check(tool, root, *, title="jk2", triggered=False, alias="friend", callback=True, chain="run_test",
           count=None, overrides=None, issues=(), cinematic=False, duplicate=False):
     world = entity(classname="worldspawn")
@@ -27,18 +48,15 @@ def check(tool, root, *, title="jk2", triggered=False, alias="friend", callback=
         + entity(classname="target_scriptrunner", targetname="run_test", usescript="test")
         + entity(classname="NPC_Stormtrooper", spawnscript="bs_search")
         + entity(classname="trigger_once", target=chain)
-    ).encode("ascii") + b"\0"
-    header = bytearray(152)
-    struct.pack_into("<4sIII", header, 0, b"RBSP", 1, 152, len(source))
-    struct.pack_into("<II", header, 8 + 7 * 8, 152 + len(source), 40)  # world model
-    (root / "source.bsp").write_bytes(header + source + bytes(40))
+    )
 
     # A quoted material and comments containing braces must not leak into epairs.
     brush = '{\nbrushDef3\n{\n// }\n( 1 0 0 0 ) ( ( 1 0 0 ) ( 0 1 0 ) ) "textures/{test" 0 0 0\n}\n}\n'
     spawner = dict(classname="cinematic_actor_spawner" if cinematic else "combat_actor_spawner",
                    q3_source_entity=1, name="actor_gate", def_spawn_actor="stormtrooper",
                    spawn_actor_alias=alias, source_targetname=gate, source_spawnflags=256,
-                   spawn_excluded_skills=1, spawn_function="icarus_spawn_1", source_spawn_script="scripts/test.ibi")
+                   spawn_excluded_skills=1, spawn_function="icarus_spawn_1", source_spawn_script="scripts/test.ibi",
+                   scriptName_SET_SPAWNSCRIPT="test")
     if not triggered:
         spawner["spawn_on_start"] = 1
     spawner.update(overrides or {})
@@ -51,10 +69,9 @@ def check(tool, root, *, title="jk2", triggered=False, alias="friend", callback=
         + entity(classname="script_runner", q3_source_entity=2, source_targetname="run_test",
                  function="icarus_runner_2", source_script="scripts/test.ibi")
         + entity(classname="combat_actor_spawner", q3_source_entity=3, def_spawn_actor="stormtrooper",
-                 spawn_on_start=1, behavior="bs_search")
+                 spawn_on_start=1, behavior="bs_search", scriptName_SET_SPAWNSCRIPT="bs_search")
         + entity(classname="trigger_once", q3_source_entity=4, source_target=chain)
     )
-    (root / "export.map").write_text(export, encoding="ascii")
     script = (
         "void icarus_register_runner_2( entity owner, entity keeper, string group ) {\n"
         '\towner.jkxRouteAffect( "friend", "runner_2:0", keeper, group );\n}\n'
@@ -62,18 +79,7 @@ def check(tool, root, *, title="jk2", triggered=False, alias="friend", callback=
     )
     if callback:
         script += "void icarus_spawn_1( entity owner ) {}\n"
-    (root / "linked.script").write_text(script, encoding="ascii")
-    (root / "programs.txt").write_text(f"scripts/{title}/test.script\n", encoding="ascii")
-    (root / "declarations.def").write_text("entityDef stormtrooper {\n}\n", encoding="ascii")
-    report = root / "report.tsv"
-    report.unlink(missing_ok=True)
-    subprocess.run([tool, "--logic", title, "sample", "source.bsp", "export.map", "linked.script",
-                    "programs.txt", report.name, "declarations.def"], cwd=root, check=True, timeout=30)
-    with report.open(encoding="utf-8", newline="") as stream:
-        reader = csv.DictReader(stream, delimiter="\t")
-        if reader.fieldnames != COLUMNS:
-            raise AssertionError(reader.fieldnames)
-        rows = list(reader)
+    rows = run(tool, root, title, source, export, script)
 
     def expect(field, status, index=None):
         hits = [r for r in rows if r["field"] == field and (index is None or r["entity"] == str(index))]
@@ -96,6 +102,65 @@ def check(tool, root, *, title="jk2", triggered=False, alias="friend", callback=
         raise AssertionError((findings, issues, rows))
 
 
+def behavior_slots(tool, root, title, direct):
+    slots = {
+        "spawnscript": "spawn_function", "usescript": "actor_use_function", "awakescript": "awakescript",
+        "angerscript": "anger_function", "attackscript": "attack_function", "victoryscript": "victory_function",
+        "lostenemyscript": "lostenemyscript", "painscript": "actor_pain_function", "fleescript": "fleescript",
+        "deathscript": "death_function", "delayscript": "delayed_function", "blockedscript": "blocked_function",
+        "ffirescript": "ffire_function", "ffdeathscript": "ffdeath_function", "mindtrickscript": "mindtrick_function",
+    }
+    world = entity(classname="worldspawn")
+    names = dict.fromkeys(slots, "test")
+    names.update(awakescript="BS_SEARCH", usescript=r"SCRIPTS\test.IBI")
+    source = world + entity(classname="NPC_Stormtrooper", parm1="0", parm7="alpha beta", parm16="", **names)
+    entry = ("jk3::" if title == "jk3" else "") + "icarus_spawn_1"
+    fields = dict.fromkeys(slots.values(), entry)
+    fields.update(name="actor", q3_source_entity=1, awakescript="bs_search",
+                  source_parm1="0", source_parm7="alpha beta", source_parm16="")
+    if direct:
+        fields.update(classname="stormtrooper", source_script_targetname="")
+    else:
+        fields.update(classname="combat_actor_spawner", spawn_on_start=1, def_spawn_actor="stormtrooper")
+    for key, name in names.items():
+        if key != "mindtrickscript":
+            fields["scriptName_SET_" + ("DELAYEDSCRIPT" if key == "delayscript" else key.upper())] = name
+    script = """void icarus_spawn_1( entity owner ) {
+        owner.jkxSetScriptField( "SET_COUNT", "4" );
+        owner.jkxSetScriptField( "GET:SET_COUNT", "num" );
+        owner.jkxSetScriptField( "SET_DELAYEDSCRIPT", "" );
+        owner.jkxSetScriptField( "SET_USESCRIPT", "GET:SET_ANGERSCRIPT" );
+        owner.setKey( "anger_function", "icarus_spawn_1" );
+        owner.setKey( "awakescript", "bs_search" );
+        owner.setKey( "scriptName_SET_ANGERSCRIPT", "test" );
+    }
+    """
+    helper = entity(classname="helper", q3_source_entity=1, actor_use_function=entry, source_parm16="")
+    export = "Version 3\n" + world + helper
+    rows = run(tool, root, title, source, export + entity(**fields), script)
+    verified = {r["field"] for r in rows if r["status"] in {"matched", "builtin"} and r["owner"] == "actor"}
+    if verified != set(slots) | {"npc", "scripted_npc", "parm1", "parm7", "parm16"}:
+        raise AssertionError(rows)
+    if sorted(r["status"] for r in rows if r["field"] == "rebind") != ["builtin", "builtin", "matched", "unresolved"]:
+        raise AssertionError(rows)
+    if any(r["severity"] != "info" and r["field"] != "rebind" for r in rows):
+        raise AssertionError(rows)
+
+    fields.pop("actor_use_function")
+    fields.pop("source_parm16")
+    fields.update(source_parm2="0", source_parm7="alpha", scriptName_SET_DELAYEDSCRIPT="other", function=entry)
+    if direct:
+        fields["script_init"] = fields.pop("spawn_function")
+    rows = run(tool, root, title, source, export + entity(**fields), script)
+    missing = {r["field"] for r in rows if r["status"] == "missing"}
+    if missing != {"parm2", "parm7", "parm16", "scriptName_SET_DELAYEDSCRIPT"}:
+        raise AssertionError(rows)
+    if not any(r["field"] == "usescript" and r["status"] == "unsupported" for r in rows):
+        raise AssertionError(rows)
+    if direct and not any(r["field"] == "spawnscript" and r["reason"] == "legacy direct script_init" for r in rows):
+        raise AssertionError(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mapvalidator", type=Path)
@@ -104,6 +169,8 @@ def main():
     scratch.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="map-logic-", dir=scratch) as work:
         for title in ("jk2", "jk3"):
+            for direct in (True, False):
+                behavior_slots(tool, Path(work), title, direct)
             for case in (
                 {}, {"callback": False}, {"triggered": True}, {"chain": "missing"},
                 {"alias": "", "issues": [("spawn_actor_alias", "missing")]},

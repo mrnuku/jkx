@@ -249,7 +249,6 @@ struct mapScriptRunner_t {
 	char				 actorSecondNavParameter[ 64 ];
 	char				 actorThirdNavParameter[ 64 ];
 	char				  actorFifthNavParameter[ 64 ];
-	bool				 actorUseOnPain;
 	int					  actorSpawnFlags;
 	float				  actorDelay;
 	float				  actorWait;
@@ -262,7 +261,6 @@ struct mapScriptRunner_t {
 	bool				  checkSpawnFloor;
 	bool				 actorSpawnPatrol;
 	int					 excludedSkills;
-	int				 actorSpawnParm1;
 	bool				  combatPoint;
 	int					  combatPointFlags;
 	int	  navGoalSize;
@@ -294,8 +292,6 @@ struct mapScriptRunner_t {
 	bool				  railMover;
 	int					  railVolume;
 	bool				  platform;
-	bool			   mouseSpawner;
-	bool				  mouseOneShot;
 	int					 beamTrainCount;
 	bool				 beamTrainLoop;
 	bool				 beamTrainStartOn;

@@ -2624,8 +2624,7 @@ static bool ReadActorSpawnFields( const entityView_t &entities, int index, mapSc
 
 static bool ReadCreatureFields( const entityView_t &entities, int index, mapScriptRunner_t &runner ) {
 	bool found;
-	return entities.Scalar( index, "turfrange", runner.actorRadius, found ) &&
-		   RunnerText( entities, index, "parm1", runner.actorNavParameter, sizeof( runner.actorNavParameter ) );
+	return entities.Scalar( index, "turfrange", runner.actorRadius, found );
 }
 
 static idStr StaticModelPath( const char *member, const idVec3 &scale );
@@ -3385,54 +3384,9 @@ static void ReadCampaignSecurityPanel( const campaignEntity_t &input, mapScriptR
 	++baseSecurityCount;
 }
 
-static bool ReadCampaignOneShotMouse( const campaignEntity_t &input, mapScriptRunner_t &runner,
-									  int &mouseSpawnerCount ) {
-	bool found;
-	if ( !input.hasRunnerOrigin || input.flags != 0 || input.count != 1 || runner.delay != 0 || runner.wait != 0 ||
-		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
-		 runner.scriptTargetName[ 0 ] == '\0' ||
-		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ) {
-		common->Warning( "jkxQ3Convert: cannot export one-shot mouse %d for target %s", input.index,
-						 runner.targetName );
-		return false;
-	}
-	runner.mouseSpawner = true;
-	runner.mouseOneShot = true;
-	input.runners.entries.Append( runner );
-	++mouseSpawnerCount;
-	return true;
-}
-
-static void ReadCampaignMouseSpawner( const campaignEntity_t &input, mapScriptRunner_t &runner,
-									  int &mouseSpawnerCount ) {
-	bool				  found;
-	const entityString_t *deathTarget = input.entities.Find( input.index, "NPC_target" );
-	if ( input.count != -1 || input.flags != 0 || runner.delay != 0 || runner.wait != 0 || !runner.targetName[ 0 ] ||
-		 runner.scriptTargetName[ 0 ] != '\0' || input.entities.Find( input.index, "origin" ) == NULL ||
-		 deathTarget == NULL || !input.entities.Equal( *deathTarget, runner.targetName ) ||
-		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
-		 !runner.scriptTargetName[ 0 ] || !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ||
-		 !found || fileSystem->ReadFile( "def/base_mouse.def", NULL ) <= 0 ||
-		 fileSystem->ReadFile( "models/jk2/base_mouse.lwo", NULL ) <= 0 ) {
-		common->Warning( "jkxQ3Convert: deferred Base mouse spawner %d (source contract or asset bundle)",
-						 input.index );
-		return;
-	}
-	runner.mouseSpawner = true;
-	input.runners.entries.Append( runner );
-	++mouseSpawnerCount;
-}
-
 static void ReadCampaignDroid( const campaignEntity_t &input, const outcastDroid_t &profile, mapScriptRunner_t &runner,
 							   int &deferred ) {
-	bool found;
-	if ( !input.hasRunnerOrigin || input.count != 1 ||
-		 !RunnerText( input.entities, input.index, "NPC_targetname", runner.scriptTargetName,
-					  sizeof( runner.scriptTargetName ) ) ||
-		 !RunnerText( input.entities, input.index, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-		 !input.entities.Scalar( input.index, "angle", runner.actorYaw, found ) ) {
+	if ( !input.hasRunnerOrigin || !ReadOutcastSpawnerFields( input.entities, input.index, profile.actor, runner ) ) {
 		common->Warning( "jkxQ3Convert: deferred unsupported JK2 %s %d", profile.profile, input.index );
 		++deferred;
 		return;
@@ -3444,10 +3398,6 @@ static void ReadCampaignDroid( const campaignEntity_t &input, const outcastDroid
 			return;
 		}
 	}
-	runner.actorSpawnOnStart = !runner.targetName[ 0 ];
-	idStr::Copynz( runner.actorSpawnDef, profile.actor, sizeof( runner.actorSpawnDef ) );
-	runner.actorSpawnCombat = true;
-	runner.excludedSkills	= ( runner.actorSpawnFlags >> 8 ) & 7;
 	input.runners.entries.Append( runner );
 }
 
@@ -4245,7 +4195,6 @@ struct campaignImport_t {
 	int						   dangerBlockCount		= 0;
 	int						   coolantDoorCount		= 0;
 	int						   podDoorCount			= 0;
-	int						   mouseSpawnerCount	= 0;
 	int						   fixedBeamCount		= 0;
 	int						   beamTrainCount		= 0;
 	int						   movingBeamCount		= 0;
@@ -4528,7 +4477,6 @@ struct campaignReader_t {
 	bool				  sourceGlass		  = false;
 	bool				  location			  = false;
 	bool				  tripMine			  = false;
-	bool				  mouseSpawner		  = false;
 	bool				  gonk				  = false;
 	bool				  beamTrain			  = false;
 	bool				  stormOfficerAlias	  = false;
@@ -4761,7 +4709,6 @@ void campaignReader_t::ClassifyActors( ) {
 	sourceGlass	 = classname != NULL && scene.entities.Equal( *classname, "func_glass" );
 	location	 = classname != NULL && scene.entities.Equal( *classname, "trigger_location" );
 	tripMine	 = classname != NULL && scene.entities.Equal( *classname, "misc_trip_mine" );
-	mouseSpawner = classname && scene.entities.Equal( *classname, "NPC_Droid_Mouse" ) && pointName;
 	gonk		 = classname != NULL && scene.entities.Equal( *classname, "NPC_Droid_Gonk" ) && scene.firstWalkwayPost;
 	beamTrain		  = scene.beamTargets[ index ] != 0;
 	stormOfficerAlias = classname && scene.entities.Equal( *classname, "NPC_StormtrooperOfficer" );
@@ -4779,9 +4726,9 @@ campaignStep_t campaignReader_t::Admit( ) {
 		 !triggeredSquad && !labMiner && !baseSecurityPanel && !baseSecurityOfficer && !refTag && !cameraTrackCorner &&
 		 !lookPoint && !cockpitSpeaker && !cinematicAudio && !sourceBeam && !walkwayTrail && !wall && !smallShield &&
 		 !largeShield && !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo &&
-		 !ammoRack && !gunRack && !securityCamera && !beamTrain && !mouseSpawner && !gonk && !outcastDroid &&
-		 !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod &&
-		 navGoalSize == 0 && ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
+		 !ammoRack && !gunRack && !securityCamera && !beamTrain && !gonk && !outcastDroid && !creature &&
+		 !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
+		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
 			duelist = DuelistSpawner( scene.entities, index, *classname, false, false ).role;
@@ -4979,16 +4926,6 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 		ReadCampaignSecurityPanel( input, runner, baseSecurityPanel, scene.baseSecurityCount );
 		return STEP_DONE;
 	}
-	if ( mouseSpawner && count == 1 && !npcDeathTarget ) {
-		if ( !ReadCampaignOneShotMouse( input, runner, scene.mouseSpawnerCount ) ) {
-			return STEP_ERROR;
-		}
-		return STEP_DONE;
-	}
-	if ( mouseSpawner ) {
-		ReadCampaignMouseSpawner( input, runner, scene.mouseSpawnerCount );
-		return STEP_DONE;
-	}
 	// Keep the authored Post patrol and triggered Base encounters with
 	// their specialized handlers. Untriggered units spawn immediately.
 	if ( outcastDroid && !gonk && !( ( interrogator || sentry ) && pointName ) ) {
@@ -5032,14 +4969,12 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 			return STEP_DONE;
 		}
 		if ( baseAmbushGuard ) {
-			float parm1 = 0.0f;
 			if ( !scene.haveGuardAssets || flags != 0 || runner.targetName[ 0 ] != '\0' ||
 				 runner.scriptTargetName[ 0 ] != '\0' || runner.wait != 0 || runner.delay != 0 ||
 				 scene.entities.Find( index, "origin" ) == NULL ||
 				 !RunnerText( scene.entities, index, "NPC_targetname", runner.scriptTargetName,
 							  sizeof( runner.scriptTargetName ) ) ||
 				 !scene.entities.Scalar( index, "angle", runner.actorYaw, found ) ||
-				 !scene.entities.Scalar( index, "parm1", parm1, found ) || ( found && parm1 != 7000.0f ) ||
 				 ( baseAmbushCrouched &&
 				   ( fileSystem->ReadFile( "models/jk2/stormtrooper_crouch_idle.md5anim", NULL ) <= 0 ||
 					 fileSystem->ReadFile( "models/jk2/stormtrooper_crouch_walk.md5anim", NULL ) <= 0 ) ) ) {
@@ -5049,7 +4984,6 @@ campaignStep_t campaignReader_t::ReadGuards( const campaignEntity_t &input ) {
 			}
 			runner.actorKind		  = MAP_ACTOR_BASE_AMBUSH_GUARD;
 			runner.actorInitialCrouch = baseAmbushCrouched;
-			runner.actorSpawnParm1	  = int( parm1 );
 			scene.runners.entries.Append( runner );
 			++scene.baseAmbushGuardCount;
 			return STEP_DONE;
@@ -6299,7 +6233,7 @@ bool campaignImport_t::LinkExit( const entitySettings_t &settings ) {
 bool campaignImport_t::LinkBehaviors( ) {
 	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
 		mapScriptRunner_t &actor = runners.entries[ i ];
-		if ( ( actor.actorSpawnDef[ 0 ] || actor.actorKind != MAP_ACTOR_NONE || actor.mouseSpawner ) &&
+		if ( ( actor.actorSpawnDef[ 0 ] || actor.actorKind != MAP_ACTOR_NONE ) &&
 			 !BindActorBehaviors( assets, entities, actor.sourceEntity, actor, sceneStem, work, runners ) ) {
 			common->Warning( "jkxQ3Convert: %s actor %d (%s) cannot bind behaviors", sceneStem, actor.sourceEntity,
 							 actor.actorSpawnDef );
@@ -6319,8 +6253,8 @@ void campaignImport_t::Report( ) const {
 					runners.entries.Num( ) - relayCount - triggerCount - usableCount - navGoalCount - combatPointCount -
 						janCount - cinematicActorCount - cockpitSpeakerCount - cinematicAudioCount - shuttleGuardCount -
 						baseAmbushGuardCount - sentryCount - squadCount - baseSecurityCount - fixedBeamCount -
-						mouseSpawnerCount - beamTrainCount - movingBeamCount - shieldPickupCount - bactaPickupCount -
-						floorStationCount - securityCount - loosePickupCount,
+						beamTrainCount - movingBeamCount - shieldPickupCount - bactaPickupCount - floorStationCount -
+						securityCount - loosePickupCount,
 					deferred );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 point relays, %d deferred\n", relayCount, deferredRelays );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 brush triggers\n", triggerCount );
@@ -6333,7 +6267,6 @@ void campaignImport_t::Report( ) const {
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 Base security entities\n", baseSecurityCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 cockpit speakers\n", cockpitSpeakerCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 Kejim audio targets\n", cinematicAudioCount );
-	common->Printf( "jkxQ3Convert: prepared %d native JK2 Base mouse spawners\n", mouseSpawnerCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 moving beam trains\n", beamTrainCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 moving beams\n", movingBeamCount );
 	common->Printf( "jkxQ3Convert: prepared %d native JK2 fixed beams\n", fixedBeamCount );

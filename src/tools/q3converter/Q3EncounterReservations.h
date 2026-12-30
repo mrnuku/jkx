@@ -81,7 +81,7 @@ public:
 				return false;
 			}
 			const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
-			if ( runner.actorSpawnDef[ 0 ] || runner.actorKind != MAP_ACTOR_NONE || runner.mouseSpawner ) {
+			if ( runner.actorSpawnDef[ 0 ] || runner.actorKind != MAP_ACTOR_NONE ) {
 				const footprint_t hull =
 					ActorFootprint( source, runner.sourceEntity, source.LastField( runner.sourceEntity, "classname" ),
 									runner.actorSpawnDef );

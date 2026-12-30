@@ -272,14 +272,19 @@ static bool WriteActorBehavior( mapWriter_t &out, const mapScriptRunner_t &runne
 }
 
 static bool WriteActorEvents( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	const char *pain = runner.actorUseOnPain ? runner.Behavior( "actor_use_function", runner.actorUseFunction )
-											 : runner.actorPainFunction;
+	// Native actors start their script via script_init. ICARUS still needs
+	// BSET_SPAWN for later GET or copy, including built-in behavior states.
+	const char *spawn = runner.Behavior( "script_init", runner.Behavior( "behavior", runner.actorSpawnFunction ) );
+	if ( !WriteActorBehavior( out, runner, "spawn_function", spawn,
+							  runner.actorSpawnDef[ 0 ] && runner.sourceScript[ 0 ] ) ) {
+		return false;
+	}
 	return WriteActorBehavior( out, runner, "behavior" ) && WriteActorBehavior( out, runner, "blocked_function" ) &&
 		   WriteActorBehavior( out, runner, "ffdeath_function" ) &&
 		   WriteActorBehavior( out, runner, "attack_function", runner.actorAttackFunction ) &&
 		   WriteActorBehavior( out, runner, "victory_function", runner.actorVictoryFunction ) &&
 		   WriteActorBehavior( out, runner, "actor_use_function", runner.actorUseFunction ) &&
-		   WriteActorBehavior( out, runner, "actor_pain_function", pain ) &&
+		   WriteActorBehavior( out, runner, "actor_pain_function", runner.actorPainFunction ) &&
 		   WriteActorBehavior( out, runner, "anger_function", runner.actorAngerFunction ) &&
 		   WriteActorBehavior( out, runner, "death_function", runner.actorDeathFunction ) &&
 		   WriteActorBehavior( out, runner, "ffire_function" ) && WriteActorBehavior( out, runner, "delayed_function" );
@@ -546,14 +551,19 @@ static bool WriteScriptParms( mapWriter_t &out, const entityView_t &entities, in
 	return true;
 }
 
+static bool WriteNPCBehaviorFields( mapWriter_t &out, const mapSettings_t &settings, int index ) {
+	// Both direct and spawned actors receive the original sparse strings.
+	// Their meaning depends on the active script, even for numeric values.
+	return WriteNPCBehaviorNames( out, settings, index ) &&
+		   ( !settings.entities || settings.multiplayerArena || !( settings.jk2Campaign || settings.academyScene ) ||
+			 WriteScriptParms( out, *settings.entities, index, 1 ) );
+}
+
 static bool WriteSpawnerFields( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner ) {
 	if ( settings.entities && !settings.multiplayerArena && ( settings.jk2Campaign || settings.academyScene ) ) {
-		// NPC_Spawn passes the original sparse strings to ICARUS. Their meaning
-		// depends on the active script, even when a value looks like a number.
 		const entityView_t &source = *settings.entities;
 		const int			index  = runner.sourceEntity;
-		return WriteScriptParms( out, source, index, 1 ) &&
-			   WriteTargetString( out, source, index, "target", "source_spawn_target", false ) &&
+		return WriteTargetString( out, source, index, "target", "source_spawn_target", false ) &&
 			   WriteTargetString( out, source, index, "closetarget", "source_close_target", false );
 	}
 	const char *const parameters[] = { runner.actorNavParameter, runner.actorSecondNavParameter,
@@ -3946,35 +3956,6 @@ static bool WriteAimProp( const bspView_t &bsp, mapWriter_t &out, mapReport_t &r
 	return true;
 }
 
-static bool WriteMouseSpawner( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
-							   const mapScriptRunner_t &runner ) {
-	out.Text( "{\n\"classname\" \"mouse_spawner\"\n\"name\" \"q3_mouse_spawner_" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"mouse_alias\" \"" );
-	out.Text( runner.scriptTargetName );
-	out.Text( "\"\n\"source_spawn_script\" \"" );
-	out.Text( runner.sourceScript );
-	if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction, true ) ) {
-		report.error = MAP_BAD_INPUT;
-		return false;
-	}
-	if ( runner.mouseOneShot ) {
-		out.Text( "\"\n\"mouse_one_shot\" \"1" );
-	}
-	out.Text( "\"\n\"angle\" \"" );
-	out.Scalar( runner.actorYaw );
-	out.Text( "\"\n" );
-	out.VectorKey( "origin", runner.origin );
-	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !out.Text( "}\n" ) ) {
-		return false;
-	}
-	return true;
-}
-
 static bool WriteFaller( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	out.Text( "{\n\"classname\" \"misc_faller\"\n\"name\" \"q3_faller_" );
 	out.Integer( runner.sourceEntity );
@@ -4078,12 +4059,8 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 		out.Text( "\"\n\"source_spawn_script\" \"" );
 		out.Text( runner.sourceScript );
 	}
-	if ( !WriteActorBehavior( out, runner, "spawn_function", runner.actorSpawnFunction,
-							  runner.sourceScript[ 0 ] != '\0' ) ) {
-		report.error = MAP_BAD_INPUT;
-		return false;
-	}
 	if ( !WriteActorEvents( out, runner ) ) {
+		report.error = MAP_BAD_INPUT;
 		return false;
 	}
 	out.Text( "\"\n\"angle\" \"" );
@@ -4125,8 +4102,8 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 		return false;
 	}
 	WriteNamedRoffs( out, runner );
-	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !WriteSpawnerFields( out, settings, runner ) ||
-		 !out.Text( "}\n" ) ) {
+	if ( !WriteNPCBehaviorFields( out, settings, runner.sourceEntity ) ||
+		 !WriteSpawnerFields( out, settings, runner ) || !out.Text( "}\n" ) ) {
 		return false;
 	}
 	return true;
@@ -4185,10 +4162,6 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 	if ( runner.actorKind == MAP_ACTOR_BASE_AMBUSH_GUARD ) {
 		out.Text( "\"\n\"source_spawn_script\" \"" );
 		out.Text( runner.sourceScript );
-		if ( runner.actorSpawnParm1 != 0 ) {
-			out.Text( "\"\n\"source_parm1\" \"" );
-			out.Integer( runner.actorSpawnParm1 );
-		}
 		if ( runner.actorInitialCrouch ) {
 			out.Text( "\"\n\"initial_crouch\" \"1" );
 		}
@@ -4235,7 +4208,7 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 	}
 	out.VectorKey( "source_origin", runner.origin );
 	WriteNamedRoffs( out, runner );
-	if ( !WriteNPCBehaviorNames( out, settings, runner.sourceEntity ) || !WriteCampaignCarrier( out, runner ) ) {
+	if ( !WriteNPCBehaviorFields( out, settings, runner.sourceEntity ) || !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
 	if ( cinematic3Actor ) {
@@ -6079,9 +6052,6 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	}
 	if ( runner.aimPropModel > 0 ) {
 		return WriteAimProp( bsp, out, report, runner );
-	}
-	if ( runner.mouseSpawner ) {
-		return WriteMouseSpawner( out, settings, report, runner );
 	}
 	if ( runner.faller ) {
 		return WriteFaller( out, runner );

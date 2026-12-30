@@ -50,6 +50,26 @@ a source ID do not supply a spawner's missing fields.
 | `def_spawn_actor` | Each spawner needs a nonempty actor definition. |
 | `spawner` | Review additional spawners with the same source ID. Separate sources may share an alias. |
 
+The behavior audit follows all 15 SP slots on direct actors and generated
+spawners. It checks the linked entry or native `bs_*` value on the owning
+entity. A separate `scriptName_SET_*` issue records a lost or changed
+name that ICARUS GET can observe. The retail field `delayscript` maps to
+`SET_DELAYEDSCRIPT`. Both campaigns omit MINDTRICK from GET. Direct
+actors with the earlier `script_init` binding are identified in the reason
+column. A reusable program in the inventory proves availability only.
+The map must still link the callback. A generated function can legitimately
+serve several actors using the same program.
+
+The `parm1` through `parm16` rows compare the original strings with
+`source_parmN` on that owner. Gaps, explicit empty strings and zero are
+distinct. A shifted slot can produce both an unexpected and a missing
+parameter. Matching fields on helper entities do not count.
+
+For late changes, `rebind` includes behavior assignments through
+`jkxSetScriptField` and actor callback `setKey` writes. Clears and native
+behaviors are `builtin`. Receiver-dependent GET copies require runtime
+review. Unrelated setters such as `SET_COUNT` no longer enter these totals.
+
 - `matched` means the specific static check succeeded. An NPC identity
   match does not assert that every callback ran or that the right actor
   was present on a particular frame.

@@ -24,16 +24,6 @@ static bool BindActorBehaviors( assetSet_t &assets, const entityView_t &entities
 				  { "mindtrickscript", "mindtrick", "mindtrick_function" } };
 
 	if ( actor.actorSpawnDef[ 0 ] ) {
-		float count = 0;
-		bool  found = false;
-		if ( !entities.Scalar( index, "count", count, found ) || !( count >= -1 && count <= 65536 ) ||
-			 count != int( count ) ) {
-			common->Warning( "ICARUS actor %d has invalid spawn count", index );
-			return false;
-		}
-		if ( found ) {
-			actor.actorCount = int( count );
-		}
 		actor.excludedSkills = ( actor.actorSpawnFlags >> 8 ) & 7;
 	}
 	campaignRunContext_t context = { assets, work };
