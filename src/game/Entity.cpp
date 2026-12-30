@@ -249,7 +249,11 @@ const idEventDef EV_RemoveTarget( "removeTarget", "e" );
 const idEventDef EV_SetHealth( "setHealth", "f" );
 // RAVEN END
 
+static const idEventDef EV_RoffStatus( "jkxRoffStatus", "d", 'd' );
+
+// clang-format off
 ABSTRACT_DECLARATION( idClass, idEntity )
+	EVENT( EV_RoffStatus,			idEntity::Event_RoffStatus )
 	EVENT( EV_GetName,				idEntity::Event_GetName )
 	EVENT( EV_SetName,				idEntity::Event_SetName )
 	EVENT( EV_FindTargets,			idEntity::Event_FindTargets )
@@ -414,6 +418,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_SetHealth,			idEntity::Event_SetHealth )
 // RAVEN END
 END_CLASS
+// clang-format on
 
 /*
 ================

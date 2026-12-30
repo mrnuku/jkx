@@ -93,7 +93,6 @@ const idEventDef		EV_MoveToTagZeroAngles( "jkxMoveToTagZeroAngles", "sf", 'd' );
 static const idEventDef EV_LerpMover( "jkxLerpMover", "vvff", 'd' );
 const idEventDef		EV_StartNamedRoff( "jkxStartNamedRoff", "s", 'd' );
 static const idEventDef EV_StartRoff( "jkxStartRoff", "d", 'd' );
-static const idEventDef EV_RoffStatus( "jkxRoffStatus", "d", 'd' );
 const idEventDef		EV_MoveToTagParameter( "jkxMoveToTagParameter", "df", 'd' );
 const idEventDef EV_Move( "move", "ff" );
 const idEventDef EV_MoveAccelerateTo( "accelTo", "ff" );
@@ -152,7 +151,6 @@ CLASS_DECLARATION( idEntity, idMover )
 	EVENT( EV_LerpMover, idMover::Event_LerpMover )
 	EVENT( EV_StartNamedRoff, idMover::Event_StartNamedRoff )
 	EVENT( EV_StartRoff, idMover::Event_StartRoff )
-	EVENT( EV_RoffStatus, idMover::Event_RoffStatus )
 	EVENT( EV_MoveToTagParameter, idMover::Event_MoveToTagParameter )
 	EVENT( EV_RotateMover, idMover::Event_RotateMover )
 	EVENT( EV_Move,					idMover::Event_MoveDir )
@@ -1637,7 +1635,7 @@ void idMover::Event_MoveToTagParameter( int parameter, float seconds ) {
 	}
 }
 
-static void ReleaseRoffThinkJK3MP( idEntity &entity ) {
+static void ReleaseRoffThink( idEntity &entity ) {
 	if ( entity.spawnArgs.GetBool( "roff_owns_think" ) ) {
 		entity.spawnArgs.Delete( "roff_owns_think" );
 		entity.BecomeInactive( TH_THINK );
@@ -1649,7 +1647,7 @@ void idEntity::CancelRoff( int scope ) {
 		UpdateRoff( );
 		spawnArgs.SetInt( "roff_active", 0 );
 		spawnArgs.SetInt( "roff_complete", 0 );
-		ReleaseRoffThinkJK3MP( *this );
+		ReleaseRoffThink( *this );
 	}
 }
 
@@ -1719,7 +1717,7 @@ void idEntity::UpdateRoff( bool push ) {
 	const int	  interval = data.GetInt( va( "roff_%d_interval", clip ) );
 	if ( !jkx::RoffTrackValid( frames, interval, arena ) ) {
 		spawnArgs.SetInt( "roff_active", 0 );
-		ReleaseRoffThinkJK3MP( *this );
+		ReleaseRoffThink( *this );
 		return;
 	}
 	const int	   end		= jkx::RoffEndSample( frames, arena );
@@ -1794,7 +1792,7 @@ void idEntity::UpdateRoff( bool push ) {
 	if ( elapsed == duration ) {
 		spawnArgs.SetInt( "roff_active", 0 );
 		spawnArgs.SetInt( "roff_complete", 1 );
-		ReleaseRoffThinkJK3MP( *this );
+		ReleaseRoffThink( *this );
 	}
 }
 
@@ -1865,35 +1863,25 @@ void idMover::Event_StartRoff( int clip ) {
 }
 
 int idMover::StartRoff( int clip, bool triggered ) {
-	const idThread *caller		   = idThread::CurrentThread( );
-	const bool		hall		   = spawnArgs.GetBool( "roff_hall" );
-	const bool		hall160		   = hall && spawnArgs.GetBool( "roff_hall160" );
-	const int		expectedFrames = hall ? ( hall160 ? 160 : 100 ) : ( clip == 0 ? 60 : 40 );
-	// A converted aircraft owns only its bound tracks. Keep the two older
-	// prop contracts strict even if an unrelated key happens to match a clip.
-	const bool flight = spawnArgs.GetBool( "roff_flight" );
+	const idThread *caller = idThread::CurrentThread( );
 	const bool arena  = gameLocal.isMultiplayer;
 	if ( !triggered &&
 		 ( !gameLocal.world || !caller || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
 		   ( arena &&
 			 ( GetGameTitle( ) != jkx::GAME_JK3 || !jkx::RoffMoverJK3MP( spawnArgs.GetBool( "scripted_mover" ),
 																		 spawnArgs.GetBool( "roff_named_mp" ) ) ) ) ||
-		   ( !arena && !spawnArgs.GetBool( "roff_mover" ) ) ) ) {
+		   ( !arena && ( !spawnArgs.GetBool( "roff_mover" ) || GetGameTitle( ) != gameLocal.CampaignTitle( ) ||
+						 ( spawnArgs.GetBool( "roff_hall_break" ) && IsHidden( ) ) ) ) ) ) {
 		return 0;
 	}
 	const idDict &data		= arena ? gameLocal.world->spawnArgs : spawnArgs;
 	const int	  frames	= data.GetInt( va( "roff_%d_frames", clip ) );
 	const int	  interval	= data.GetInt( va( "roff_%d_interval", clip ) );
 	const bool	  named		= data.GetString( va( "roff_%d_name", clip ) )[ 0 ] != '\0';
-	const bool	  validClip = flight ? clip >= 2 && frames <= 512
-									 : clip >= 0 && clip <= ( hall ? 0 : 1 ) &&
-										   ( !spawnArgs.GetBool( "roff_hall_break" ) || ( hall && !IsHidden( ) ) ) &&
-										   frames == ( spawnArgs.GetBool( "roff_hall_break" ) ? 60 : expectedFrames );
-	const bool campaignTrack = !arena && !flight && !hall && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
-							   GetGameTitle( ) == gameLocal.CampaignTitle( ) && spawnArgs.GetBool( "scripted_mover" ) &&
-							   spawnArgs.GetBool( "roff_named_sp" );
+	// Q3_Play selects the receiver's track by name. Its position in the
+	// local clip table carries no information about its length or purpose.
 	if ( clip < 0 || !jkx::RoffTrackValid( frames, interval, arena ) ||
-		 ( arena || campaignTrack ? !named : ( !validClip || interval != 50 ) ) ) {
+		 ( ( arena || spawnArgs.GetBool( "roff_named_sp" ) ) && !named ) ) {
 		gameLocal.Warning( "JKX_ROFF_INVALID on '%s' (clip %d)", GetName( ), clip );
 		return 0;
 	}
@@ -1934,8 +1922,13 @@ int idEntity::BeginRoff( int clip, int scope, const idAngles &angles ) {
 	if ( gameLocal.isMultiplayer ) {
 		spawnArgs.SetVector( "roff_initial_origin", GetPhysics( )->GetOrigin( ) );
 		spawnArgs.SetAngles( "roff_initial_angles", angles );
-	} else if ( !spawnArgs.GetBool( "roff_named_sp" ) ) {
+	} else if ( IsType( idMover::Type ) ) {
+		// Both SP versions of G_Roff leave linear travel enabled after the
+		// last sample. Actors use this same field for weapon fire instead.
 		spawnArgs.SetBool( "alt_fire", true );
+		if ( !( thinkFlags & TH_THINK ) ) {
+			spawnArgs.SetBool( "roff_owns_think", true );
+		}
 	}
 	spawnArgs.SetInt( "roff_token", token );
 	if ( !gameLocal.isMultiplayer || GetGameTitle( ) == jkx::GAME_JK3 ) {
@@ -1956,7 +1949,7 @@ int idEntity::BeginRoff( int clip, int scope, const idAngles &angles ) {
 	return token;
 }
 
-void idMover::Event_RoffStatus( int token ) {
+void idEntity::Event_RoffStatus( int token ) {
 	if ( token <= 0 || token != spawnArgs.GetInt( "roff_token" ) ) {
 		idThread::ReturnInt( -1 );
 	} else if ( spawnArgs.GetBool( "roff_active" ) ) {

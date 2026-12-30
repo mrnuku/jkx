@@ -593,6 +593,7 @@ public:
 protected:
 	int NamedRoffClip( const char *path ) const;
 	void Event_StartPropRoff( const char *path );
+	void Event_RoffStatus( int token );
 	int BeginRoff( int clip, int scope, const idAngles &angles );
 	void UpdateRoff( bool push = false );
 	void ThinkRoffProp( );

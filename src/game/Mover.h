@@ -205,7 +205,6 @@ private:
 	int StartRoff( int clip, bool triggered );
 	void Event_StartNamedRoff( const char *path );
 	void Event_StartRoff( int clip );
-	void Event_RoffStatus( int token );
 	void Event_MoveToTagParameter( int parameter, float seconds );
 	void					Event_MoveDir( float angle, float distance );
 	void					Event_MoveAccelerateTo( float speed, float time );
