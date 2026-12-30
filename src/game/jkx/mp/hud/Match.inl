@@ -197,6 +197,13 @@ static void DrawFollowMP( const idPlayer &view, idUserInterface &hud ) {
 }
 
 void jkxClassicMatchHud::DrawFreeSpectatorMP( ) {
+	const idPlayer *local = gameLocal.GetLocalPlayer( );
+	if ( !local || !local->spectating || local->spectator != local->entityNumber || jkx::SiegePanelActiveJK3MP( ) ||
+		 jkx::CurrentForceMenuMP( ) ||
+		 ( local->IsType( jkxMultiplayerPlayer::Type ) &&
+		   static_cast<const jkxMultiplayerPlayer *>( local )->scoreDisplay.visible ) ) {
+		return;
+	}
 	idUserInterface *doc = MatchPanelMP( "spectator" );
 	if ( !doc )
 		return;

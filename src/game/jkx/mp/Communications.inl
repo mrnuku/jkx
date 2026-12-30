@@ -5,6 +5,10 @@
 #include "../jk2mp/Orders.inl"
 #include "../jk3mp/hud/VoiceMenu.inl"
 
+bool jkx::SiegePanelActiveJK3MP( ) {
+	return ui_voiceMenu.GetBool( ) && siegeDocument && ( siegePicking || siegeRound );
+}
+
 static void RegisterCommunicationsMP( ) {
 	cmdSystem->AddCommand( "ui_quickBots", Cmd_QuickBotsMP, CMD_FL_GAME, "apply the host's blue and red bot slots" );
 	cmdSystem->AddCommand( "ui_addbot", Cmd_BotMenu_f, CMD_FL_GAME,

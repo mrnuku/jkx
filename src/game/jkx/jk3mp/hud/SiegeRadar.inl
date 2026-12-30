@@ -197,7 +197,7 @@ static float MissileRadarSizeJK3MP( idPlayer &view, const idVec3 &direction, flo
 	return 3.0f * alarm.sound;
 }
 
-static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
+static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top, bool covered ) {
 	const bool teams = gameLocal.IsTeamGame( );
 	if ( !cg_drawRadar.GetBool( ) || view.spectating || view.health <= 0 ||
 		 ( !teams && !view.GetVehicleController( ).GetVehicle( ) ) ) {
@@ -213,7 +213,8 @@ static float DrawSiegeRadarJK3MP( idPlayer &view, float scale, float top ) {
 	const idMat3	 axes		= idAngles( 0, view.viewAngles.yaw, 0 ).ToMat3( );
 	const idVec3	 origin		= jkx::OutcastActorOrigin( view );
 	const bool		 siege		= jkx::SiegeJK3MP( );
-	idUserInterface *doc		= jkx::StatusDocument( jkx::STATUS_RADAR );
+	// Impact and missile alerts still use the snapshot while scores cover the radar.
+	idUserInterface *doc		= covered ? nullptr : jkx::StatusDocument( jkx::STATUS_RADAR );
 	int				 contacts	= 0;
 	int				 mates		= 0;
 	const rvVehicle *ride		= view.GetVehicleController( ).GetVehicle( );

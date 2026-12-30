@@ -16,8 +16,10 @@ constexpr int ChatBreakMP( int start, int cursor, int space ) {
 	return space > start ? space : cursor;
 }
 
-constexpr float ChatTopJK3MP( bool board, int height, int lines ) {
-	return ( board ? 475.f : float( height ) ) - 13.f * lines;
+constexpr float ChatTopJK3MP( bool board, int height, int lines, float step = 13.f, float dialHeight = 0.f ) {
+	const float limit  = 480.f - dialHeight - 4.f;
+	const float bottom = dialHeight > 0 && height > limit ? limit : float( height );
+	return ( board ? 475.f : bottom ) - step * lines;
 }
 
 constexpr int VoteSecondsMP( int end, int now ) {

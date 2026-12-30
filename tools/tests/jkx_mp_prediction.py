@@ -724,6 +724,15 @@ def launch(args, role, options, commands):
     if args.kick and role != "server":
         settings.update(s_noSound=0, s_showStartSound=1)
     settings.update(options)
+    if role.startswith("client") and (getattr(args, "hud_only", False) or getattr(args, "foundations", None)):
+        # Leave room for connect under the engine's 64-command limit.
+        # Dedicated rules arrive from the server. These hidden clients use
+        # window dimensions and never enter a custom fullscreen mode.
+        for key in ("g_spawnInvulnerability", "si_gameType",
+                    "r_customWidth", "r_customHeight", "net_serverClientTimeout"):
+            settings.pop(key, None)
+        settings.update(r_renderApi="vulkan", r_hiddenWindow=1, win_viewlog=0, ui_retained=1,
+                        fs_screenshotPath="savepath", r_screenshotCopyClipboard=0)
     if role == "server":
         # The dedicated process has no renderer. Keep room for mode-specific rules.
         settings = {k: v for k, v in settings.items() if not k.startswith("r_")}
@@ -3997,6 +4006,10 @@ def foundations(args, jobs):
         for sample in (before, resumed):
             if not re.search(r"MP_LOCAL client=1 .*spectator=0 .*spectating=1", sample):
                 raise AssertionError("Observer did not retain the followed slot through restart")
+            if "JKX_MP_HUD local=1 view=0 " not in sample:
+                raise AssertionError("Observer HUD did not follow the viewed player")
+        if "JKX_MP_HUD local=1 view=1 " not in released:
+            raise AssertionError("Free camera retained the previous HUD owner")
         if "Game Map Restart (all instances)" not in authority.read_text(errors="replace"):
             raise AssertionError("Missing server restart")
         observer[0].wait(timeout=45)
@@ -5031,7 +5044,7 @@ def run(args):
             if args.hud:
                 prefix = f"mp-{args.hud}"
                 commands = ["set cg_hudStyle classic", "waitMsec 2000", "echo PREDICT_START",
-                            "waitMsec 8500", "say JKX", "waitMsec 600", f'screenshot "screenshots/{prefix}-hud.png"',
+                            "set d_predictionLog 1", "d_predictionLog", "waitMsec 8500", "say JKX", "waitMsec 600", f'screenshot "screenshots/{prefix}-hud.png"',
                             "testScoreboard 3000", "waitMsec 1200", f'screenshot "screenshots/{prefix}-board.png"',
                             "waitMsec 2300", "set ui_hudScale 1.25", "waitMsec 600", f'screenshot "screenshots/{prefix}-scale.png"',
                             "set ui_hudScale 1", "set cg_hudStyle stock", "waitMsec 700",
@@ -5186,8 +5199,12 @@ def run(args):
                     time.sleep(0.25)
                     data = log.read_text(errors="replace")
                 if args.hud_arena:
-                    if f"Map: {arena_name}\n" not in data or f"LightGrid setup for maps/{arena_name} used packed data" not in data:
+                    if f"Map: {arena_name}\n" not in data or (not args.hud_only and
+                            f"LightGrid setup for maps/{arena_name} used packed data" not in data):
                         raise AssertionError(f"Staged arena or grid not loaded: {log}")
+                    if args.hud_only and ("Renderer API: vulkan" not in data or
+                                          "RETAINED_GUI_LOADED guis/hud/status_" not in data):
+                        raise AssertionError(f"Missing Vulkan retained HUD: {log}")
                 check_hud(data, i-1, args.clients, args.hud)
             return
         if args.sentry:
@@ -6964,6 +6981,8 @@ if __name__ == "__main__":
     parser.add_argument("--compile", action="store_true")
     parser.add_argument("--hud-arena", help="Staged Classic HUD map, e.g. ffa_raven or jk3/ffa2")
     parser.add_argument("--hud", choices=("ffa","duel"))
+    parser.add_argument("--hud-only", action="store_true",
+                        help="Check hidden Vulkan HUD on a staged arena without qualifying packed lighting")
     parser.add_argument("--clients", type=int, choices=[1, 2, 3, 4], default=1)
     parser.add_argument("--x", type=int, required=True, help="Secondary display window X")
     for option in ("latency", "jitter", "drop"):
@@ -7111,6 +7130,8 @@ if __name__ == "__main__":
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.hud_only and not (args.hud and args.hud_arena):
+        parser.error("--hud-only requires --hud and --hud-arena")
     if args.siege_content and not (args.siege_starts or args.siege_objectives):
         parser.error("--siege-content requires --siege-starts or --siege-objectives")
     if args.g0 and not args.foundations:

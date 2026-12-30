@@ -9,6 +9,7 @@ void CancelCommunicationsMP( );
 void UpdateTeamOrdersMP( );
 void DrawCommunicationsMP( );
 bool OpenSiegeRoundJK3MP( const char *message );
+bool SiegePanelActiveJK3MP( );
 
 constexpr bool VoiceOutsideJK3MP( int x, int y ) {
 	return !MenuRect( x, y, 10, 100, 180, 260 );
