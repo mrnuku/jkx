@@ -700,6 +700,13 @@ class brushSiblingIndex_t {
 	idList<int>			  depth;
 	const siblingUV_t	 *uvModes = NULL;
 
+	struct support_t {
+		int brush, plane, next;
+	};
+
+	idList<support_t> supports;
+	idList<int>		  supportHead;
+
 public:
 	int Brush( int source ) const {
 		return ownerBrush[ source ];
@@ -746,6 +753,11 @@ public:
 		bspModel_t world;
 		if ( !bsp.ReadModel( 0, world ) )
 			return false;
+		supportHead.SetNum( sprites.Num( ) );
+		for ( int i = 0; i < supportHead.Num( ); ++i )
+			supportHead[ i ] = -1;
+		supports.SetNum( bsp.RecordCount( LUMP_BRUSH_SIDES ) );
+		int count = 0;
 		links.SetNum( next.Num( ) );
 		for ( int i = 0; i < links.Num( ); ++i )
 			links[ i ] = 0;
@@ -760,6 +772,10 @@ public:
 				bspBrushSide_t side;
 				if ( !bsp.ReadBrushSide( brush.firstSide + j, side ) )
 					return false;
+				if ( count >= supports.Num( ) || side.shader < 0 || side.shader >= supportHead.Num( ) )
+					return false;
+				supports[ count ]		   = { world.firstBrush + i, side.plane, supportHead[ side.shader ] };
+				supportHead[ side.shader ] = count++;
 				const int id = side.surface;
 				if ( id <= 0 || id < world.firstSurface || id >= world.firstSurface + world.surfaceCount ||
 					 ( *settings.nativeSurfaces )[ id ] )
@@ -783,6 +799,59 @@ public:
 					links[ id ] |= NONBLOCKING;
 			}
 		}
+		return true;
+	}
+
+	// Flat facets split out of compiled models can have identical vertex
+	// normals and ordinary world materials. A material match alone does not
+	// supply geometry. Require a plane intersecting the facet and a hull
+	// that does not separate it from that side.
+	bool CheckSupport( const bspView_t &bsp, const bspSurface_t &face, uint64_t &work, bool &supported ) const {
+		supported = true;
+		if ( face.vertexCount > MAX_BRUSH_UV_VERTICES || face.vertexCount < 3 )
+			return true;
+		idVec3 points[ MAX_BRUSH_UV_VERTICES ];
+		for ( int j = 0; j < face.vertexCount; ++j ) {
+			bspVertex_t v;
+			if ( !bsp.ReadVertex( face.firstVertex + j, v ) )
+				return false;
+			points[ j ].Set( v.xyz[ 0 ], v.xyz[ 1 ], v.xyz[ 2 ] );
+		}
+		for ( int at = supportHead[ face.shader ]; at >= 0; at = supports[ at ].next ) {
+			const support_t &candidate = supports[ at ];
+			bspPlane_t		 plane;
+			if ( !work || !bsp.ReadPlane( candidate.plane, plane ) )
+				return false;
+			--work;
+			const idVec3 normal( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
+			int			 j = 0;
+			for ( ; j < face.vertexCount; ++j ) {
+				if ( idMath::Fabs( points[ j ] * normal - plane.distance ) > 0.125f )
+					break;
+			}
+			if ( j < face.vertexCount )
+				continue;
+			bspBrush_t brush;
+			if ( !bsp.ReadBrush( candidate.brush, brush ) )
+				return false;
+			int k = 0;
+			for ( ; k < brush.sideCount; ++k ) {
+				bspBrushSide_t side;
+				if ( !work || !bsp.ReadBrushSide( brush.firstSide + k, side ) || !bsp.ReadPlane( side.plane, plane ) )
+					return false;
+				--work;
+				const idVec3 bound( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
+				for ( j = 0; j < face.vertexCount; ++j ) {
+					if ( points[ j ] * bound - plane.distance <= 0.125f )
+						break;
+				}
+				if ( j == face.vertexCount )
+					break;
+			}
+			if ( k == brush.sideCount )
+				return true;
+		}
+		supported = false;
 		return true;
 	}
 

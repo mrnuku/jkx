@@ -169,7 +169,10 @@ static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t
 				return false;
 			}
 			work -= cost;
-			if ( CompiledCurveCap( bsp, surface ) ) {
+			bool supported;
+			if ( !siblings.CheckSupport( bsp, surface, work, supported ) )
+				return false;
+			if ( !supported || CompiledCurveCap( bsp, surface ) ) {
 				skip[ i ] = false;
 				++selected;
 			}
@@ -202,7 +205,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SURFACES ) ) + 16 ) *
 					 ( 3 * sizeof( bool ) + 7 * sizeof( int ) + 2 * sizeof( unsigned char ) );
-		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( sizeof( int ) + sizeof( siblingUV_t ) );
+		extraHeld += ( uint64_t( bsp.RecordCount( LUMP_BRUSH_SIDES ) ) + 16 ) * 3 * sizeof( int );
+		extraHeld +=
+			( uint64_t( bsp.RecordCount( LUMP_SHADERS ) ) + 16 ) * ( 2 * sizeof( int ) + sizeof( siblingUV_t ) );
 	}
 	if ( extraHeld >= entitySettings.limits.memoryLimit ) {
 		common->Warning( "jkxQ3Convert: scene dependencies exhaust working memory" );
