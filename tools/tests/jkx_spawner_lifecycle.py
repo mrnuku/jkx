@@ -120,7 +120,8 @@ def main():
                 try:
                     native_run(CLIENT, RUNTIME, args.q4.resolve(strict=True), profile,
                                ROOT / ".tmp/jkx/runtime-cache", label,
-                               ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                               ["+set", "sys_allowMultipleInstances", "1", "+set", "win_allowMultipleInstances", "1",
+                                "+set", "in_mouse", "0", "+set", "in_joystick", "0",
                                 "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
                                 "+set", "r_windowHeight", "720", "+set", "r_screen", "1",
                                 "+exec", "configs/" + cfg.name], 240, render_api="vulkan", script_quits=True)

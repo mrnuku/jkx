@@ -115,6 +115,14 @@ scene import. Verify the second pass at the next managed refresh. Keep
 named doubles, Ragnos, scripted rocks and walkers distinct during IB5 and
 IB10. Do not assign an unrelated profile to make an entity count match.
 
+The managed Academy export produced 154 declarations in jk3_duelists.def,
+including ordinary Rosh, Tusken rifle and sniper, Noghri and the key-carrying
+mercenary. The version 30 scripted NPC comparison on T1 Surprise went
+from 33 unresolved to zero. T2 Rancor went from 39 to one NPC_Player
+(cinematic substitution, IB5). The IB3 validator flagged four invented
+aliases for anonymous Yavin1b cultists 165 through 168. Recheck all four
+after the version 31 export at IB10. These are structural checks only.
+
 IB3 implementation. Campaign version 31 preserves count and health on
 ordinary spawners and leaves anonymous Academy children unnamed. The
 activation name belongs to the gate. Only NPC_targetname supplies the
@@ -128,8 +136,16 @@ the original spawn ID after removal or replacement.
 
 The native logical pass now checks each spawner independently of helpers
 with the same BSP entity number. Run `tools/tests/jkx_map_logic.py` with
-the built validator for both titles. Check repeated blocked use and saved
-retries with `tools/tests/jkx_spawner_lifecycle.py` at the gameplay gate.
+the built validator for both titles. Both sets of 12 cases passed. The
+Release game module matched the staged DLL (SHA-256
+`80C1440819ED26541D13E1B18D6C23AFA7997E572EB755D834D5B87C77A416A7`).
+`tools/tests/jkx_spawner_lifecycle.py` passed twice on Pit in hidden Vulkan
+sessions with explicit JK2SP and JK3SP actors. Two negative-wait failures
+fired target3 twice and the final target once. Two retrying siblings survived
+save/load and received distinct regular and final death targets with the
+same authored alias. The exhausted gate disappeared after both admissions.
+Still check delayed reactivation and captured AFFECT after replacement
+alongside IB4 before closing IB3.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
