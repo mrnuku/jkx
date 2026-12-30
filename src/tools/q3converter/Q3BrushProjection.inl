@@ -926,11 +926,13 @@ public:
 				if ( !work || !bsp.ReadBrushSide( brush.firstSide + k, side ) || !bsp.ReadPlane( side.plane, plane ) )
 					return false;
 				--work;
-				if ( facet && side.plane == candidate.plane )
+				// A coplanar neighbour can touch the whole draw along one
+				// edge. Require interior overlap for orphan draws too.
+				if ( side.plane == candidate.plane )
 					continue;
 				const idVec3 bound( plane.normal[ 0 ], plane.normal[ 1 ], plane.normal[ 2 ] );
 				for ( j = 0; j < count; ++j ) {
-					if ( points[ j ] * bound - plane.distance <= ( facet ? -0.001f : 0.125f ) )
+					if ( points[ j ] * bound - plane.distance <= -0.001f )
 						break;
 				}
 				if ( j == count )
