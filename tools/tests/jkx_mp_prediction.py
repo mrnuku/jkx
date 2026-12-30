@@ -2754,18 +2754,19 @@ def saber_menu_actions(game):
         actions.extend([f'screenshot "screenshots/mp-saber-{kind}.png"', "waitMsec 500"])
 
     menu("open")
-    menu("right", "down", "down", "down", "right")
+    # Up and Down select within the focused hilt list. Tab leaves the list.
+    menu("right", "tab", "tab", "tab", "right")
     menu("cancel")
     menu("open")
     # Change both hilts and colors. Select the final hilt last so the new
     # scene records both pending colors before the screenshot.
-    menu("right", "down", "right", "down", "right", "down", "right", "down", "left",
-         "up", "up", "right")
+    menu("right", "tab", "down", "tab", "down", "tab", "right", "tab", "left",
+         "up", "up", "down")
     capture("dual")
-    menu("down", "down", "down", "enter")
+    menu("tab", "tab", "tab", "enter")
     menu("open")
     # Staff skips the second hilt and its color, but preserves that preference.
-    menu("right", "down", "down", "right", "up", "right")
+    menu("right", "tab", "tab", "right", "up", "down")
     capture("staff")
     menu("commit")
     menu("open")
