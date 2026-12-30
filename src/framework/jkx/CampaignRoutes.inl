@@ -123,6 +123,32 @@ bool idSessionLocal::HandleClassicControlsRoute( idUserInterface *gui, const cha
 	return false;
 }
 
+// The two SP difficulty pages edit defaults for the next campaign. Never
+// write into the active world's resolved settings, even from a paused game.
+static void Session_EncounterMenu( idUserInterface *gui, const idStr &route ) {
+	if ( route == "modifiers" ) {
+		gui->SetStateInt( "jk.density", idMath::ClampInt( 1, 4, cvarSystem->GetCVarInteger( "jkx_enemyDensity" ) ) );
+		gui->SetStateInt( "jk.variety", idMath::ClampInt( 0, 2, cvarSystem->GetCVarInteger( "jkx_enemyVariety" ) ) );
+		gui->SetStateInt( "jk.equipment",
+						  idMath::ClampInt( 0, 2, cvarSystem->GetCVarInteger( "jkx_enemyEquipment" ) ) );
+		gui->SetStateInt( "jk.seed", Max( 0, cvarSystem->GetCVarInteger( "jkx_encounterSeed" ) ) );
+		gui->SetStateBool( "jk.modifiers", true );
+	} else if ( gui->State( ).GetBool( "jk.modifiers" ) ) {
+		cvarSystem->SetCVarInteger( "jkx_enemyDensity",
+									idMath::ClampInt( 1, 4, gui->State( ).GetInt( "jk.density" ) ) );
+		cvarSystem->SetCVarInteger( "jkx_enemyVariety",
+									idMath::ClampInt( 0, 2, gui->State( ).GetInt( "jk.variety" ) ) );
+		cvarSystem->SetCVarInteger( "jkx_enemyEquipment",
+									idMath::ClampInt( 0, 2, gui->State( ).GetInt( "jk.equipment" ) ) );
+		cvarSystem->SetCVarInteger( "jkx_encounterSeed", Max( 0, gui->State( ).GetInt( "jk.seed" ) ) );
+		gui->SetStateBool( "jk.modifiers", false );
+	}
+	gui->StateChanged( common->GetPresentationTime( ) );
+	if ( route == "applyModifiers" ) {
+		gui->HandleNamedEvent( "jk-refocusModifiers" );
+	}
+}
+
 bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const char *request ) {
 	const bool campaign = !idStr::Icmp( request, "campaigns" );
 	const bool newGame	= !idStr::Icmp( request, "campaignNew" );
@@ -163,6 +189,11 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 		}
 		if ( menu ) {
 			const idStr route = gui->State( ).GetString( "jk.route" );
+			if ( !stage && !leaving && !gui->State( ).GetBool( "jk.home" ) &&
+				 ( route == "modifiers" || route == "applyModifiers" ) ) {
+				Session_EncounterMenu( gui, route );
+				return true;
+			}
 			const bool	leave = route == "exit";
 			const bool	titleHome =
 				!mapSpawned && guiRetainedTitle && guiRetainedTitle->State( ).GetBool( "jedi.active" );

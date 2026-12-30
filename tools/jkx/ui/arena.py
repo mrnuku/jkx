@@ -8,14 +8,12 @@ from build_retained_screens import (ASPECT_STATE, CANVAS_W, FULL, U, Document, a
                                     fit_narrow, font, group, keyword, label, length, number, path,
                                     picture, solid, text_times, typeface, variant_is, vector, walk_nodes)
 from academy import wide_frame
-from composition import extend
+from composition import extend, match_number_row, text_row
 from retained_create_server import (CAPTURE_TYPES, CREATE_TABS, FRAG_TYPES, MAP_ROWS, OPTIONS, ROW_PITCH,
                                     SETTINGS, VALUE_X, among, create_server_document, show_when)
-from retained_create_server import text_row as stock_text_row
 from retained_join_game import (DETAIL_SETTINGS, FAVORITE_KEYS, FILTER_ALL_TYPES, JOIN_ROWS, KEY_FAVORITES,
                                 KEY_SEARCH_HINT, _and, _eq, _ne, _not, _or, _s, _sel, join_game_document)
 from retained_mp_menus import CROSSHAIRS, dedupe_symbols, stack_row, welcome_document
-from retained_mp_menus import match_number_row as stock_number_row
 from retained_mp_page import DEEPER, multiplayer_document
 from retained_msgbox import message_box_document
 from retained_play import classic_play
@@ -23,24 +21,6 @@ from retained_saves import PLACEHOLDER
 from retained_touch_mp import touch_mp_welcome
 from scrollbar import classic_scrollbar
 from ticks import loading_bar
-
-
-def _field(builder, doc, *args, feedback=None, **kwargs):
-    # Classic fields use their own focus artwork instead of the Q4 wash.
-    first = len(doc.timelines.items)
-    row = builder(doc, *args, **kwargs)
-    if feedback is not None:
-        del doc.timelines.items[first:]
-        row["control"]["states"] = feedback
-    return row
-
-
-def text_row(doc, *args, **kwargs):
-    return _field(stock_text_row, doc, *args, **kwargs)
-
-
-def match_number_row(doc, *args, **kwargs):
-    return _field(stock_number_row, doc, *args, **kwargs)
 
 
 @contextmanager

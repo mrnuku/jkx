@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E6 implemented under JKX-R05. E7–E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E7 implemented under JKX-R05. E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -181,6 +181,22 @@ After restoring and exiting to Pit2, the new world retained 2×, original
 variety, heavy equipment and seed 10 despite changed defaults. The E5
 gear check also passed with campaign settings fixed before launch.
 E8 still covers authored encounters in both campaigns.
+
+### E7 campaign modifiers
+
+Both Classic SP difficulty pages open the same JKX RmlUi panel. Three
+dropdowns select density, variety and equipment. A whole-number field
+accepts seeds from 0 (automatic) to 2147483647. Back saves the defaults
+and returns focus to Campaign modifiers, preserving the selected rank.
+E6 captures the defaults when a new game actually starts. All 15 JKX
+language tables include the labels, limits and space advisory.
+
+`tools/tests/jkx_encounter_menu.py` opened both Hungarian new-game flows
+in the staged Vulkan client. Retained input selected Master, 2× density,
+Moderate variety, Heavy equipment and seed 42. The fixture checked all
+three popups, the four archived values, focus on return, skill 3 and
+handicap 50. It captured the rank page, dropdown, edited panel and return
+page at the final Vulkan drawable size. E8 owns in-map qualification.
 
 ### Encounter qualification
 

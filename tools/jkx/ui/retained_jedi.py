@@ -4,6 +4,7 @@
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, track, transform, typeface)
 from retained_join_game import _and, _eq, _not, _s, _sel
+from composition import match_number_row
 from scrollbar import classic_scrollbar
 import academy as academy_ui
 from slider import slider_part
@@ -32,6 +33,83 @@ def _logo_state(doc):
     doc.state["jk.logo"] = {"type": "string", "initial": ""}
     for axis in "XYZ":
         doc.state["jk.logo" + axis] = {"type": "number", "initial": 0}
+
+
+def _encounters(doc):
+    """Keep the rank selection while the modifier panel owns input."""
+    doc.state["jk.modifiers"] = {"type": "boolean", "initial": False}
+    doc.state["ui.numberDraftsPending"] = {"type": "boolean", "initial": False}
+    doc.actions["editSeed"] = {"operation": "ui.numberDrafts.focus", "arguments": {}}
+    doc.events["jk-refocusModifiers"] = [{"op": "if", "condition": _s("jk.academy"),
+                                          "then": [{"op": "focus", "control": "jk3-modifiers"}],
+                                          "else": [{"op": "focus", "control": "jk2-modifiers"}]}]
+    doc.events["jk-modifiers"] = [{"op": "setState", "values": {"jk.route": "modifiers"}},
+                                  {"op": "action", "action": "campaignMenu"}]
+    doc.events["jk-applyModifiers"] = [{
+        "op": "if", "condition": _s("ui.numberDraftsPending"),
+        "then": [{"op": "action", "action": "editSeed"}],
+        "else": [{"op": "setState", "values": {"jk.route": "applyModifiers"}},
+                 {"op": "action", "action": "campaignMenu"}]}]
+    for event in ("jkShow", "jkHide", "onDeactivate"):
+        doc.events[event].append({"op": "setState", "values": {"jk.modifiers": False}})
+
+    def caption(name, key, box, color, size=17, align="center"):
+        return label(name, f"#str_{key}", {**box, **typeface("profont", size, 27, color),
+                     "text-align": keyword(align), "pointer-events": keyword("none")})
+
+    def control(name, text):
+        return doc.states(name, {
+            mode: [(name + "-light", "opacity", number(int(hot))),
+                   (text["id"], "color", colour([1, 1, 1, 1] if hot else ink))]
+            for mode, hot in (("default", False), ("hover", True), ("focus", True),
+                              ("pressed", True), ("disabled", False))})
+
+    ink, gold = [.76, .86, 1, 1], [1, .74, .18, 1]
+    panel = "encounters-panel"
+    nodes = [academy_ui.highlight("encounters-band", absolute(left=0, top=20, width=660, height=42)),
+             caption("encounters-heading", 989983, absolute(left=0, top=27, width=660, height=30), gold, 22)]
+    for i, (field, keys) in enumerate((
+            ("density", (989988, 989997, 989998, 989999)),
+            ("variety", (989988, 989989, 989990)),
+            ("equipment", (989991, 989989, 989992)),
+            ("seed", ()))):
+        name, state = "encounters-" + field, "jk." + field
+        start = int(field == "density")
+        doc.state[state] = {"type": "number", "initial": start}
+        box = absolute(left=82, top=90 + i*50, width=495, height=30)
+        text = caption(name + "-caption", 989984+i, absolute(left=12, top=0, width=293, height=27), ink, 16, "left")
+        children = [academy_ui.highlight(name + "-light", {**FULL, "opacity": number(0)}), text]
+        if keys:
+            entries = [(f"#str_{key}", index) for index, key in enumerate(keys, start)]
+            choice = academy_ui.dropdown(doc, panel, name, name, entries, _s(state), children, caption)
+            row = group(name, box, children, control={**choice, "label": f"#str_{989984+i}",
+                                                      "states": control(name, text)})
+        else:
+            row = match_number_row(doc, name, "#str_989987", 495, 290, value=_s(state), action=name,
+                                   maximum=2147483647, message="#str_43104", row_h=30, feedback=control(name, text))
+            viewport, validation = row["children"][-2:]
+            viewport["children"].pop(0)
+            validation["properties"]["text"]["value"] = "#str_990000"
+            row["properties"] = box
+            row["children"] = [*children, viewport, validation]
+            row["control"]["maxBytes"] = 10
+        # A local draft lets the three selectors and the seed commit together.
+        doc.actions[name] = {"input": "number", "operation": "ui.state.set",
+                             "arguments": {"key": state, "value": {"input": "value"}}}
+        nodes.append(row)
+    nodes.append(caption("encounters-auto", 989996, absolute(left=80, top=290, width=480, height=27), ink, 15, "right"))
+    nodes.append(caption("encounters-hint", 989994, {**absolute(left=30, top=336, width=600, height=60),
+                         "white-space": keyword("normal")}, ink, 16))
+    back = caption("encounters-back-label", 989995, FULL, ink, 19)
+    nodes.append(group("encounters-back", absolute(left=210, top=411, width=240, height=30),
+                       [academy_ui.highlight("encounters-back-light", {**FULL, "opacity": number(0)}), back],
+                       control={"role": "button", "label": "#str_989995", "event": "jk-applyModifiers",
+                                "states": control("encounters-back", back)}))
+    frame = group(panel, {**absolute(top=130, width=660, height=460), "left": length(50, "%"),
+                          "margin-left": length(-330), "background-color": colour([.015, .034, .115, .99])}, nodes)
+    doc.bind("encounters.open", "encounters", "display", _sel(_s("jk.modifiers"), "block", "none"))
+    return group("encounters", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .68])},
+                 [frame], modal={"initialFocus": "encounters-density", "back": "jk-applyModifiers"})
 
 
 def new_game(doc):
@@ -313,18 +391,26 @@ def new_game(doc):
                             modal={"initialFocus": title + "-no", "back": "jk-stay"}))
         doc.bind(title + ".quit", title + "-quit", "display", _sel(leaving, "block", "none"))
 
+        art_count = len(nodes)
         for rank, y in enumerate((196, 243, 289, 335) if ja else (200, 240, 280, 320)):
             box = (225, y, 190, 40) if ja else (250, y, 250, 40)
             nodes.append(button("rank" + str(rank), f"#str_{989938 + rank}", box, title + "Rank" + str(rank), rank))
         nodes.extend(navigation(title, "new", show))
+        nodes.append(button("modifiers", "#str_989983", (160 if ja else 215, 384, 320, 27), "jk-modifiers"))
         nodes.append(button("back", "#str_230045", (59 if ja else 255, 444, 130, 24), "jk-home"))
         nodes.append(button("start", "#str_91208072" if ja else "#str_989943", (455 if ja else 435, 444, 130, 24), None))
+        # The retained runtime requires visible modals to form a single chain.
+        # Keep the title art behind the shared editor and hide the rank controls.
+        controls = group(title + "-rank-controls", {**FULL, "display": keyword("block")}, nodes[art_count:],
+                         modal={"initialFocus": title + "-rank1", "back": "jk-home"})
+        doc.bind(title + ".ranks", controls["id"], "display", _sel(_s("jk.modifiers"), "none", "block"))
         frame = group(title + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                                         "margin-left": length(-480), "overflow": keyword("hidden")}, nodes)
-        panels.append(group(title + "-new", {**FULL, "display": keyword("none"), **background}, [frame],
-                            modal={"initialFocus": title + "-rank1", "back": "jk-home"}))
+                                         "margin-left": length(-480), "overflow": keyword("hidden")},
+                      [*nodes[:art_count], controls])
+        panels.append(group(title + "-new", {**FULL, "display": keyword("none"), **background}, [frame]))
         doc.bind(title + ".visible", title + "-new", "display", _sel(show, "block", "none"))
     panels.extend(_creation(doc, rect, image, navigation))
+    panels.append(_encounters(doc))
     doc.bind("jk.opened", "jk-campaign", "display", _sel(opened, "block", "none"))
     return group("jk-campaign", {**FULL, "display": keyword("none")}, panels)
 
