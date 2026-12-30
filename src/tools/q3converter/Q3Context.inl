@@ -72,6 +72,7 @@ struct conversionContext_t {
 	idDict				 installedSounds;
 	idDict				 installedImages;
 	idDict				 skySources;
+	idDict					   skyReports;
 	idList<boundItem_t>	 items;
 	idDict				 animatedScenery;
 	int					 sceneryUses   = 0;

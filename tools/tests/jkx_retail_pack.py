@@ -1042,13 +1042,12 @@ def inspect_products(root, titles, install=False, *, mounted=False):
         check_install_paths(owners, titles)
         coverage = check_scenery_coverage(files, owners, titles)
         check_reflections(files, owners, titles)
-        if "jk3" in titles:
-            check_sky(files, owners)
         if "jk2" in titles:
             check_kejim_media(files, owners)
             with ZipFile(files["maps_jk2.pk4"]) as post:
                 check_masks(post, post.read("maps/jk2/kejim_post.map"))
         for title in titles:
+            check_sky(files, owners, title)
             check_audio_owners(files, owners, title)
             check_item_owners(files, owners, title)
             check_stage_images(files, owners, title)

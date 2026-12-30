@@ -711,6 +711,8 @@ static bool ExportExperimentalScenes( sceneStore_t &store, const char *title, co
 	return store.SelectScene( NULL );
 }
 
+#include "Q3SkyBank.inl"
+
 static bool PublishCampaign( publication_t &transaction, const char *title, const char *base, bool install ) {
 	productIndex_t		 index;
 	sceneStore_t		 store;
@@ -755,11 +757,12 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 			return false;
 		}
 		context.recipe		  = &context;
-		const bool exported	  = ( !install || ( CampaignLibrary( assets ).Export( assets, true ) &&
-												ExportInstalledEffects( base, assets ) ) ) &&
-								( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
-								jkxSetup::ExportCampaign( title, base, store ) &&
-								( !install || ExportExperimentalScenes( store, title, base ) );
+		const bool exported =
+			( !install || ( ExportInstalledSkies( assets, store ) && CampaignLibrary( assets ).Export( assets, true ) &&
+							ExportInstalledEffects( base, assets ) ) ) &&
+			( !context.recipeAcademy || ExportPunchImpacts( assets ) ) &&
+			jkxSetup::ExportCampaign( title, base, store ) &&
+			( !install || ExportExperimentalScenes( store, title, base ) );
 		store.CloseReuse( );
 		context.recipe		  = NULL;
 		context.media		  = NULL;
