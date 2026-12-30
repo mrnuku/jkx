@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0 and IB1 complete, IB2 and IB3 in qualification, IB4–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0, IB1 and IB3 complete, IB2 in qualification, IB4–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -44,7 +44,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB0 | Existing exports | Complete. Native logical validation established the two-title baseline and grouped findings by map, field, class and status. |
 | IB1 | IB0 | Complete. Route eligible exits and Academy mission confirmation through first-use preparation. Remove the Kejim Base milestone stop and fixed exit IDs. Verify cold and cached travel from Post to Base to Artus Mine and Yavin1 to Yavin1b to Academy1. Preserve destination policy, spawn targets, inventory and real failure handling. |
 | IB2 | IB0 | Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
-| IB3 | IB2 | Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
+| IB3 | IB2 | Complete. Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
 | IB4 | IB3 | Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
 | IB5 | IB4 | Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
 | IB6 | IB3, IB4 | Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
@@ -144,8 +144,11 @@ sessions with explicit JK2SP and JK3SP actors. Two negative-wait failures
 fired target3 twice and the final target once. Two retrying siblings survived
 save/load and received distinct regular and final death targets with the
 same authored alias. The exhausted gate disappeared after both admissions.
-Still check delayed reactivation and captured AFFECT after replacement
-alongside IB4 before closing IB3.
+Reactivating after 600 ms replaced the first deadline. The observed delay
+after the second use was 1.008 s for Outcast (integer seconds) and 1.504 s
+for Academy (fractional seconds). Both ignored the captured AFFECT after
+removal and delivered a fresh AFFECT to the replacement with the same alias.
+The automatic Jan and Rosh opening checks remain the IB1 evidence.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,

@@ -355,7 +355,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-[ICARUS bindings IB0–IB11](roadmap/jkx.md#icarus-binding-campaign) is open under JKX-R05 for JK2SP and JK3SP. IB0 established the logical baseline. IB1 passed both cold and cached travel chains. IB2 actor profiles and IB3 spawner identity and retries are in qualification.
+[ICARUS bindings IB0–IB11](roadmap/jkx.md#icarus-binding-campaign) is open under JKX-R05 for JK2SP and JK3SP. IB0 established the logical baseline. IB1 passed both cold and cached travel chains. IB2 actor profiles await the next packed refresh. IB3 passed both SP spawner checks. IB4 covers behavior slots.
 
 [Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) completed under JKX-R05. The [screen inventory](jkx-classic-screens.md) records 93 live entries and one separate host. [Qualification limits](roadmap/jkx.md#ui7-evidence-and-limits) cover physical input and unavailable services.
 

@@ -1,4 +1,4 @@
-"""Exercise saved NPC_Begin reservations and final-use targets on Pit's level floor."""
+"""Exercise saved NPC_Begin reservations, delayed use and AFFECT identity on Pit."""
 
 import argparse
 from pathlib import Path
@@ -11,6 +11,18 @@ from jkx_installed_gameplay import CLIENT, ROOT, RUNTIME, isolated_saves, native
 # Install the observation thread only after loading. The save must rely solely on
 # game event state for pending retries, with no test script preserving the actors.
 DRIVER = """scriptEvent entity jkxAffectReceiver(string target);
+scriptEvent entity jkxRouteAffect(string target, string source, entity keeper, string group);
+scriptEvent void jkxAffect(string target, string callback, string source);
+
+void staleWaveEffect(entity receiver) {
+    sys.println("IB_STALE_EFFECT " + receiver.getName());
+}
+
+void currentWaveEffect(entity receiver) {
+    receiver.setKey("ib_effect", "current");
+    sys.println("IB_CURRENT_EFFECT " + receiver.getKey("title"));
+}
+
 void inspectWave() {
     entity sibling;
     float deadline;
@@ -26,6 +38,20 @@ void inspectWave() {
                 sibling.getKey("source_targetname") + " " +
                 sibling.getKey("source_script_targetname") + " " +
                 sibling.getKey("source_death_target"));
+            // Both ParseAffect implementations route into the original sequencer.
+            // Preserve that route on this thread while the receiver disappears.
+            if (found == 0) {
+                if ($player1.jkxRouteAffect("ib_actor", "ib:101", $player1, "") != sibling) { return; }
+            } else {
+                $player1.jkxAffect("ib_actor", "staleWaveEffect", "ib:101");
+                sys.wait(0.1);
+                // A fresh FLUSH would cancel an earlier callback, so leave a
+                // scheduling window before checking that the new actor responds.
+                if ($player1.jkxRouteAffect("ib_actor", "ib:102", $player1, "") != sibling) { return; }
+                $player1.jkxAffect("ib_actor", "currentWaveEffect", "ib:102");
+                sys.wait(0.1);
+                if (sibling.getKey("ib_effect") != "current") { return; }
+            }
             found = found + 1;
             sibling.remove();
             sys.wait(0.1);
@@ -34,6 +60,27 @@ void inspectWave() {
     sys.wait(0.6);
     if (found == 2 && !$player1.jkxAffectReceiver("ib_actor") && !sys.getEntity("ib_wave")) {
         sys.println("IB_FINISHED");
+    }
+}
+
+void inspectDelay() {
+    entity gate = sys.getEntity("ib_delay");
+    float reactivatedAt;
+    if (!gate) { return; }
+    // NPC_Spawn replaces nextthink on reactivation. Measure in simulation
+    // seconds from the second use, independent of the host's rendering rate.
+    gate.activate($player1);
+    sys.wait(0.6);
+    if (gate.getFloatKey("spawn_count") != 2) { return; }
+    reactivatedAt = sys.getTime();
+    gate.activate($player1);
+    while (sys.getTime() < reactivatedAt + 2) {
+        if (!gate) { return; }
+        if (gate.getFloatKey("spawn_count") == 1) {
+            sys.println("IB_DELAY " + (sys.getTime() - reactivatedAt));
+            return;
+        }
+        sys.waitFrame();
     }
 }
 """
@@ -65,7 +112,10 @@ def commands(title, model, label):
         "trigger ib_wave", "wait 4", "trigger ib_wave", "waitMsec 600", *sample("pending", "ib_wave"),
         f"saveGame {label}", "wait 40", f"loadGame {label}", "wait 35", *sample("restored", "ib_wave"),
         f"testMission call inspectWave configs/{label}.script", "wait 6",
-        "setviewpos 232 -1080 264 180", "waitMsec 5000", *sample("released", "ib_wave"), "quit",
+        "setviewpos 232 -1080 264 180", "waitMsec 5000", *sample("released", "ib_wave"),
+        "setviewpos 312 -1080 264 0", "wait 8",
+        f'spawn combat_actor_spawner name ib_delay delay 1.5 wait "-1" {gate}', "wait 5",
+        "testMission call inspectDelay", "waitMsec 3200", *sample("delayed", "ib_delay"), "quit",
     ]
 
 
@@ -79,13 +129,14 @@ def verify(log, title):
         ("pending", "ib_wave", ["7", "7"], True),
         ("restored", "ib_wave", ["7", "7"], True),
         ("released", "ib_wave", ["7", "7"], False),
+        ("delayed", "ib_delay", ["6", "7"], True),
     ):
         section = text.partition(f"IB_BEGIN_{phase}")[2].partition(f"IB_END_{phase}")
         observed = re.findall(r'"counter_remaining"\s+"(\d+)"', section[0])
         present = bool(re.search(rf"^\s*\d+:.*\s{gate}\s*$", section[0], re.M))
         if not section[1] or observed != counters or present != live:
             raise RuntimeError(f"{phase}: failure/final counters {observed}, live gate {present}, see {log}")
-        if phase == "first" and not re.search(r'"spawn_count"\s+"1"', section[0]):
+        if phase in ("first", "delayed") and not re.search(r'"spawn_count"\s+"1"', section[0]):
             raise RuntimeError(f"Failed admission did not consume exactly one use in {log}")
         if phase in ("pending", "restored") and re.search(
                 r'"(?:source_targetname|spawn_actor_alias)"\s+"ib_(?:actor|trigger)"', section[0]):
@@ -94,7 +145,14 @@ def verify(log, title):
     expected = [f"{title} ib_actor ib_actor ib_final", f"{title} ib_actor ib_actor ib_regular"]
     if sorted(actors) != expected or "IB_WAITING" not in text or "IB_FINISHED" not in text:
         raise RuntimeError(f"Unexpected restored admissions {actors} in {log}")
-    print(f"{title} passed blocked failure, final use, saved retries and sibling aliases: {log}")
+    if "IB_STALE_EFFECT" in text or re.findall(r"IB_CURRENT_EFFECT (\w+)", text) != [title]:
+        raise RuntimeError(f"Stale AFFECT was delivered or fresh AFFECT failed in {log}")
+    # Outcast g_spawn reads F_INT. Academy SP_NPC_spawner reads the float.
+    delay = re.findall(r"IB_DELAY ([0-9.]+)", text)
+    expected_delay = 1.0 if title == "jk2" else 1.5
+    if len(delay) != 1 or abs(float(delay[0]) - expected_delay) > 0.2:
+        raise RuntimeError(f"Expected {expected_delay}s from reactivation, got {delay} in {log}")
+    print(f"{title} passed failure, final use, saved retries, AFFECT replacement and {delay[0]}s delay: {log}")
 
 
 def main():
