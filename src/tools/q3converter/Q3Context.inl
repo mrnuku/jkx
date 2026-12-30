@@ -99,6 +99,7 @@ struct conversionContext_t {
 	idStrList		   mods;
 	idStr			   sourceRoot;
 	idStr				 productDirectory;
+	bool					   captureLogic = false;
 
 	conversionContext_t( )										  = default;
 	conversionContext_t( const conversionContext_t & )			  = delete;

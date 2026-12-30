@@ -115,6 +115,48 @@ review. Unrelated setters such as `SET_COUNT` no longer enter these totals.
 The command fails on invalid inputs or report errors. Findings are data
 for review and comparison, not process failures.
 
+### Full campaign comparison
+
+Use the staged Release client with the maintained `staged_catalog()`
+context from `tools/tests/jkx_setup_recipes.py`. In an isolated hidden
+Vulkan worker with `jkx_worker 1`, run the following command once for
+each title. Wait for one publication to finish before starting the other.
+
+```text
+jkxQ3Convert --title jk2 pack-install "<Outcast GameData/base>" --logic-copy
+jkxQ3Convert --title jk3 pack-install "<Academy GameData/base>" --logic-copy
+```
+
+The optional flag writes the native scene store's maps, linked scripts,
+programs and declarations to `<profile>/jkx/products/logic/<title>`
+before writing the map and campaign PK4s. Supply a fresh capture directory
+for each title. Never use a partial capture from a failed publication.
+Both outputs share the same conversion. This checks packaging and binding
+preservation without a second full asset conversion. Individual standalone
+scene exports remain a separate check.
+
+```text
+python tools/jkx/mapvalidator.py --logic --jk2 "<Outcast GameData/base>" --jk3 "<Academy GameData/base>" --capture "<profile>/jkx/products/logic" --output .tmp/logic-loose
+python tools/jkx/mapvalidator.py --logic --jk2 "<Outcast GameData/base>" --jk3 "<Academy GameData/base>" --packs "<profile>/jkx/products" --output .tmp/logic-packed
+python tools/jkx/mapvalidator_compare.py --baseline .tmp/ib0-baseline --packs .tmp/logic-packed --loose .tmp/logic-loose --output .tmp/logic-comparison
+python tools/tests/jkx_mapvalidator_compare.py
+```
+
+Check the exact source identities in `summary.json` before accepting a
+loss. The comparison rejects missing maps, source BSP drift, lost linked
+scripts and unequal loose and packed findings. `findings.tsv` gives the
+review owner and check for each outstanding row. For an explained baseline
+change, pass `--exceptions <file.json>` with a list of objects containing
+the exact report `id`, `owner`, `reason` and `check`. Duplicate, unused
+and incomplete entries fail. An exception cannot waive a disagreement
+between loose and packed outputs.
+
+A receiver retained without a retail program needs matching source aliases,
+the original script name, an explicit PK3 miss and no generated program
+in the inventory before it counts as external. A programless authored
+receiver is excluded from executable callback coverage. Neither condition
+proves runtime activation.
+
 ## World surfaces
 
 Build the standalone native tool alongside the converter. The audit reads loose

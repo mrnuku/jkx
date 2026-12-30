@@ -713,6 +713,39 @@ static bool ExportExperimentalScenes( sceneStore_t &store, const char *title, co
 
 #include "Q3SkyBank.inl"
 
+// Snapshot the converter's uncompressed outputs before pack membership and
+// compression can hide a missing script or declaration. Never mount this tree.
+static bool CaptureCampaignLogic( sceneStore_t &store, const char *title ) {
+	const idStr	 root	   = idStr( "products/logic/" ) + title;
+	const idStr	 directory = fileSystem->RelativePathToOSPath( root, "fs_savepath" );
+	SDL_PathInfo info;
+	idStrList	 paths;
+	if ( SDL_GetPathInfo( directory, &info ) || !store.Paths( paths ) ) {
+		common->Warning( "jkxQ3Convert: logic capture requires a fresh directory: %s", directory.c_str( ) );
+		return false;
+	}
+	int			 files = 0;
+	idList<byte> bytes;
+	for ( int i = 0; i < paths.Num( ); ++i ) {
+		const idStr &path = paths[ i ];
+		if ( !( ( !path.Cmpn( "maps/", 5 ) &&
+				  ( idStr::CheckExtension( path, ".map" ) || idStr::CheckExtension( path, ".script" ) ) ) ||
+				( !path.Cmpn( "scripts/", 8 ) && idStr::CheckExtension( path, ".script" ) ) ||
+				( !path.Cmpn( "def/", 4 ) && idStr::CheckExtension( path, ".def" ) ) ) ) {
+			continue;
+		}
+		if ( !store.Fetch( path, bytes ) ||
+			 fileSystem->WriteFile( root + "/" + path, bytes.Num( ) ? static_cast<const void *>( bytes.Ptr( ) ) : "",
+									bytes.Num( ), "fs_savepath" ) != bytes.Num( ) ) {
+			common->Warning( "jkxQ3Convert: failed to capture %s", path.c_str( ) );
+			return false;
+		}
+		++files;
+	}
+	common->Printf( "jkxQ3Convert: captured %d loose logic files in %s\n", files, directory.c_str( ) );
+	return files > 0;
+}
+
 static bool PublishCampaign( publication_t &transaction, const char *title, const char *base, bool install ) {
 	productIndex_t		 index;
 	sceneStore_t		 store;
@@ -829,6 +862,9 @@ static bool PublishCampaign( publication_t &transaction, const char *title, cons
 		if ( install ) {
 			settings += va( "%s %d\n", map.id, HandlerVersion( map.options ) );
 		}
+	}
+	if ( context.captureLogic && !CaptureCampaignLogic( store, title ) ) {
+		return false;
 	}
 	if ( install && ( !store.Paths( paths, NULL, sceneStore_t::group_t::MAPS ) ||
 					  !StageOutputs( transaction, index, store, paths, idStr( "maps_" ) + title + ".pk4", title,

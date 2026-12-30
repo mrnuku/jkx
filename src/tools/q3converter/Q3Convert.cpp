@@ -19268,7 +19268,10 @@ static void DispatchConversion( const idCmdArgs &args ) {
 #ifdef JKX_SETUP
 		const bool install = !idStr::Cmp( args.Argv( first ), "pack-install" );
 		if ( install || !idStr::Cmp( args.Argv( first ), "pack-campaign" ) ) {
-			if ( args.Argc( ) != first + 2 || context.mods.Num( ) ||
+			context.captureLogic = install && args.Argc( ) == first + 3 &&
+								   !idStr::Cmp( args.Argv( first + 2 ), "--logic-copy" ) &&
+								   cvarSystem->GetCVarBool( "r_hiddenWindow" );
+			if ( args.Argc( ) != first + ( context.captureLogic ? 3 : 2 ) || context.mods.Num( ) ||
 				 !ExportScenePack( title, NULL, args.Argv( first + 1 ), true, install ) ) {
 				common->Warning( "jkxQ3Convert: %s failed for %s", args.Argv( first ), title );
 			}

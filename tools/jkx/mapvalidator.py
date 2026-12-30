@@ -197,9 +197,9 @@ STATUSES = "matched missing unresolved excluded builtin external unsupported".sp
 
 def logic_inputs(args, title, directory, stack):
     """Keep declarations and program names shared across this title's native audits."""
-    root = (args.packs or args.stage or STAGE).resolve()
+    root = ((args.capture / title) if args.capture else (args.packs or args.stage or STAGE)).resolve()
     base = root / "jkx.pk4"
-    if args.packs and not base.is_file():
+    if (args.packs or args.capture) and not base.is_file():
         base = STAGE / "jkx.pk4"
     paths = [base] if base.is_file() else []
     if args.packs:
@@ -350,6 +350,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=300, help="Seconds per native audit")
     parser.add_argument("--logic", action="store_true", help="Audit entity and script bindings instead of surfaces")
     inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--capture", type=Path, help="Title directories emitted by pack-install --logic-copy")
     inputs.add_argument("--stage", type=Path, help="Loose JKX directory for --logic (default .install/jkx)")
     inputs.add_argument("--packs", type=Path, help="Generated PK4 directory for --logic")
     parser.add_argument("--map-file", type=Path, help="Replay a single earlier map export")
@@ -365,10 +366,10 @@ def main():
     args = parser.parse_args()
     if args.logic and any((args.map_file, args.proc_file, args.proc_root, args.tree, args.tree_root, args.receipt)):
         parser.error("--logic cannot use surface replay options")
-    if (args.stage or args.packs) and not args.logic:
-        parser.error("--stage and --packs require --logic")
-    if args.logic and not (args.packs or args.stage or STAGE).is_dir():
-        parser.error("Provide an existing --stage or --packs directory")
+    if (args.stage or args.packs or args.capture) and not args.logic:
+        parser.error("--stage, --capture and --packs require --logic")
+    if args.logic and not (args.packs or args.capture or args.stage or STAGE).is_dir():
+        parser.error("Provide an existing --stage, --capture or --packs directory")
     args.proc_root = args.proc_root or STAGE / "maps"
     if args.tree_root and not args.tree_root.is_dir():
         parser.error("--tree-root requires an existing directory")

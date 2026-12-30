@@ -127,8 +127,8 @@ static void ConvertBspCommand( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert --title jk2|jk3 pack|loose <retail base directory>\n" );
 #ifdef JKX_SETUP
 		common->Printf( "jkxQ3Convert --title jk2|jk3 pack-campaign <retail base directory> (catalog worker)\n" );
-		common->Printf(
-			"jkxQ3Convert --title jk2|jk3 pack-install <retail base directory> (media and campaign worker)\n" );
+		common->Printf( "jkxQ3Convert --title jk2|jk3 pack-install <retail base directory> [--logic-copy] (media and "
+						"campaign worker)\n" );
 #endif
 		common->Printf( "jkxQ3Convert --title jk2|jk3 pack-scene <title/map> <retail base directory> (worker)\n" );
 		common->Printf(
