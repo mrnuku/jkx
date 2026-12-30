@@ -299,7 +299,20 @@ bool LoadExclusions( const char *path, bool hasSun, const bspView_t &bsp, idList
 
 // Detail solids need not split the area tree. Check the original leaf's
 // brush list and require strict interior containment, never mere contact.
-bool Buried( const bspView_t &bsp, const double *point, uint64_t &work ) {
+bool Buried( const bspView_t &bsp, const double *point, uint64_t &work, const coverageTriangle_t &triangle,
+			 bool &opposed ) {
+	double normal[ 3 ];
+	for ( int i = 0; i < 3; ++i ) {
+		const int	u = ( i + 1 ) % 3, v = ( i + 2 ) % 3;
+		const auto &p = triangle.points;
+		normal[ i ]	  = ( double( p[ 2 ][ u ] ) - p[ 0 ][ u ] ) * ( double( p[ 1 ][ v ] ) - p[ 0 ][ v ] ) -
+						( double( p[ 2 ][ v ] ) - p[ 0 ][ v ] ) * ( double( p[ 1 ][ u ] ) - p[ 0 ][ u ] );
+	}
+	opposed = false;
+	// At a BSP split, query the leaf immediately in front of the draw.
+	const double length = sqrt( normal[ 0 ] * normal[ 0 ] + normal[ 1 ] * normal[ 1 ] + normal[ 2 ] * normal[ 2 ] );
+	if ( !( length > 0 ) )
+		return false;
 	int index = 0;
 	while ( index >= 0 ) {
 		bspNode_t  node;
@@ -309,7 +322,7 @@ bool Buried( const bspView_t &bsp, const double *point, uint64_t &work ) {
 		--work;
 		double d = -plane.distance;
 		for ( int j = 0; j < 3; j++ )
-			d += point[ j ] * plane.normal[ j ];
+			d += ( point[ j ] + normal[ j ] * ( 0.001 / length ) ) * plane.normal[ j ];
 		index = node.children[ d < 0 ];
 	}
 	bspLeaf_t leaf;
@@ -327,6 +340,8 @@ bool Buried( const bspView_t &bsp, const double *point, uint64_t &work ) {
 			 brush.sideCount < 4 )
 			continue;
 		bool inside = true;
+		bool contact = false;
+		bool deep	 = true;
 		for ( int j = 0; j < brush.sideCount; j++ ) {
 			bspBrushSide_t side;
 			bspPlane_t	   plane;
@@ -336,13 +351,35 @@ bool Buried( const bspView_t &bsp, const double *point, uint64_t &work ) {
 			double d = -plane.distance;
 			for ( int k = 0; k < 3; k++ )
 				d += point[ k ] * plane.normal[ k ];
-			if ( d >= -0.125 ) {
+			// Facing into a flush opaque neighbour is different from lying
+			// inside it. Keep the finding and identify the blocking plane.
+			// Require clearance from all the remaining sides so that mere
+			// contact at a corner or along an edge cannot explain a gap.
+			if ( !contact && fabs( d ) <= 0.0005 ) {
+				bool   flush  = true;
+				double facing = 0;
+				for ( int k = 0; k < 3; ++k ) {
+					double offset = -plane.distance;
+					for ( int axis = 0; axis < 3; ++axis )
+						offset += double( triangle.points[ k ][ axis ] ) * plane.normal[ axis ];
+					flush &= fabs( offset ) <= 0.0005;
+					facing += normal[ k ] * plane.normal[ k ];
+				}
+				if ( flush && facing < 0 ) {
+					contact = true;
+					continue;
+				}
+			}
+			deep &= d < -0.125;
+			if ( d >= -0.0005 ) {
 				inside = false;
 				break;
 			}
 		}
-		if ( inside )
+		if ( inside && !contact && deep )
 			return true;
+		if ( inside && contact )
+			opposed = true;
 	}
 	return false;
 }
@@ -394,7 +431,8 @@ struct audit_t {
 				}
 				// Ignore rounding strips at snapped edges. Retain the area of
 				// the full uncovered union for every significant triangle.
-				if ( hit.missingArea < 1 || hit.radius < 0.125 || Buried( bsp, hit.point, work ) )
+				bool opposed;
+				if ( hit.missingArea < 1 || hit.radius < 0.125 || Buried( bsp, hit.point, work, triangle, opposed ) )
 					continue;
 				idVec3			 point = { float( hit.point[ 0 ] ), float( hit.point[ 1 ] ), float( hit.point[ 2 ] ) };
 				const mapOwner_t owner = owners.Resolve( i, point, triangle );
@@ -403,6 +441,10 @@ struct audit_t {
 										( shader.contents & raven::CONTENTS_WATER ) != 0, limits, work, neighbor,
 										compiled ? &areas : nullptr ) )
 					return false;
+				if ( opposed && neighbor.distance < 0 ) {
+					neighbor.kind	  = "opposing-solid";
+					neighbor.distance = 0;
+				}
 				const char *priority = hit.radius < 1 ? "narrow" : neighbor.distance >= 0 ? "nearby" : "inspect";
 				++findings;
 				if ( !strcmp( owner.candidate, "uncertain" ) )

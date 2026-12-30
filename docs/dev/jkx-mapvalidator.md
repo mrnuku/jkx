@@ -40,8 +40,18 @@ crossing means the segment from the sample to the area probe 0.125 units
 outward intersects the interior of a differently textured slope. For example,
 Duel2 surfaces 2756 and 2759 meet sloped panels about 0.059 units in front
 of both samples. Moving the probe inward globally would lose the known Yavin1b
-bridge and terrain gaps. Keep the samples and their full missing area. Distance is in game units, with −1 for no match. A
+bridge and terrain gaps. Keep the samples and their full missing area. Distance is in game units, with âˆ’1 for no match. A
 neighbor explains only a sample point and never changes measured coverage.
+
+An `opposing-solid` sample faces a flush, opaque retail brush. Mapvalidator
+looks just in front of the draw to choose the BSP leaf, then checks the
+original point against every brush plane. All three source vertices must
+lie on the opposing plane, and the sample must sit inside the other sides.
+The report retains the missing area and assigns the sample to nearby or
+narrow. For example, Duel Jedi coolant faces 527 and 531 meet the rock
+of brush 43. Artus Topside faces 189 and 192 sit beneath sloping caulk
+without a flush plane and still require inspection.
+
 For a welded corner, the validator can project the sample onto a directly
 linked side if two vertices support the plane, all three are within half a unit,
 the normals agree and the projected point is inside the brush. The projected
