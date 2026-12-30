@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI3 complete under JKX-R05. UI4–UI7 planned.** Bring Outcast up to the widescreen
+**UI0–UI4 complete under JKX-R05. UI5–UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -178,6 +178,37 @@ ring overflow warnings during menu entry, also present in UI2. Captured
 previews were intact. Inspect the skipped draws during transition checks.
 The retry runs exercised fresh level restarts under devmap. They do not
 qualify restoring a mid-level checkpoint or confirming a destructive save.
+
+### UI4 multiplayer hubs
+
+Both Classic MP homes use widescreen backgrounds and centered controls.
+Outcast Setup keeps the profile above its frame. Academy offers direct
+team color and move stance selection. The browser and host pages use
+dropdowns for modes and filters. Host and Quick Bots share a roster
+picker, with separate modal focus. Extended rosters above 64 keep cycling.
+Coming from a campaign, Advanced uses the displayed multiplayer mode
+without changing the live single-player setting. Welcome keeps the native
+join actions and substitutes Classic panels. Loading and connection art
+cover the viewport. Back and Cancel use the existing session abort path.
+
+Release qualification in the staged Vulkan runtime at 1280×720 used
+isolated profiles and English menus.
+
+- `tools/tests/jkx_ui_arena_cycle.py` captured eight Outcast and nine
+  Academy states. Both passed browser refresh, favorites, lookup, Host,
+  mode cancellation, Advanced, extended view, demo list and profile focus.
+  Academy also opened Solo and changed a custom character part.
+- `tools/tests/jkx_ui_arena_match.py` hosted Imperial Labs and Korriban
+  Tombs on a local dedicated server. Both clients selected Join Game,
+  loaded the title HUD, disconnected and cancelled an unanswered
+  connection. Both returns focused Play. No stock menu fallback occurred.
+- The retained gate passed 2,752 checks, including selection across
+  server reorder and the SP to MP host draft. Popup placement passed
+  29,324 checks, model scenes 51. Raven text, both Classic asset checks
+  and package checks (73 JKX and 161 upstream members) passed.
+- UI7 should exercise a live listen server started from Begin, password
+  rejection and retry, transfer interruption, team Welcome and touch
+  picker selection. The dedicated tests launched the server directly.
 
 ## Enhanced Encounters campaign
 

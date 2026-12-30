@@ -106,6 +106,7 @@ def routes():
         yield scope, "menu/" + name, key, SESSION + owner + ".inl", label
     for scope, name, key, owner, label in GAMEPLAY:
         yield scope, "hud/" + name, key, GAME + owner, label
+    yield "MP", "menu/mp_welcome", "jk.welcome", "game/MultiplayerGame.cpp", "Classic arena join and team selection"
     yield "SP", "hud/remastered_objectives", "datapad_page", "ui/jkx/Datapad.h", "Wristcomm → Classic datapad"
     yield "SP", "hud/subtitles", "tint0", "game/gamesys/Subtitles.inl", "Caption lines"
     yield "All", "loading/initialization", "step", "ui/RetainedUI.cpp", "Startup before title selection"

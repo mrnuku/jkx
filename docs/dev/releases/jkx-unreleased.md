@@ -11,6 +11,9 @@
 
 ## Classic multiplayer menus
 
+- Choose modes, server filters and bots directly from lists. Both games now show widescreen multiplayer menus and a Classic Welcome screen. You can cancel a connection and return to Play.
+- Outcast's profile controls stay visible over the menu background. Advanced server settings now work when you open Host after single-player.
+
 - In both games, the server browser now opens with Scan selected and Create Server starts on Mode. Academy also plays the browser entrance when motion is enabled.
 
 ## Enhanced encounters

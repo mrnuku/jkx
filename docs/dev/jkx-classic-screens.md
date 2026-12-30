@@ -58,6 +58,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 | JK3MP | Siege briefing | `hud/classic_briefing` | `mappic` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) |
 | JK3MP | Siege objectives | `hud/classic_objectives` | `objectives` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) |
 | JK3MP | Round result | `hud/classic_round` | `message` | [SiegeMenu](../../src/game/jkx/jk3mp/hud/SiegeMenu.inl) |
+| MP | Classic arena join and team selection | `menu/mp_welcome` † | `jk.welcome` | [MultiplayerGame](../../src/game/MultiplayerGame.cpp) |
 | SP | Wristcomm → Classic datapad | `hud/remastered_objectives` | `datapad_page` | [Datapad](../../src/ui/jkx/Datapad.h) |
 | SP | Caption lines | `hud/subtitles` | `tint0` | [Subtitles](../../src/game/gamesys/Subtitles.inl) |
 | All | Startup before title selection | `loading/initialization` | `step` | [RetainedUI](../../src/ui/RetainedUI.cpp) |
@@ -94,7 +95,5 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 These documents are present without a confirmed independent Classic screen in this inventory. Keep their reachability unverified until a session trace identifies the caller.
 
 - `hud/remastered_objectives_strogg`
-- `menu/mp_welcome`
 - `menu/settings/game`
 - `menu/touch/game`
-- `menu/touch/mp_welcome`
