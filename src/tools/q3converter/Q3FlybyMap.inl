@@ -16,9 +16,7 @@ static bool WriteFlyby( mapWriter_t &out, const mapSettings_t &settings, int i, 
 	const bool escort = kind == FLYBY_ESCORT;
 	out.Text( "{\n" );
 	if ( escort ) {
-		char index[ 16 ];
-		idStr::snPrintf( index, sizeof( index ), "%d", i );
-		TurretKey( out, settings, "classname", "", "_flight_", index );
+		out.Text( "\"classname\" \"func_mover\"\n\"scripted_mover\" \"1\"\n\"nopush\" \"1\"\n\"solid\" \"0\"\n" );
 	} else {
 		out.Text( "\"classname\" \"flyby\"\n" );
 	}
@@ -84,13 +82,14 @@ static bool WriteFlyby( mapWriter_t &out, const mapSettings_t &settings, int i, 
 		TurretKey( out, settings, "model", "models/", stem, ".lwo" );
 		TurretKey( out, settings, "def_flyby", "", stem, "_binding" );
 	}
-	for ( const flightBinding_t &flight : FLIGHT_BINDINGS ) {
-		if ( !escort && FlightReceiver( entities, i, settings.academyScene, kind, flight ) ) {
-			// A single Outcast receiver can own more than one ROFF slot.
-			char index[ 16 ];
-			idStr::snPrintf( index, sizeof( index ), "%d", i );
-			TurretKey( out, settings, "def_flight", "", "_flight_", index );
-			break;
+	if ( settings.directMotions ) {
+		for ( int j = 0; j < settings.directMotions->Num( ); ++j ) {
+			const mapDirectMotion_t &motion = ( *settings.directMotions )[ j ];
+			if ( motion.sourceEntity == i ) {
+				out.Text( "\"roff_flight\" \"1\"\n" );
+				WriteNamedRoffs( out, motion.tracks );
+				break;
+			}
 		}
 	}
 	const char *const bindings[][ 2 ] = {

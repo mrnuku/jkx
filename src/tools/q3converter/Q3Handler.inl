@@ -42,7 +42,7 @@ static const productHandler_t handlerVersions[] = { { "jpeg", 1, productFamily_t
 													{ "ui_data", 1, productFamily_t::GAMEPLAY },
 													{ "glyph_table", 1, productFamily_t::GAMEPLAY },
 													{ "effect_graph", 1, productFamily_t::GAMEPLAY },
-													{ "icarus", 5, productFamily_t::GAMEPLAY },
+													{ "icarus", 6, productFamily_t::GAMEPLAY },
 													{ "roff", 1, productFamily_t::GAMEPLAY },
 													{ "string_package", 1, productFamily_t::GAMEPLAY },
 													{ "string_table", 1, productFamily_t::GAMEPLAY },
@@ -89,8 +89,8 @@ static int HandlerVersion( const char *handler ) {
 }
 
 static const int commonBankVersion = 5;
-static const int mapBankVersion	   = 5;
-static const int campaignVersion   = 33;
+static const int mapBankVersion	   = 6;
+static const int campaignVersion   = 34;
 
 // Compare the export contract without retail files. Individual product
 // fingerprints still decide which volumes the worker must actually replace.

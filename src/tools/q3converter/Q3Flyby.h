@@ -208,19 +208,12 @@ inline flybyKind_t FlybyKind( const entityView_t &entities, int i, bool academy 
 		bool				  found;
 		float				  health = 0;
 		float				  flags	 = 0;
-		if ( alias && entities.Equal( *alias, "x_wing2" ) && entities.Scalar( i, "health", health, found ) &&
-			 health == 0 && entities.Scalar( i, "spawnflags", flags, found ) && flags == 0 ) {
+		if ( alias && alias->length > 0 && entities.Scalar( i, "health", health, found ) && health == 0 &&
+			 entities.Scalar( i, "spawnflags", flags, found ) && flags == 0 ) {
 			return FLYBY_ESCORT;
 		}
 	}
 	return academy && model && entities.Equal( *model, "models/map_objects/ships/tie_bomber.md3" ) ? FLYBY_BOMBER
 																								   : FLYBY_NONE;
-}
-
-inline bool FlightReceiver( const entityView_t &entities, int i, bool academy, flybyKind_t kind,
-							const flightBinding_t &flight ) {
-	const entityString_t *alias = entities.Find( i, "script_targetname" );
-	return alias && kind != FLYBY_NONE && academy == flight.academy && ( kind == FLYBY_BOMBER ) == flight.bomber &&
-		   ( kind == FLYBY_ESCORT ) == flight.escort && entities.Equal( *alias, flight.alias );
 }
 }

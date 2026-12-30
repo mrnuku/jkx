@@ -848,7 +848,7 @@ struct campaignRunners_t {
 	char					   railSounds[ 30 ][ 128 ] = { };
 	bool					   readRailSounds		   = false;
 	idList<flightClip_t>	   arenaRoffs;
-	idList<mapEffectMotion_t>	effectMotions;
+	idList<mapDirectMotion_t>	directMotions;
 	idList<icarusRoffRequest_t> motions;
 	idList<int>					entitySpawns;
 	idList<int>				   vehicleCallbacks;
@@ -1815,8 +1815,7 @@ struct destructionLinks_t {
 					 ( entities.Equal( *type, "target_scriptrunner" ) && !*entry->sourceScript ) ||
 					 ( entities.Equal( *type, "ref_tag" ) && ( !entry->referenceTag || !entry->cameraTag ) ) ||
 					 ( entities.Equal( *type, "fx_explosion_trail" ) &&
-					   ( !entry->walkwayTrail || !entry->walkwayTrailEffect ) ) ||
-					 ( entry->scriptedMover && !entry->scriptedRoffs.Num( ) ) ) {
+					   ( !entry->walkwayTrail || !entry->walkwayTrailEffect ) ) ) {
 					common->Warning( "jkxQ3Convert: source runner %d missing receiver %d '%s'", targets.GetInt( alias ),
 									 i, alias );
 					return false;
@@ -3683,8 +3682,7 @@ static void ReadCampaignCrystalCutter( const campaignEntity_t &input, mapScriptR
 	++usableCount;
 }
 
-static void ReadCampaignCarriedCrystal( const campaignEntity_t &input, mapScriptRunner_t &runner,
-										idList<unsigned char> &bytes ) {
+static void ReadCampaignCarriedCrystal( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
 	bool				  found;
 	const entityString_t *model		  = input.entities.Find( input.index, "model" );
 	const entityString_t *angle		  = input.entities.Find( input.index, "angle" );
@@ -3696,24 +3694,6 @@ static void ReadCampaignCarriedCrystal( const campaignEntity_t &input, mapScript
 		 !input.entities.Vector( input.index, "maxs", runner.scriptedModelBounds[ 1 ], found ) || !found ) {
 		common->Warning( "jkxQ3Convert: deferred cinematic crystal %d (missing asset or unexpected fields)",
 						 input.index );
-		return;
-	}
-	const char *const	 paths[]	   = { "scripts/roff/cinematic3_crystal_rotate.rof",
-										   "scripts/roff/cinematic3_crystal_lower.rof" };
-	const int			 frameCounts[] = { 60, 40 };
-	campaignRunContext_t context	   = { input.assets, input.work };
-	for ( int clipIndex = 0; clipIndex < 2; ++clipIndex ) {
-		roffClip_t clip;
-		if ( !LoadCampaignIcarusRun( paths[ clipIndex ], bytes, 20 + ROFF_FRAME_LIMIT * 32 + ROFF_NOTE_BYTES,
-									 &context ) ||
-			 !ReadRoffClip( bytes.Ptr( ), bytes.Num( ), clip ) || clip.frameCount != frameCounts[ clipIndex ] ||
-			 clip.milliseconds != 50 ) {
-			common->Warning( "jkxQ3Convert: deferred cinematic crystal ROFF '%s'", paths[ clipIndex ] );
-			break;
-		}
-		runner.scriptedRoffs.Append( clip );
-	}
-	if ( runner.scriptedRoffs.Num( ) != 2 ) {
 		return;
 	}
 	runner.scriptedMover	   = true;
@@ -4404,13 +4384,13 @@ struct campaignReader_t {
 	campaignStep_t ReadRelay( );
 	campaignStep_t ReadBrushSurfaces( const bspModel_t &model, long modelIndex, bool activationOnlyBreakable,
 									  bool comboSwitch, const char *comboColor );
-	campaignStep_t ReadBrushMovers( const bspModel_t &model, long modelIndex, bool walkwayHall2b, bool towerMover,
-									bool towerPedestal, int sourceCrusherFlag );
+	campaignStep_t ReadBrushMovers( const bspModel_t &model, long modelIndex, bool towerMover, bool towerPedestal,
+									int sourceCrusherFlag );
 	campaignStep_t ReadBrushSwitches( const bspModel_t &model, long modelIndex, bool securityToggleSwitch,
 									  bool securityMonitor, const char *monitorTarget, bool mouseSwitch,
 									  bool generatorSwitch );
 	campaignStep_t ReadBrushHologram( const bspModel_t &model, bool hologramIdle, bool hologramBack );
-	campaignStep_t ReadBrushRoffs( const bspModel_t &model, long modelIndex );
+
 	campaignStep_t ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex );
 	campaignStep_t ReadBrush( );
 	campaignStep_t OpenCallback( idStr &path, icarusView_t &script, bool difficultyRunner, int &deferredCallback );
@@ -4934,7 +4914,7 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 		return STEP_DONE;
 	}
 	if ( carriedCrystal && idStr::Icmp( runner.scriptTargetName, "cinematic3_crystal" ) == 0 ) {
-		ReadCampaignCarriedCrystal( input, runner, scene.bytes );
+		ReadCampaignCarriedCrystal( input, runner );
 		return STEP_DONE;
 	}
 	if ( crystalPod ) {
@@ -5205,8 +5185,8 @@ campaignStep_t campaignReader_t::ReadBrushSurfaces( const bspModel_t &model, lon
 	return STEP_NEXT;
 }
 
-campaignStep_t campaignReader_t::ReadBrushMovers( const bspModel_t &model, long modelIndex, bool walkwayHall2b,
-												  bool towerMover, bool towerPedestal, int sourceCrusherFlag ) {
+campaignStep_t campaignReader_t::ReadBrushMovers( const bspModel_t &model, long modelIndex, bool towerMover,
+												  bool towerPedestal, int sourceCrusherFlag ) {
 	if ( examinerMover ) {
 		const entityString_t *model2 = scene.entities.Find( index, "model2" );
 		bspBrush_t			  brush;
@@ -5225,32 +5205,6 @@ campaignStep_t campaignReader_t::ReadBrushMovers( const bspModel_t &model, long 
 			runner.placedScale[ axis ] = 1;
 		}
 		runner.scriptedMover = true;
-		scene.runners.entries.Append( runner );
-		++scene.usableCount;
-		return STEP_DONE;
-	}
-	if ( walkwayHall2b ) {
-		bspBrush_t			 brush;
-		bspShader_t			 shader;
-		campaignRunContext_t context = { scene.assets, scene.work };
-		roffClip_t			 clip;
-		if ( flags != 1 || scene.entities.Entity( index )->pairCount != 6 ||
-			 strcmp( runner.targetName, "hall2b" ) != 0 || strcmp( runner.scriptTargetName, "hall2b" ) != 0 ||
-			 !hasRunnerOrigin || modelIndex != 412 || model.firstSurface != 14964 || model.surfaceCount != 4 ||
-			 model.firstBrush != 6697 || model.brushCount != 1 || !scene.bsp.ReadBrush( model.firstBrush, brush ) ||
-			 brush.sideCount != 12 || !scene.bsp.ReadShader( brush.shader, shader ) ||
-			 strcmp( shader.name, "textures/impdetention/black_panel" ) != 0 ||
-			 shader.contents != ( raven::CONTENTS_SOLID | raven::CONTENTS_OPAQUE ) ||
-			 !LoadCampaignIcarusRun( "scripts/kejim_post/roff/tom_hall2b.rof", scene.bytes,
-									 20 + 60 * 32 + ROFF_NOTE_BYTES, &context ) ||
-			 !ReadRoffClip( scene.bytes.Ptr( ), scene.bytes.Num( ), clip ) || clip.frameCount != 60 ||
-			 clip.milliseconds != 50 ) {
-			common->Warning( "jkxQ3Convert: invalid Post hall2b mover, collision or ROFF" );
-			return STEP_ERROR;
-		}
-		runner.scriptedMover	= true;
-		runner.walkwayRoffBreak = true;
-		runner.scriptedRoffs.Append( clip );
 		scene.runners.entries.Append( runner );
 		++scene.usableCount;
 		return STEP_DONE;
@@ -5406,31 +5360,6 @@ campaignStep_t campaignReader_t::ReadBrushHologram( const bspModel_t &model, boo
 	return STEP_DONE;
 }
 
-campaignStep_t campaignReader_t::ReadBrushRoffs( const bspModel_t &model, long modelIndex ) {
-	for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
-		if ( index != binding.sourceEntity || strcmp( runner.scriptTargetName, binding.alias ) != 0 ) {
-			continue;
-		}
-		campaignRunContext_t context = { scene.assets, scene.work };
-		roffClip_t			 clip;
-		if ( classname == NULL || !scene.entities.Equal( *classname, "func_static" ) || flags != 0 ||
-			 scene.entities.Entity( index )->pairCount != 4 || runner.targetName[ 0 ] != '\0' ||
-			 modelIndex != binding.model || model.brushCount != binding.brushCount ||
-			 ( binding.frameCount == 160 && !scene.firstWalkwayPost ) || model.surfaceCount != binding.surfaceCount ||
-			 !hasRunnerOrigin ||
-			 !LoadCampaignIcarusRun( binding.archiveMember, scene.bytes, 20 + ROFF_FRAME_LIMIT * 32 + ROFF_NOTE_BYTES,
-									 &context ) ||
-			 !ReadRoffClip( scene.bytes.Ptr( ), scene.bytes.Num( ), clip ) || clip.frameCount != binding.frameCount ||
-			 clip.milliseconds != 50 ) {
-			common->Warning( "jkxQ3Convert: invalid Post hallway mover %d or ROFF '%s'", index, binding.archiveMember );
-			return STEP_ERROR;
-		}
-		runner.scriptedRoffs.Append( clip );
-		break;
-	}
-	return STEP_NEXT;
-}
-
 campaignStep_t campaignReader_t::ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex ) {
 	bool found;
 	runner.doorSpeed		   = 400;
@@ -5537,8 +5466,6 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 	}
 	// SP_func_breakable leaves INVINCIBLE brushes usable but never enables damage.
 	const bool activationOnlyBreakable = breakable && ( int( flags ) & 1 );
-	const bool walkwayHall2b		   = activationOnlyBreakable && hasRunnerOrigin &&
-										 !idStr::Icmp( runner.scriptTargetName, "hall2b" ) && scene.firstWalkwayPost;
 
 	const bool thinBreakable  = breakable && ( int( flags ) & thinBreakableFlag ) != 0;
 	const int  breakableFlags = 1 | 32 | thinBreakableFlag | saberOnlyBreakableFlag | noExplosionBreakableFlag;
@@ -5573,7 +5500,7 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 					   : towerMover ? sourceCrusherFlag
 									: usableFlags ) ) ) != 0 ||
 		 ( !door && !usable && !staticUse && !wall && callback[ 0 ] != '\0' ) ||
-		 ( !scriptedMover && !hologram && !walkwayHall2b && !staticUse && !wall &&
+		 ( !scriptedMover && !hologram && !( activationOnlyBreakable && scriptTarget[ 0 ] ) && !staticUse && !wall &&
 		   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
 		 ( !breakable && !usable && !staticUse && !wall && scene.entities.Find( index, "health" ) != NULL ) ||
 		 !RunnerText( scene.entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ) {
@@ -5606,7 +5533,7 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 	}
 	{
 		const campaignStep_t result =
-			ReadBrushMovers( model, modelIndex, walkwayHall2b, towerMover, towerPedestal, sourceCrusherFlag );
+			ReadBrushMovers( model, modelIndex, towerMover, towerPedestal, sourceCrusherFlag );
 		if ( result != STEP_NEXT ) {
 			return result;
 		}
@@ -5620,12 +5547,6 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 	}
 	if ( hologram ) {
 		return ReadBrushHologram( model, hologramIdle, hologramBack );
-	}
-	if ( scriptedMover ) {
-		const campaignStep_t result = ReadBrushRoffs( model, modelIndex );
-		if ( result != STEP_NEXT ) {
-			return result;
-		}
 	}
 	runner.scriptedMover	  = scriptedMover;
 	runner.collisionOnlyMover = radarDishClip;
@@ -5885,6 +5806,11 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 	if ( step != STEP_NEXT ) {
 		scene.runners.motions.SetNum( firstMotion );
 		return step;
+	}
+	for ( int i = firstMotion; i < scene.runners.motions.Num( ); ++i ) {
+		if ( !scene.runners.motions[ i ].receiver[ 0 ] ) {
+			scene.runners.motions[ i ].ownerEntity = index;
+		}
 	}
 	mapScriptRunner_t skip = { };
 	idFile_Memory	  skipTranslated;
@@ -6601,6 +6527,11 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 						 result.reason ? ": " : "", result.reason ? result.reason : "" );
 		return false;
 	}
+	for ( int i = firstMotion; i < campaign.motions.Num( ); ++i ) {
+		if ( !campaign.motions[ i ].receiver[ 0 ] ) {
+			campaign.motions[ i ].ownerEntity = runner.sourceEntity;
+		}
+	}
 	const int length = translated.Length( );
 	if ( length > RUNNER_SCRIPT_LIMIT - campaign.script.Length( ) ||
 		 campaign.script.Write( translated.GetDataPtr( ), length ) != length ) {
@@ -6708,18 +6639,11 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 			}
 			--work;
 			const bool actor		= candidate.actorSpawnDef[ 0 ] || candidate.actorKind != MAP_ACTOR_NONE;
-			if ( own ) {
-				if ( actor ) {
-					for ( int k = 0; k < candidate.actorBehaviors.Num( ); ++k ) {
-						if ( !idStr::Icmp( candidate.actorBehaviors[ k ].function, request.ownerFunction ) ) {
-							if ( candidate.scriptedRoffs.Num( ) ) {
-								common->Warning( "jkxQ3Convert: conflicting motion tracks on actor %d",
-												 candidate.sourceEntity );
-								return false;
-							}
-							owners.Append( &candidate.namedRoffs );
-							break;
-						}
+			if ( own && actor ) {
+				for ( int k = 0; k < candidate.actorBehaviors.Num( ); ++k ) {
+					if ( !idStr::Icmp( candidate.actorBehaviors[ k ].function, request.ownerFunction ) ) {
+						owners.Append( &candidate.namedRoffs );
+						break;
 					}
 				}
 				continue;
@@ -6727,28 +6651,35 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 			const bool animatedProp = candidate.placedScenery && candidate.modelFrames;
 			const bool staticBrush	= candidate.staticBrush && candidate.worldBrush;
 			if ( !actor && !animatedProp && !staticBrush && !candidate.scriptedMover && !candidate.campaignBrush &&
-				 idStr::Icmp( candidate.sourceModelClass, "misc_model_breakable" ) ) {
+				 !candidate.breakable && idStr::Icmp( candidate.sourceModelClass, "misc_model_breakable" ) ) {
 				continue;
 			}
 			// NPC_targetname belongs to the spawned actor. The spawner has
 			// its own targetname and must never become the moving receiver.
 			const entityString_t *alias = entities.Find( candidate.sourceEntity, "script_targetname" );
-			if ( actor ? !idStr::Icmp( candidate.scriptTargetName, request.receiver )
-					   : alias && entities.Equal( *alias, request.receiver ) ) {
-				if ( tracks || candidate.scriptedRoffs.Num( ) ) {
+			if ( own	 ? candidate.sourceEntity == request.ownerEntity
+				 : actor ? !idStr::Icmp( candidate.scriptTargetName, request.receiver )
+						 : alias && entities.Equal( *alias, request.receiver ) ) {
+				if ( tracks ) {
 					common->Warning( "jkxQ3Convert: ambiguous ROFF receiver '%s'", request.receiver );
 					return false;
 				}
 				// A func_static may have a separate model2 attached to the
 				// brush. PLAY_ROFF still drives the brush entity itself.
-				if ( staticBrush ) {
+				if ( candidate.breakable && !candidate.breakableHealth && !candidate.breakableHeavy ) {
+					// An invincible moving breakable can still be removed by USE
+					// once its motion task finishes. Keep the authored pivot.
+					candidate.inactive		   = false;
+					candidate.walkwayRoffBreak = true;
+					candidate.scriptedMover	   = true;
+				} else if ( staticBrush ) {
 					candidate.scriptedMover = true;
 				}
 				tracks = &candidate.namedRoffs;
 			}
 		}
-		// fx_runner is emitted from the world entities rather than the
-		// script runner list. Bind the track to that same native entity.
+		// Effects and flybys are written directly from the BSP. Keep the
+		// tracks on that receiver even for ships sharing the same model.
 		if ( !own && !tracks ) {
 			for ( int j = 1; j < entities.Count( ); ++j ) {
 				const uint64_t cost = 2 * uint64_t( entities.Entity( j )->pairCount ) + 1;
@@ -6758,7 +6689,9 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 				work -= cost;
 				const entityString_t *type	= entities.Find( j, "classname" );
 				const entityString_t *alias = entities.Find( j, "script_targetname" );
-				if ( !type || !entities.Equal( *type, "fx_runner" ) || !alias ||
+				if ( !type || !alias ||
+					 ( !entities.Equal( *type, "fx_runner" ) &&
+					   FlybyKind( entities, j, outputNamespace.academy ) == FLYBY_NONE ) ||
 					 !entities.Equal( *alias, request.receiver ) ) {
 					continue;
 				}
@@ -6766,15 +6699,15 @@ static bool BindCampaignMotions( const bspView_t &bsp, assetSet_t &assets, campa
 					common->Warning( "jkxQ3Convert: ambiguous ROFF receiver '%s'", request.receiver );
 					return false;
 				}
-				for ( int k = 0; k < campaign.effectMotions.Num( ); ++k ) {
-					mapEffectMotion_t &motion = campaign.effectMotions[ k ];
+				for ( int k = 0; k < campaign.directMotions.Num( ); ++k ) {
+					mapDirectMotion_t &motion = campaign.directMotions[ k ];
 					if ( motion.sourceEntity == j ) {
 						tracks = &motion.tracks;
 						break;
 					}
 				}
 				if ( !tracks ) {
-					mapEffectMotion_t &motion = campaign.effectMotions.Alloc( );
+					mapDirectMotion_t &motion = campaign.directMotions.Alloc( );
 					motion.sourceEntity		  = j;
 					tracks					  = &motion.tracks;
 				}

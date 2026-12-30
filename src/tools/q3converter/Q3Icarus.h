@@ -177,7 +177,9 @@ typedef bool ( *icarusRunLoad_t )( const char *path, idList<unsigned char> &byte
 struct icarusRoffRequest_t {
 	char receiver[ 128 ];
 	char path[ 128 ];
-	// No AFFECT means the calling actor owns the track. Filled at link time.
+	// Without AFFECT the script owner plays the track. Shared actor
+	// callbacks bind by function, direct scene callbacks by BSP entity.
+	int	 ownerEntity = -1;
 	char ownerFunction[ 128 ];
 };
 

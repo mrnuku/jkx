@@ -314,7 +314,7 @@ struct mapScriptRunner_t {
 	bool				 moverUseCallback;
 	int					 numericParmCount;
 	int					  numericParms[ 4 ];
-	idList<roffClip_t> scriptedRoffs;
+
 	idList<flightClip_t>  namedRoffs;
 	bool				  visualMover;
 	bool				  collisionOnlyMover;
@@ -455,7 +455,7 @@ enum weatherBinding_t {
 	WEATHER_BINDINGS
 };
 
-struct mapEffectMotion_t {
+struct mapDirectMotion_t {
 	int					 sourceEntity;
 	idList<flightClip_t> tracks;
 };
@@ -523,7 +523,7 @@ struct mapSettings_t {
 	bool					  bakeOnlyPoints	 = false;
 	bool					  groupPoints		 = false;
 	const idList<flightClip_t> *arenaRoffs			 = NULL;
-	const idList<mapEffectMotion_t> *effectMotions		  = NULL;
+	const idList<mapDirectMotion_t> *directMotions		  = NULL;
 	const idDict			   *behaviorPrograms	 = NULL;
 	const idList<int>				*requiredSpeakers	  = NULL;
 	const idList<int>				*entitySpawns		  = NULL;

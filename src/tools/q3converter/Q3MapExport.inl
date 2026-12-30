@@ -376,7 +376,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.jk2PlayerDefinition = campaign->playerDefinition;
 		settings.jk2Campaign		 = !settings.academyScene && !settings.multiplayerArena;
 		settings.arenaRoffs			 = &campaign->arenaRoffs;
-		settings.effectMotions		 = &campaign->effectMotions;
+		settings.directMotions		 = &campaign->directMotions;
 		settings.behaviorPrograms	 = &campaign->behaviorPrograms;
 		settings.requiredSpeakers	 = &campaign->requiredSpeakers;
 		settings.entitySpawns		 = &campaign->entitySpawns;

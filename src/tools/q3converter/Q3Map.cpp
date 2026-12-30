@@ -347,23 +347,6 @@ static void WriteNamedRoffs( mapWriter_t &out, const mapScriptRunner_t &runner )
 	WriteNamedRoffs( out, runner.namedRoffs );
 }
 
-static void WriteMoverRoffs( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	if ( runner.scriptedRoffs.Num( ) == 0 ) {
-		return;
-	}
-	if ( runner.scriptedRoffs.Num( ) == 1 ) {
-		out.Text( "\"roff_hall\" \"1\"\n" );
-		if ( runner.scriptedRoffs[ 0 ].frameCount == 160 ) {
-			out.Text( "\"roff_hall160\" \"1\"\n" );
-		}
-	}
-	out.Text( "\"roff_mover\" \"1\"\n" );
-	for ( int clipIndex = 0; clipIndex < runner.scriptedRoffs.Num( ); ++clipIndex ) {
-		const roffClip_t &clip = runner.scriptedRoffs[ clipIndex ];
-		WriteRoffTrack( out, clip, clipIndex, false );
-	}
-}
-
 static bool SameShieldHalfSpace( const collisionSide_t &face, const collisionSide_t &bevel, const bspModel_t &model ) {
 	if ( face.compilerBevel || face.source.surface < 0 || !bevel.compilerBevel || bevel.source.surface != -1 ) {
 		return false;
@@ -4990,7 +4973,6 @@ static bool WriteScriptedModel( mapWriter_t &out, const mapSettings_t &settings,
 		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
 		return false;
 	}
-	WriteMoverRoffs( out, runner );
 	WriteNamedRoffs( out, runner );
 	if ( !WriteBehaviorNames( out, settings, runner.sourceEntity ) ) {
 		return false;
@@ -5228,9 +5210,6 @@ static bool WriteScriptedMoverFields( mapWriter_t &out, const mapSettings_t &set
 			 !WriteTargetString( out, *settings.entities, runner.sourceEntity, "linear", "alt_fire" ) ) ||
 		   !WriteTargetString( out, *settings.entities, runner.sourceEntity, "dmg", "dmg" ) ) ) {
 		return false;
-	}
-	if ( runner.scriptedRoffs.Num( ) > 0 ) {
-		WriteMoverRoffs( out, runner );
 	}
 	out.Text( "\"scripted_mover\" \"1" );
 	if ( runner.walkwayRoffBreak ) {
@@ -5665,7 +5644,9 @@ static bool WriteUsableModel( const bspView_t &bsp, mapWriter_t &out, const mapS
 	out.Text( "\"\n\"q3_source_entity\" \"" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n" );
-	if ( patchBreakable || ( campaign && ( runner.brushMotion || runner.namedRoffs.Num( ) ) ) ) {
+	// WriteScriptedMoverFields already emitted the pivot for moving breakables.
+	if ( !runner.scriptedMover &&
+		 ( patchBreakable || ( campaign && ( runner.brushMotion || runner.namedRoffs.Num( ) ) ) ) ) {
 		out.VectorKey( "origin", runner.origin );
 	}
 	WriteNamedRoffs( out, runner );

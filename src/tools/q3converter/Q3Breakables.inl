@@ -112,6 +112,11 @@ static bool ReadBreakableModels( const bspView_t &bsp, assetSet_t &assets, const
 		if ( !type ) {
 			continue;
 		}
+		// World targets already emit these ships. A second breakable with
+		// the same alias would receive AFFECT instead of the flying model.
+		if ( !multiplayer && FlybyKind( entities, i, outputNamespace.academy ) != FLYBY_NONE ) {
+			continue;
+		}
 		const bool brush  = !multiplayer && entities.Equal( *type, "func_breakable" );
 		const bool cargo  = !multiplayer && entities.Equal( *type, "misc_model_cargo_small" );
 		const bool barrel = !multiplayer && entities.Equal( *type, "object_cargo_barrel1" );

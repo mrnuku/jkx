@@ -44,12 +44,12 @@ static bool WriteEffectRunner( mapWriter_t &out, const mapSettings_t &settings, 
 	out.Text( "\"\n" );
 	out.VectorKey( "origin", origin );
 	out.VectorKey( "source_angles", angles );
-	if ( !mp && settings.effectMotions ) {
+	if ( !mp && settings.directMotions ) {
 		if ( !WriteTargetString( out, entities, i, "script_targetname", "source_script_targetname" ) ) {
 			return false;
 		}
-		for ( int j = 0; j < settings.effectMotions->Num( ); ++j ) {
-			const mapEffectMotion_t &motion = ( *settings.effectMotions )[ j ];
+		for ( int j = 0; j < settings.directMotions->Num( ); ++j ) {
+			const mapDirectMotion_t &motion = ( *settings.directMotions )[ j ];
 			if ( motion.sourceEntity == i ) {
 				WriteNamedRoffs( out, motion.tracks );
 				break;

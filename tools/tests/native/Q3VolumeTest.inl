@@ -157,10 +157,12 @@ static void TestLightSwitches( const char *map, bool academy, bool mp ) {
 
 static void TestFlybyMap( const char *map, int first, bool academy, bool mp ) {
 	char binding[ 96 ];
-	snprintf( binding, sizeof( binding ), "\"classname\" \"jk2_fixture_flight_%d\"", first + 3 );
+	snprintf( binding, sizeof( binding ), "\"name\" \"q3_flyby_%d\"", first + 3 );
 	const char *escort = strstr( map, binding );
 	Check( !academy && !mp ? escort && SwitchKey( escort, "\"source_script_targetname\" \"x_wing2\"" ) &&
 								 SwitchKey( escort, "\"model\" \"models/map_objects/ships/x_wing.lwo\"" ) &&
+								 SwitchKey( escort, "\"roff_0_name\" \"roff/yavin_east\"" ) &&
+								 SwitchKey( escort, "\"roff_1_name\" \"roff/yavin_west\"" ) &&
 								 !SwitchKey( escort, "\"def_flyby\"" ) && !SwitchKey( escort, "\"def_flight\"" )
 						   : !escort && !strstr( map, "models/map_objects/ships/x_wing.lwo" ),
 		   "passive Outcast escort lost its ROFF owner or acquired TIE behavior" );
@@ -178,8 +180,7 @@ static void TestFlybyMap( const char *map, int first, bool academy, bool mp ) {
 		char	   alias[ 80 ];
 		char	   route[ 80 ];
 		snprintf( alias, sizeof( alias ), "\"source_script_targetname\" \"%s\"", aliases[ i ] );
-		snprintf( route, sizeof( route ), "\"def_flight\" \"%s_fixture_flight_%d\"", academy ? "jk3" : "jk2",
-				  first + i );
+		snprintf( route, sizeof( route ), "\"roff_0_name\" \"tracks/flight_%d\"", first + i );
 		Check( SwitchKey( ship, alias ) &&
 				   SwitchKey( ship, bomber ? "\"source_model\" \"models/map_objects/ships/tie_bomber.md3\""
 										   : "\"source_model\" \"models/map_objects/ships/tie_fighter.md3\"" ) &&
@@ -187,7 +188,9 @@ static void TestFlybyMap( const char *map, int first, bool academy, bool mp ) {
 									: academy ? "\"def_flyby\" \"jk3_fixture_fighter_binding\""
 											  : "\"def_flyby\" \"jk2_fixture_fighter_binding\"" ),
 			   "flyby model, alias or campaign binding changed" );
-		Check( routed ? SwitchKey( ship, route ) : !SwitchKey( ship, "\"def_flight\"" ),
+		Check( !SwitchKey( ship, "\"def_flight\"" ) &&
+				   ( routed ? SwitchKey( ship, route ) && SwitchKey( ship, "\"roff_flight\" \"1\"" )
+							: !SwitchKey( ship, "\"roff_mover\"" ) ),
 			   "flyby acquired a route for another campaign, model or receiver" );
 		if ( i == 1 ) {
 			Check( SwitchKey( ship, "\"source_spawnflags\" \"4096\"" ) && SwitchKey( ship, "\"health\" \"120\"" ) &&
@@ -1204,6 +1207,29 @@ static void TestMapVolumes( fixture_t &fixture ) {
 		retainedLightSet_t lights;
 		Check( lights.Open( entities, uint64_t( bytes.Num( ) ) ), "styled source fixtures" );
 		settings.retainedLights = &lights;
+		idList<mapDirectMotion_t> flights;
+		if ( !mp ) {
+			flightClip_t track = { };
+			track.milliseconds = 50;
+			track.frameCount   = 2;
+			for ( int i = academy ? 1 : 0; i < ( academy ? 3 : 1 ); ++i ) {
+				mapDirectMotion_t &motion = flights.Alloc( );
+				motion.sourceEntity		  = sceneryEnd - 11 + i;
+				char name[ 80 ];
+				snprintf( name, sizeof( name ), "tracks/flight_%d", motion.sourceEntity );
+				track.name = name;
+				motion.tracks.Append( track );
+			}
+			if ( !academy ) {
+				mapDirectMotion_t &escort = flights.Alloc( );
+				escort.sourceEntity		  = sceneryEnd - 8;
+				track.name				  = "roff/yavin_east";
+				escort.tracks.Append( track );
+				track.name = "roff/yavin_west";
+				escort.tracks.Append( track );
+			}
+			settings.directMotions = &flights;
+		}
 		testFile_t	output;
 		mapReport_t report;
 		Check( WriteMap( bsp, 0, output, settings, report ), "map volume conversion failed" );

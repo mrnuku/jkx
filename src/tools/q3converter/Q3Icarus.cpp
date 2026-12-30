@@ -3776,7 +3776,7 @@ static bool IsVoiceChannel( const char *channel ) {
 		   ( AsciiEqual( channel, "chan_voice" ) || VoiceSoundMode( channel ) != ICARUS_SOUND_DEFAULT );
 }
 
-static const char *ArenaRoffName( const icarusView_t &script, const icarusInstruction_t &instruction ) {
+static const char *PlayRoffName( const icarusView_t &script, const icarusInstruction_t &instruction ) {
 	icarusMember_t operation;
 	icarusMember_t path;
 	if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, operation ) || !operation.Text( ) ||
@@ -3785,121 +3785,6 @@ static const char *ArenaRoffName( const icarusView_t &script, const icarusInstru
 		return NULL;
 	}
 	return path.Text( );
-}
-
-static int RoffClipIndex( const icarusView_t &script, const icarusInstruction_t &instruction ) {
-	icarusMember_t type;
-	icarusMember_t path;
-	if ( instruction.opcode != ID_PLAY || instruction.flags != 0 || instruction.memberCount != 2 ||
-		 !script.ReadMember( instruction, 0, type ) || type.Text( ) == NULL ||
-		 !AsciiEqual( type.Text( ), "play_roff" ) || !script.ReadMember( instruction, 1, path ) ||
-		 path.Text( ) == NULL ) {
-		return -1;
-	}
-	if ( AsciiEqual( path.Text( ), "roff/cinematic3_crystal_rotate" ) ) {
-		return 0;
-	}
-	if ( AsciiEqual( path.Text( ), "roff/cinematic3_crystal_lower" ) ) {
-		return 1;
-	}
-	return -1;
-}
-
-static bool IsHallRoffAffect( const icarusView_t &script, const icarusInstruction_t &instruction,
-							  const scriptBlock_t *blocks, int count ) {
-	icarusMember_t kind;
-	icarusMember_t path;
-	if ( instruction.flags != 0 || instruction.memberCount != 2 || !script.ReadMember( instruction, 0, kind ) ||
-		 kind.Text( ) == NULL || !AsciiEqual( kind.Text( ), "play_roff" ) ||
-		 !script.ReadMember( instruction, 1, path ) || path.Text( ) == NULL ) {
-		return false;
-	}
-	for ( int i = count - 1; i >= 0; --i ) {
-		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode != ID_AFFECT || block.begin != instruction.offset || block.end != instruction.nextOffset ||
-			 block.receiverVariable || block.receiverParm || block.insertLoopClear || block.insertPresentation ) {
-			continue;
-		}
-		for ( const hallRoffBinding_t &binding : HALL_ROFF_BINDINGS ) {
-			if ( AsciiEqual( block.name, binding.alias ) && AsciiEqual( path.Text( ), binding.literal ) ) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
-
-static int FlightClipIndex( const icarusView_t &script, const icarusInstruction_t &play, const scriptBlock_t *blocks,
-							int count ) {
-	icarusMember_t operation;
-	icarusMember_t path;
-	if ( play.opcode != ID_PLAY || play.flags != 0 || play.memberCount != 2 ||
-		 !script.ReadMember( play, 0, operation ) || !operation.Text( ) ||
-		 !AsciiEqual( operation.Text( ), "play_roff" ) || !script.ReadMember( play, 1, path ) || !path.Text( ) ) {
-		return -1;
-	}
-	for ( int i = count - 1; i >= 0; --i ) {
-		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode != ID_AFFECT || block.begin > play.offset || block.end < play.nextOffset ) {
-			continue;
-		}
-		if ( block.receiverVariable || block.receiverParm ) {
-			return -1;
-		}
-		for ( const flightBinding_t &flight : FLIGHT_BINDINGS ) {
-			if ( flight.academy == script.AcademySource( ) && AsciiEqual( block.name, flight.alias ) &&
-				 AsciiEqual( path.Text( ), flight.literal ) ) {
-				return flight.slot;
-			}
-		}
-		break;
-	}
-	return -1;
-}
-
-static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstruction_t &play, const scriptBlock_t *blocks,
-							   int count ) {
-	const int flight = FlightClipIndex( script, play, blocks, count );
-	if ( flight >= 0 ) {
-		return flight;
-	}
-	const int crystalClip = RoffClipIndex( script, play );
-	if ( crystalClip >= 0 ) {
-		return crystalClip;
-	}
-	icarusMember_t operation;
-	icarusMember_t path;
-	if ( play.opcode != ID_PLAY || play.flags != 0 || play.memberCount != 2 ||
-		 !script.ReadMember( play, 0, operation ) || operation.Text( ) == NULL ||
-		 !AsciiEqual( operation.Text( ), "play_roff" ) || !script.ReadMember( play, 1, path ) || path.Text( ) == NULL ||
-		 !AsciiEqual( path.Text( ), "kejim_post/roff/tom_hall2b" ) ) {
-		return -1;
-	}
-	for ( int i = 0; i < count; ++i ) {
-		const scriptBlock_t &task = blocks[ i ];
-		if ( task.opcode != ID_TASK || task.begin != play.offset || task.end != play.nextOffset ||
-			 !AsciiEqual( task.name, "hall2b" ) ) {
-			continue;
-		}
-		for ( int j = 0; j < i; ++j ) {
-			const scriptBlock_t &affect = blocks[ j ];
-			if ( affect.opcode != ID_AFFECT || affect.begin != task.parentBegin || affect.begin != task.offset ||
-				 affect.receiverVariable || affect.receiverParm || affect.insertLoopClear ||
-				 affect.insertPresentation || !AsciiEqual( affect.name, "hall2b" ) ) {
-				continue;
-			}
-			int offset = task.after;
-			if ( MatchNamedCommand( script, offset, ID_DO, "hall2b" ) &&
-				 MatchNamedCommand( script, offset, ID_WAIT, "hall2b" ) &&
-				 MatchNamedCommand( script, offset, ID_USE, "hall2b" ) &&
-				 MatchNamedCommand( script, offset, ID_USE, "hall2_exp1" ) &&
-				 MatchNamedCommand( script, offset, ID_USE, "hall2_chunk1" ) &&
-				 MatchNamedCommand( script, offset, ID_USE, "sound1" ) && offset == affect.end ) {
-				return 0;
-			}
-		}
-	}
-	return -1;
 }
 
 static const char *ReadNavGoal( const icarusView_t &script, const icarusInstruction_t &instruction ) {
@@ -4087,7 +3972,7 @@ static int CommandTaskChannels( const icarusView_t &script, const icarusInstruct
 			return AnimationTaskChannels( field ) | MovementTaskChannel( field ) | PlacementChannel( field );
 		}
 		case ID_PLAY:
-			return ArenaRoffName( script, op ) ? TASK_ROFF : -1;
+			return PlayRoffName( script, op ) ? TASK_ROFF : -1;
 		case ID_MOVE:
 			// MOVE with angles owns one command ID. The mover retires
 			// that assignment when either half is replaced.
@@ -5407,7 +5292,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			}
 			idStr::Copynz( line, "\t}\n", sizeof( line ) );
 		} else if ( arena && instruction.opcode == ID_PLAY ) {
-			const char *path = ArenaRoffName( script, instruction );
+			const char *path = PlayRoffName( script, instruction );
 			if ( !path ) {
 				return false;
 			}
@@ -5415,26 +5300,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 							 "\tif ( !owner || owner.jkxStartNamedRoff( \"%s\" ) <= 0 ) { return%s; }\n", path,
 							 taskBody ? " 0" : "" );
 		} else if ( instruction.opcode == ID_PLAY ) {
-			const int flight = FlightClipIndex( script, instruction, blocks, count );
-			if ( !taskBody && flight >= 0 ) {
-				idStr::snPrintf( line, sizeof( line ), "\tif ( !owner || owner.jkxStartRoff( %d ) <= 0 ) { return; }\n",
-								 flight );
-				if ( !ScriptWrite( file, line, result ) ) {
-					return false;
-				}
-				++result.instructions;
-				continue;
+			if ( !runs || !runs->Num( ) || !( *runs )[ 0 ].motions ) {
+				return false;
 			}
-			if ( !taskBody && IsHallRoffAffect( script, instruction, blocks, count ) ) {
-				if ( !ScriptWrite( file, "\tif ( !owner || owner.jkxStartRoff( 0 ) <= 0 ) { return; }\n", result ) ) {
-					return false;
-				}
-				++result.instructions;
-				continue;
-			}
-			const int clipIndex = BoundRoffClipIndex( script, instruction, blocks, count );
-			if ( ( !taskBody || group ) && clipIndex < 0 && runs && runs->Num( ) && ( *runs )[ 0 ].motions ) {
-				const char			*path	  = ArenaRoffName( script, instruction );
+			{
+				const char			*path	  = PlayRoffName( script, instruction );
 				const scriptBlock_t *receiver = NULL;
 				for ( int i = count - 1; i >= 0; --i ) {
 					if ( blocks[ i ].opcode == ID_AFFECT && blocks[ i ].begin <= instruction.offset &&
@@ -5446,7 +5316,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				// A literal AFFECT binds this track to the receiver, even when
 				// its BSP entity is exported later than the calling script.
 				idList<icarusRoffRequest_t> &requests = *( *runs )[ 0 ].motions;
-				if ( receiver ? receiver->receiverParm || receiver->receiverVariable : !root ) {
+				if ( receiver && ( receiver->receiverParm || receiver->receiverVariable ) ) {
 					return false;
 				}
 				const char *alias = receiver ? receiver->name : "";
@@ -5475,25 +5345,23 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 					idStr::Copynz( request.receiver, alias, sizeof( request.receiver ) );
 					idStr::Copynz( request.path, path, sizeof( request.path ) );
 				}
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner || owner.jkxStartNamedRoff( \"%s\" ) <= 0 ) { return%s; }\n", path,
-								 taskBody ? " 0" : "" );
-			} else if ( group && clipIndex >= 0 ) {
-				idStr::snPrintf( line, sizeof( line ),
-								 "\tif ( !owner || owner.jkxStartRoff( %d ) <= 0 ) { return 0; }\n", clipIndex );
-			} else if ( taskBody && clipIndex >= 0 ) {
-				// Bodies with ungrouped operations keep their inline join.
-				idStr::snPrintf(
-					line, sizeof( line ),
-					"\tfloat jkxMotion%d = owner.jkxStartRoff( %d );\n"
-					"\tif ( jkxMotion%d <= 0 ) { return 0; }\n"
-					"\tif ( jkxWaitVoice ) {\n"
-					"\t\twhile ( !!owner && owner.jkxRoffStatus( jkxMotion%d ) > 0 ) { sys.waitFrame(); }\n"
-					"\t\tif ( !owner || owner.jkxRoffStatus( jkxMotion%d ) < 0 ) { return 0; }\n"
-					"\t}\n",
-					instruction.offset, clipIndex, instruction.offset, instruction.offset, instruction.offset );
-			} else {
-				return false;
+				if ( taskBody && !group ) {
+					// Mixed task bodies join inline. DO starts the task without
+					// waiting, while DOWAIT follows this receiver's assignment.
+					idStr::snPrintf(
+						line, sizeof( line ),
+						"\tfloat jkxMotion%d = owner.jkxStartNamedRoff( \"%s\" );\n"
+						"\tif ( jkxMotion%d <= 0 ) { return 0; }\n"
+						"\tif ( jkxWaitVoice ) {\n"
+						"\t\twhile ( !!owner && owner.jkxRoffStatus( jkxMotion%d ) > 0 ) { sys.waitFrame(); }\n"
+						"\t\tif ( !owner || owner.jkxRoffStatus( jkxMotion%d ) < 0 ) { return 0; }\n"
+						"\t}\n",
+						instruction.offset, path, instruction.offset, instruction.offset, instruction.offset );
+				} else {
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tif ( !owner || owner.jkxStartNamedRoff( \"%s\" ) <= 0 ) { return%s; }\n", path,
+									 taskBody ? " 0" : "" );
+				}
 			}
 		} else if ( arena && instruction.opcode == ID_CAMERA ) {
 			if ( !FormatArenaCamera( script, instruction, line ) ) {
@@ -6180,6 +6048,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 // owner check separate so an actor-only command cannot reach a brush.
 bool icarusView_t::BrushOwnerOperation( const icarusInstruction_t &op, bool &motion ) const {
 	switch ( op.opcode ) {
+		case ID_PLAY:
+			if ( !PlayRoffName( *this, op ) ) {
+				return false;
+			}
+			motion = true;
+			return true;
 		case ID_MOVE:
 		case ID_ROTATE:
 			motion = true;
@@ -6520,7 +6394,7 @@ bool ArenaUseScript( const icarusView_t &script, icarusTranslation_t &failure ) 
 			char line[ 384 ];
 			supported = FormatArenaCamera( script, op, line );
 		} else if ( op.opcode == ID_PLAY ) {
-			supported = ArenaRoffName( script, op ) != NULL;
+			supported = PlayRoffName( script, op ) != NULL;
 		} else if ( op.opcode == ID_MOVE || op.opcode == ID_ROTATE ) {
 			// The body writer checks the literal, tag and parameter encodings.
 			supported = op.memberCount >= 4 && op.memberCount <= 9;

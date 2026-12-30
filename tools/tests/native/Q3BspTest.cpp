@@ -3344,6 +3344,28 @@ static void TestBaseCoolantHurt( ) {
 			   strstr( staticText, "\"source_classname\" \"func_static\"\n\"source_spawnflags\" \"16\"" ),
 		   "Scripted static brush lost native mover ownership" );
 
+	mapScriptRunner_t fragment = { };
+	fragment.sourceEntity	   = 84;
+	fragment.usableModel	   = 1;
+	fragment.breakable = fragment.campaignBrush = fragment.scriptedMover = fragment.walkwayRoffBreak = true;
+	flightClip_t fragmentMotion																		 = { };
+	fragmentMotion.name				 = "fixture/fragment";
+	fragmentMotion.milliseconds		 = 50;
+	fragmentMotion.frameCount		 = 2;
+	fragmentMotion.samples[ 1 ][ 1 ] = 7;
+	fragment.namedRoffs.Append( fragmentMotion );
+	settings.scriptRunners = &fragment;
+	testFile_t fragmentOutput;
+	Check( WriteMap( bsp, 0, fragmentOutput, settings, report ), "Moving breakable export failed" );
+	fragmentOutput.bytes.Append( 0 );
+	const char *fragmentMap = reinterpret_cast<const char *>( fragmentOutput.bytes.Ptr( ) );
+	const char *moverStart	= strstr( fragmentMap, "\"name\" \"q3_mover_84\"" );
+	const char *pivot		= moverStart ? strstr( moverStart, "\"origin\"" ) : NULL;
+	const char *track		= pivot ? strstr( pivot, "\"roff_0_name\" \"fixture/fragment\"" ) : NULL;
+	const char *extraPivot	= pivot ? strstr( pivot + 1, "\"origin\"" ) : NULL;
+	Check( track && ( !extraPivot || extraPivot > track ) && strstr( track, "\"roff_0_1_pos\" \"0 7 0\"" ),
+		   "Moving breakable lost its track or wrote its origin twice" );
+
 	mapScriptRunner_t confirm = { };
 	confirm.sourceEntity	  = 266;
 	confirm.triggerModel	  = 1;
@@ -10453,58 +10475,50 @@ static void TestIcarusCinematicHandProps( ) {
 	}
 }
 
-static void TestIcarusHallRoff( ) {
-	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
-	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
-	const int	  receiver	   = offset;
-	offset					   = AddCameraFixtureText( bytes, offset, "bhall6" );
-	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
-	const int play			   = offset;
-	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
-	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
-	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_bhall6" );
-	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
-	icarusView_t		view;
+static bool WriteRoffFixture( const icarusView_t &view, const char *stem, testFile_t &file,
+							  idList<icarusRoffRequest_t> &motions ) {
+	icarusRunFixture_t	fixture = { };
 	icarusTranslation_t result;
-	testFile_t			file;
-	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "hall", &file, result ),
-		   "ICARUS rejected the authored hallway ROFF" );
+	char				failure[ 512 ];
+	uint64_t			work = 100000;
+	const bool			ok =
+		WriteIcarusScriptWithRuns( view, "scenes/start", stem, &file, result, failure, work, LoadIcarusRunFixture,
+								   &fixture, NULL, NULL, false, false, false, &motions );
 	file.bytes.Append( 0 );
-	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxAffect( \"bhall6\"" ) != NULL,
-		   "hallway ROFF lost receiver ownership or clip index" );
-	bytes[ receiver + 13 ] = '5';
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "hall", NULL, result ) && result.offset == play &&
-			   result.opcode == 48,
-		   "ICARUS accepted a mismatched hallway ROFF owner" );
+	return ok;
 }
 
-static void TestFirstWalkwayIcarusRoff( ) {
-	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
-	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
-	const int	  receiver	   = offset;
-	offset					   = AddCameraFixtureText( bytes, offset, "hall1a" );
-	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
-	const int play			   = offset;
-	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
-	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
-	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_hall1a" );
-	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
-	icarusView_t		view;
-	icarusTranslation_t result;
-	testFile_t			file;
-	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "first_walkway", &file, result ),
-		   "ICARUS rejected the first walkway static clip" );
-	file.bytes.Append( 0 );
-	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxAffect( \"hall1a\"" ) != NULL,
-		   "first walkway clip lost receiver ownership or clip index" );
-	bytes[ receiver + 13 ] = 'b';
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "first_walkway", NULL, result ) &&
-			   result.offset == play && result.opcode == 48,
-		   "ICARUS accepted a mismatched first walkway owner" );
+static void TestIcarusHallRoff( ) {
+	struct {
+		const char *alias;
+		const char *path;
+	} cases[] = { { "bhall6", "kejim_post/roff/tom_bhall6" },
+				  { "hall1a", "kejim_post/roff/tom_hall1a" },
+				  // A second receiver can legitimately play the same file.
+				  { "other_walkway", "kejim_post/roff/tom_hall1a" } };
+
+	idList<icarusRoffRequest_t> motions;
+	for ( const auto &item : cases ) {
+		unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+		offset					   = AddCameraFixtureText( bytes, offset, item.alias );
+		offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+		offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+		offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
+		offset					   = AddCameraFixtureText( bytes, offset, item.path );
+		offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+		icarusView_t view;
+		testFile_t	 file;
+		const int	 slot = motions.Num( );
+		Check( view.Open( bytes, offset ) && WriteRoffFixture( view, "hall", file, motions ) &&
+				   motions.Num( ) == slot + 1 && !strcmp( motions[ slot ].receiver, item.alias ) &&
+				   !strcmp( motions[ slot ].path, item.path ),
+			   "hallway ROFF lost the authored AFFECT receiver or path" );
+		char call[ 128 ];
+		snprintf( call, sizeof( call ), "owner.jkxStartNamedRoff( \"%s\" )", item.path );
+		Check( file.bytes.Num( ) && strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), call ),
+			   "hallway playback must select by path" );
+	}
 }
 
 static void TestFirstWalkwayJoinedRoff( ) {
@@ -10515,7 +10529,6 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	const int task			   = offset;
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 41, 1 );
 	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
-	const int play			   = offset;
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
 	offset					   = AddCameraFixtureText( bytes, offset, "kejim_post/roff/tom_hall2b" );
@@ -10523,7 +10536,6 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
 	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 23, 1 );
-	const int waitTarget	   = offset;
 	offset					   = AddCameraFixtureText( bytes, offset, "hall2b" );
 	const char *const uses[]   = { "hall2b", "hall2_exp1", "hall2_chunk1", "sound1" };
 	for ( const char *name : uses ) {
@@ -10532,11 +10544,11 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	}
 	offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
 	icarusView_t		view;
-	icarusTranslation_t result;
 	testFile_t			file;
-	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "walkway_join", &file, result ),
+	idList<icarusRoffRequest_t> motions;
+	Check( view.Open( bytes, offset ) && WriteRoffFixture( view, "walkway_join", file, motions ) &&
+			   motions.Num( ) == 1 && !strcmp( motions[ 0 ].receiver, "hall2b" ),
 		   "ICARUS rejected the authored hall2b named ROFF join" );
-	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 	Check( strstr( script, "owner.jkxAffect( \"hall2b\", \"icarus_walkway_join_affect_8\"" ) != NULL,
 		   "FLUSH must dispatch through the receiver's ICARUS queue" );
@@ -10544,7 +10556,8 @@ static void TestFirstWalkwayJoinedRoff( ) {
 	snprintf( expected, sizeof( expected ), "icarus_walkway_join_task_%d( owner, 0 )", task );
 	const char *join   = strstr( script, expected );
 	const char *action = strstr( script, "owner.useNamedTarget( \"hall2b\"" );
-	Check( join != NULL && action != NULL && join < action && strstr( script, "owner.jkxStartRoff( 0 )" ) != NULL &&
+	Check( join != NULL && action != NULL && join < action &&
+			   strstr( script, "owner.jkxStartNamedRoff( \"kejim_post/roff/tom_hall2b\" )" ) != NULL &&
 			   strstr( join, "\"roff_complete\"" ) && strstr( join, "\"roff_complete\"" ) < action &&
 			   strstr( join, "\"roff_active\"" ) && strstr( join, "\"roff_active\"" ) < action,
 		   "hall2b activation was emitted before the guarded ROFF completion" );
@@ -10553,10 +10566,6 @@ static void TestFirstWalkwayJoinedRoff( ) {
 		action = strstr( action + 1, expected );
 		Check( action != NULL, "hall2b lost authored post-join effects order" );
 	}
-	bytes[ waitTarget + 13 ] = 'c';
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "walkway_join", NULL, result ) &&
-			   result.offset == play && result.opcode == 48,
-		   "ICARUS accepted hall2b breakage without joining its own motion" );
 }
 
 static void TestCampaignNamedRoff( ) {
@@ -10663,10 +10672,20 @@ static void TestCampaignNamedRoff( ) {
 }
 
 static void TestFlightRoffs( ) {
-	for ( const flightBinding_t &binding : FLIGHT_BINDINGS ) {
+	struct {
+		bool		academy;
+		const char *alias;
+		const char *literal;
+	} cases[] = { { false, "tie1", "roff/yavin_north" },
+				  { false, "tie1", "roff/yavin_south" },
+				  { false, "x_wing2", "roff/yavin_east" },
+				  { true, "wave1_tie1", "t3_byss/tie_01" },
+				  { true, "tie1", "vjun1/bomber_run_tiebomber_new" } };
+
+	idList<icarusRoffRequest_t> motions;
+	for ( const auto &binding : cases ) {
 		unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 		int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
-		const int	  receiver	   = offset;
 		offset					   = AddCameraFixtureText( bytes, offset, binding.alias );
 		offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
 		if ( binding.academy ) {
@@ -10683,58 +10702,50 @@ static void TestFlightRoffs( ) {
 		}
 		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
 		icarusView_t		view;
-		icarusTranslation_t result;
 		testFile_t			file;
+		const int			slot = motions.Num( );
 		Check( view.Open( bytes, offset, bspSettings_t( ), binding.academy ) &&
-				   WriteIcarusScript( view, "flyby", &file, result ),
-			   "bound aircraft motion was rejected" );
-		file.bytes.Append( 0 );
-		char call[ 64 ];
-		snprintf( call, sizeof( call ), "owner.jkxStartRoff( %d )", binding.slot );
-		Check( strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), call ) != NULL,
-			   "wrong aircraft motion slot" );
-		Check( view.Open( bytes, offset, bspSettings_t( ), !binding.academy ) &&
-				   !WriteIcarusScript( view, "flyby", NULL, result ),
-			   "aircraft motion crossed campaign boundary" );
-		bytes[ receiver + 8 ] = binding.alias[ 0 ] == 'x' ? 'z' : 'x';
-		Check( view.Open( bytes, offset, bspSettings_t( ), binding.academy ) &&
-				   !WriteIcarusScript( view, "flyby", NULL, result ),
-			   "unrelated actor accepted aircraft motion" );
+				   WriteRoffFixture( view, "flyby", file, motions ) && motions.Num( ) == slot + 1 &&
+				   !strcmp( motions[ slot ].receiver, binding.alias ) &&
+				   !strcmp( motions[ slot ].path, binding.literal ),
+			   "aircraft motion lost its authored receiver or path" );
+		char call[ 128 ];
+		snprintf( call, sizeof( call ), "owner.jkxStartNamedRoff( \"%s\" )", binding.literal );
+		Check( file.bytes.Num( ) && strstr( reinterpret_cast<const char *>( file.bytes.Ptr( ) ), call ),
+			   "aircraft playback must select by path" );
 	}
 }
 
 static void TestIcarusRoff( ) {
 	unsigned char bytes[ 512 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
-	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 41, 1 );
-	offset					   = AddCameraFixtureText( bytes, offset, "LOWERCRYSTAL" );
-	const int play			   = offset;
-	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 48, 2 );
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "cinematic3_crystal" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	const int task			   = offset;
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_TASK, "LOWERCRYSTAL" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_PLAY, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "PLAY_ROFF" );
-	const int path			   = offset;
 	offset					   = AddCameraFixtureText( bytes, offset, "roff/cinematic3_crystal_lower" );
-	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
-	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 42, 1 );
-	offset					   = AddCameraFixtureText( bytes, offset, "LOWERCRYSTAL" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_BLOCK_END, 0 );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_DO, "LOWERCRYSTAL" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, ravenIcarus::ID_BLOCK_END, 0 );
 
-	icarusView_t		view;
-	icarusTranslation_t result;
-	testFile_t			file;
-	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "roff", &file, result ),
+	icarusView_t				view;
+	testFile_t					file;
+	idList<icarusRoffRequest_t> motions;
+	Check( view.Open( bytes, offset ) && WriteRoffFixture( view, "roff", file, motions ) && motions.Num( ) == 1 &&
+			   !strcmp( motions[ 0 ].receiver, "cinematic3_crystal" ) &&
+			   !strcmp( motions[ 0 ].path, "roff/cinematic3_crystal_lower" ),
 		   "ICARUS rejected the retail detached ROFF task" );
-	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxStartRoff( 1 )" ) != NULL &&
-			   strstr( script, "icarus_roff_task_8( owner, 0 )" ) != NULL &&
-			   strstr( script, "\"script_roff_roff_8\", owner.getKey( \"roff_token\" )" ) != NULL &&
-			   !IcarusBodyContains( script, "\"roff_active\"" ) &&
-			   strstr( script, "float icarus_group_roff_8_wait( entity owner )" ) &&
-			   strstr( script, "\"roff_active\"" ),
+	char		call[ 128 ], token[ 128 ], join[ 128 ];
+	snprintf( call, sizeof( call ), "icarus_roff_task_%d( owner, 0 )", task );
+	snprintf( token, sizeof( token ), "\"script_roff_roff_%d\", owner.getKey( \"roff_token\" )", task );
+	snprintf( join, sizeof( join ), "float icarus_group_roff_%d_wait( entity owner )", task );
+	Check( script && strstr( script, "owner.jkxStartNamedRoff( \"roff/cinematic3_crystal_lower\" )" ) &&
+			   strstr( script, call ) && strstr( script, token ) && strstr( script, join ) &&
+			   !IcarusBodyContains( script, "\"roff_active\"" ) && strstr( script, "\"roff_active\"" ),
 		   "ICARUS lost ROFF playback token or detached task semantics" );
-	bytes[ path + 8 ] = 'x';
-	testFile_t invalid;
-	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "roff", &invalid, result ) &&
-			   result.offset == play && result.opcode == 48,
-		   "ICARUS accepted an unsupported ROFF dependency" );
 }
 
 static void TestIcarusAnnouncer( ) {
@@ -12355,7 +12366,6 @@ int main( int argc, char **argv ) {
 	TestCampaignNamedRoff( );
 	TestFirstWalkwayJoinedRoff( );
 	TestIcarusHallRoff( );
-	TestFirstWalkwayIcarusRoff( );
 	TestIcarusArmMoverDispatchTasks( );
 	TestIcarusLiteralMoverZOffset( );
 	TestIcarusLiteralRotation( );

@@ -34,14 +34,22 @@ static void TestIcarusBehaviorAndRoffTasks( ) {
 			char				failure[ 512 ];
 			uint64_t			work = 100000;
 			testFile_t			file;
+			idList<icarusRoffRequest_t> motions;
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "advance", &file, result, failure, work,
-												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena,
+												  &motions ),
 				   "Mixed behavior or ROFF task failed to translate" );
+			if ( roff && !arena ) {
+				Check( motions.Num( ) == 1 && !motions[ 0 ].receiver[ 0 ] &&
+						   !strcmp( motions[ 0 ].path, "roff/cinematic3_crystal_rotate" ),
+					   "Root PLAY must retain the script owner as its receiver" );
+			}
 			file.bytes.Append( 0 );
 			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
 			const char *first =
-				roff ? ( arena ? "owner.jkxStartNamedRoff( \"tracks/test\" )" : "owner.jkxStartRoff( 0 )" )
+				roff ? ( arena ? "owner.jkxStartNamedRoff( \"tracks/test\" )"
+							   : "owner.jkxStartNamedRoff( \"roff/cinematic3_crystal_rotate\" )" )
 					 : ( arena ? "owner.jkxSetScriptField( \"SET_BEHAVIOR_STATE\", \"BS_ADVANCE_FIGHT\" )"
 							   : "owner.jkxSetActor( \"SET_BEHAVIOR_STATE\", 12 )" );
 			const char *second =

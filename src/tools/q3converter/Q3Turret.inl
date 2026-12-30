@@ -139,7 +139,6 @@ static bool ExportTurretRig( const char *base, const char *scene, mapTurret_t ki
 #include "Q3RunnerMedia.inl"
 #include "Q3GhoulMedia.inl"
 #include "Q3Rotor.inl"
-#include "Q3FlybyTracks.inl"
 
 // Academy G_PrecacheDispensers registers both supplies before spawning
 // the map. A Siege class can supply either without a placed pickup.
@@ -268,7 +267,7 @@ static bool ExportMapEquipment( const bspView_t &bsp, const char *base, const ch
 			 ( !multiplayer && !ExportSignalMedia( entities, base, stem, assets, held, work, output, owned ) ) ||
 			 ( !multiplayer &&
 			   !ExportFlybyMedia( entities, base, stem, assets, held, work, output, owned, campaign ) ) ||
-			 ( !multiplayer && !ExportFlightTracks( entities, stem, assets, work, output, owned ) ) ||
+
 			 ( !multiplayer && !ExportMaglockMedia( campaign, assets, stem, volumeCues, work, output, owned ) ) ||
 			 !ExportRunnerMedia( base, entities, assets, stem, multiplayer, campaign, volumeCues, work, output,
 								 owned ) ||
