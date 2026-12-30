@@ -126,8 +126,8 @@ public:
 							// returns true if the brushes did intersect
 	bool					Subtract( const idBrush *b, idBrushList &list ) const;
 							// split the brush into a front and back brush
-	int						Split( const idPlane &plane, int planeNum, idBrush **front, idBrush **back ) const;
-							// expand the brush for an axial bounding box
+	int Split( const idPlane &plane, int planeNum, idBrush **front, idBrush **back, bool partition = false ) const;
+	// expand the brush for an axial bounding box
 	void					ExpandForAxialBox( const idBounds &bounds );
 							// next brush in list
 	idBrush *				Next( void ) const { return next; }

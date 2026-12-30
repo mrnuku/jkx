@@ -619,7 +619,7 @@ bool idBrush::TryMerge( const idBrush *brush, const idPlaneSet &planeList ) {
 idBrush::Split
 ============
 */
-int idBrush::Split( const idPlane &plane, int planeNum, idBrush **front, idBrush **back ) const {
+int idBrush::Split( const idPlane &plane, int planeNum, idBrush **front, idBrush **back, bool partition ) const {
 	int res, i, j;
 	idBrushSide *side, *frontSide, *backSide;
 	float dist, maxBack, maxFront, *maxBackWinding, *maxFrontWinding;
@@ -634,7 +634,11 @@ int idBrush::Split( const idPlane &plane, int planeNum, idBrush **front, idBrush
 		*back = NULL;
 	}
 
-	res = bounds.PlaneSide( plane, -BRUSH_EPSILON );
+	// Once the BSP has chosen a splitter, a thin crossing brush may be
+	// the only solid in one child. Use the plane matching tolerance when
+	// distributing contents. Keep the coarser test for CSG and splitter selection.
+	const float epsilon = partition ? BRUSH_PLANE_DIST_EPSILON : BRUSH_EPSILON;
+	res					= bounds.PlaneSide( plane, -epsilon );
 	if ( res == PLANESIDE_FRONT ) {
 		if ( front ) {
 			*front = Copy();
@@ -683,14 +687,14 @@ int idBrush::Split( const idPlane &plane, int planeNum, idBrush **front, idBrush
 		}
 	}
 
-	if ( maxFront < BRUSH_EPSILON ) {
+	if ( maxFront < epsilon ) {
 		if ( back ) {
 			*back = Copy();
 		}
 		return PLANESIDE_BACK;
 	}
 
-	if ( maxBack > -BRUSH_EPSILON ) {
+	if ( maxBack > -epsilon ) {
 		if ( front ) {
 			*front = Copy();
 		}
@@ -700,15 +704,16 @@ int idBrush::Split( const idPlane &plane, int planeNum, idBrush **front, idBrush
 	mid = new idWinding( plane.Normal(), plane.Dist() );
 
 	for ( i = 0; i < sides.Num() && mid; i++ ) {
-		mid = mid->Clip( -sides[i]->plane, BRUSH_EPSILON, false );
+		mid = mid->Clip( -sides[ i ]->plane, epsilon, false );
 	}
 
 	if ( mid ) {
-		if ( mid->IsTiny() ) {
+		// IsTiny counts long edges. A narrow rectangle across a wall can
+		// have only two of them and still enclose a substantial cross section.
+		if ( mid->IsTiny( ) && ( !partition || mid->GetArea( ) < BRUSH_EPSILON * BRUSH_EPSILON ) ) {
 			delete mid;
 			mid = NULL;
-		}
-		else if ( mid->IsHuge() ) {
+		} else if ( mid->IsHuge( ) ) {
 			// if the winding is huge then the brush is unbounded
 			common->Warning( "brush %d on entity %d is unbounded"
 						"( %1.2f %1.2f %1.2f )-( %1.2f %1.2f %1.2f )-( %1.2f %1.2f %1.2f )", primitiveNum, entityNum,
@@ -1247,7 +1252,7 @@ void idBrushList::Split( const idPlane &plane, int planeNum, idBrushList &frontL
 
 	for ( b = head; b; b = b->next ) {
 		if ( b->savedPlaneSide & BRUSH_PLANESIDE_BOTH ) {
-			b->Split( plane, planeNum, &front, &back );
+			b->Split( plane, planeNum, &front, &back, true );
 			if ( front ) {
 				frontList.AddToTail( front );
 			}
