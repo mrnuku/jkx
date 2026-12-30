@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0 complete under JKX-R05. E1–E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E1 complete under JKX-R05. E2–E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -54,6 +54,22 @@ runner checks that older maps cannot express. Compare those counts at E3.
 The Release RBSP fixture passed both titles' source, skill-independent
 trigger, protected identity, callback, key, repeat and MP exclusion checks.
 No reinforcement gameplay or live qualification yet.
+
+### E1 placement queries
+
+The shared native converter now has bounded BSP queries for support brush,
+face, standing hull and swept clearance. They use Raven actor collision
+contents independently of light occlusion. The caller supplies the actor
+dimensions and source origin 24 units above the feet. A rejected site has
+no brush. Invalid geometry or exhausted work fails the query.
+
+Release client, dedicated server and native RBSP builds passed. Synthetic
+fixtures covered a non-opaque floor, 0.125-unit floor, sloped footprint,
+monster clip, low ceiling, water, translated hurt trigger, door and lift
+travel, ledge, intervening gap and budget exhaustion. E2 must pass the
+source entities for mover checks and prefer a shared face. Cross-face probes
+sample support every eight units or less. E4 must still check live occupancy,
+moving obstacles and navigation. No map exports or lighting changed.
 
 ### Encounter qualification
 

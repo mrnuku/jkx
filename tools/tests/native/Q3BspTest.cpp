@@ -5559,6 +5559,8 @@ static void TestEncounterSources( ) {
 	Check( EncounterDecision( settings, actor ) == ENCOUNTER_PROTECTED, "direct companion" );
 }
 
+#include "Q3EncounterGeometryTest.inl"
+
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
 	const int	   brushCount = 4;
@@ -12431,6 +12433,7 @@ int main( int argc, char **argv ) {
 	TestWorldTriangleOcclusion( );
 	TestPointTriangleOcclusion( );
 	TestEncounterSources( );
+	TestEncounterGeometry( );
 	TestWorldRay( );
 	TestCoreShieldBevels( );
 	TestBaseCoolantHurt( );
