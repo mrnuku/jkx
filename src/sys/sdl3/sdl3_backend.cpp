@@ -6855,7 +6855,15 @@ static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 			common->Printf("SDL3: failed to set border mode: %s\n", SDL_GetError());
 		}
 
-		if (useBorderlessWindow) {
+		if ( parms.hiddenWindow ) {
+			// A batch drawable has no desktop placement. Restoring the visible
+			// window rectangle here also clamps captures to the monitor work area.
+			if ( !SDL_SetWindowSize( s_sdlWindow, parms.width, parms.height ) ) {
+				common->Printf( "SDL3: failed to resize hidden window: %s\n", SDL_GetError( ) );
+				s_screenParmTransitionActive = false;
+				return false;
+			}
+		} else if ( useBorderlessWindow ) {
 			SDL_Rect bounds;
 			if (spanDisplays && SDL3_GetVirtualDisplayBounds(bounds)) {
 				if (!SDL_SetWindowSize(s_sdlWindow, bounds.w, bounds.h)) {
@@ -6900,7 +6908,7 @@ static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 				restoredWidth = idMath::ClampInt(320, 16384, restoredWidth);
 				restoredHeight = idMath::ClampInt(240, 16384, restoredHeight);
 			}
-			reapplyDecoratedWindowPlacement = !parms.hiddenWindow && SDL3_UseAbsoluteWindowPlacement();
+			reapplyDecoratedWindowPlacement = SDL3_UseAbsoluteWindowPlacement( );
 			reapplyRecenterIfOutside = (r_screen.GetInteger() >= 0) || needsRecoveryPlacement;
 			reapplyFrameX = restoredX;
 			reapplyFrameY = restoredY;

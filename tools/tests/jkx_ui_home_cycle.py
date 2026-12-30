@@ -12,16 +12,16 @@ from jkx_classic_runtime import PROFILE, ROOT, RUNTIME, native_run, preserve_pro
 HOMES = ("jk2sp", "jk3sp", "jk3mp", "jk2mp", "jk2sp")
 
 
-def run(q4, width, language, label, commands, home, reduced):
+def run(q4, width, language, label, commands, home, reduced, *, height=720, interface="desktop"):
     game = PROFILE / "jkx"
     config = game / "configs" / (label + ".cfg")
     config.parent.mkdir(parents=True, exist_ok=True)
     settings = {
-        "r_screen": 1, "r_mode": -1, "r_windowWidth": width, "r_windowHeight": 720,
-        "r_customWidth": width, "r_customHeight": 720, "r_fullscreenDesktop": 0,
+        "r_screen": 1, "r_mode": -1, "r_windowWidth": width, "r_windowHeight": height,
+        "r_customWidth": width, "r_customHeight": height, "r_fullscreenDesktop": 0,
         "r_borderless": 0, "r_borderlessDefaultMigrated": 1,
         "r_multiSamples": 0, "in_mouse": 0, "in_joystick": 0, "s_noSound": 1,
-        "ui_retained": 1, "cg_hudStyle": "classic", "ui_jediHome": home,
+        "ui_retained": 1, "ui_interfaceVariant": interface, "cg_hudStyle": "classic", "ui_jediHome": home,
         "ui_retainedReducedMotion": int(reduced),
         "com_showFPS": 0, "com_showLightCount": 0, "developer": 0, "sys_lang": language,
         "fs_screenshotPath": "savepath", "r_screenshotCopyClipboard": 0,
@@ -77,10 +77,10 @@ def arena(q4, home, reduced):
     print(f"Passed {label}, reduced motion {reduced}", flush=True)
 
 
-def cycle(q4, width, language):
+def cycle(q4, width, language, *, height=720, target=None, interface="desktop"):
     label = f"home-{width}-{language}-{time.time_ns()}"
     game = PROFILE / "jkx"
-    commands = ["disconnect", "waitMsec 2000"]
+    commands = ["disconnect", "waitMsec 2000", "ui_interfaceVariantActive"]
     shots = []
     for i, home in enumerate(HOMES):
         shot = f"screenshots/{label}_{i}_{home}.png"
@@ -102,9 +102,11 @@ def cycle(q4, width, language):
             commands.extend([f'openq4_retainedGui focus "{home}-front-{button}"', "wait 4",
                              "openq4_retainedGui menu accept 1", "wait 3",
                              "openq4_retainedGui menu accept 0", "waitMsec 1300"])
-    path, log = run(q4, width, language, label, commands, HOMES[0], False)
+    path, log = run(q4, width, language, label, commands, HOMES[0], False, height=height, interface=interface)
+    if f'"ui_interfaceVariantActive" is:"{interface}"' not in log:
+        raise ValueError(f"{path}: inactive {interface} interface")
     choices = re.findall(r'"ui_jediHome" is:"([^"]+)"', log)
-    focus = re.findall(r"RETAINED_GUI path=guis/menu/jedi\.rui focus=(\S+)", log)
+    focus = re.findall(r"RETAINED_GUI path=guis/menu/(?:touch/)?jedi\.rui focus=(\S+)", log)
     expected = []
     for i, home in enumerate(HOMES):
         first = home + "-front-" + ("play" if home.endswith("mp") else "newGame")
@@ -113,16 +115,18 @@ def cycle(q4, width, language):
             expected.extend([home + "-quit-stay", first])
         if i == 0:
             expected.append("jk2sp-front-loadGame")
-    if tuple(choices) != HOMES or focus != expected or f"Vulkan: created swapchain {width}x720" not in log:
+    if tuple(choices) != HOMES or focus != expected or f"Vulkan: created swapchain {width}x{height}" not in log:
         raise ValueError(f"{path}: unexpected cycle {choices}, focus {focus}")
-    # SDL may resize the hidden surface when moving to the second screen.
-    # Use the drawable Vulkan actually presented for each screenshot.
+    # A second swapchain can replace the initial one before the first frame.
+    # Verify both the active drawable and the captured pixels.
     for shot in shots:
         before, written, _ = log.partition("Wrote screenshots/" + shot.name)
         sizes = re.findall(r"Vulkan: created swapchain (\d+)x(\d+)", before)
         if not written or not sizes:
             raise ValueError(f"Missing Vulkan capture {shot}")
         drawable = tuple(map(int, sizes[-1]))
+        if target and drawable != target:
+            raise ValueError(f"{shot}: requested {target}, measured {drawable}")
         with shot.open("rb") as stream:
             header = stream.read(24)
         if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:]) != drawable:
@@ -136,11 +140,20 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--arena", action="store_true")
     group.add_argument("--disconnect", action="store_true")
+    group.add_argument("--matrix", action="store_true", help="Require exact Vulkan drawables at all four sizes")
+    parser.add_argument("--touch", action="store_true", help="Exercise the retained touch layout with --matrix")
     args = parser.parse_args()
+    if args.touch and not args.matrix:
+        parser.error("--touch requires --matrix")
     if not PROFILE.resolve(strict=True).is_relative_to((ROOT / ".tmp").resolve()):
         parser.error("Use an isolated test profile")
     with preserve_profile():
-        if args.disconnect:
+        if args.matrix:
+            for width, height, language in ((960, 720, "hungarian"), (1280, 720, "japanese"),
+                                            (1680, 720, "korean"), (3840, 2160, "chinese")):
+                cycle(args.q4.resolve(strict=True), width, language, height=height,
+                      target=(width, height), interface="touch" if args.touch else "desktop")
+        elif args.disconnect:
             disconnect(args.q4.resolve(strict=True))
         elif args.arena:
             for home in ("jk3mp", "jk2mp"):
