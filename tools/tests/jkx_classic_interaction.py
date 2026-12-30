@@ -43,7 +43,7 @@ def evaluate(expr, state):
             raise ValueError(expr)
 
 
-def route(page, event, **values):
+def route(page, event, *, snapshot=None, **values):
     state = {key: spec.get("initial") for key, spec in page["state"].items()}
     state.update(values)
 
@@ -59,7 +59,10 @@ def route(page, event, **values):
             elif command["op"] == "playTimeline":
                 yield command["timeline"]
 
-    return list(steps(page["events"][event]))
+    actions = list(steps(page["events"][event]))
+    if snapshot is not None:
+        snapshot.update(state)
+    return actions
 
 
 class ClassicInteraction(unittest.TestCase):
@@ -102,22 +105,57 @@ class ClassicInteraction(unittest.TestCase):
                         self.assertEqual(actions.count("join_newlist"), int(not visible))
                         self.assertEqual(actions.count("arena-browser-enter"), int(visible and not reduced))
 
-    def test_home_and_quit(self):
+    def test_home_switches(self):
         page = document("jedi")
         nodes = {n["id"]: n for n in walk(page["root"])}
-        for title in ("jk2", "jk3"):
-            for mode, first in (("sp", "newGame"), ("mp", "play")):
-                variant = title + mode
-                for event, pane, focus in (("jediQuit", "quit", "stay"), ("jediStay", "front", first)):
-                    key = f"{variant}-{pane}"
-                    self.assertEqual(nodes[key]["modal"]["initialFocus"], key + "-" + focus)
+        display = {b["node"]: b["value"] for b in page["bindings"] if b["property"] == "display"}
+        # Session_PublishJediHome checks the sibling title and sibling mode
+        # independently. A one-title install can still switch between SP and MP.
+        for variant in ("jk2sp", "jk2mp", "jk3sp", "jk3mp"):
+            for title in (False, True):
+                for mode in (False, True):
+                    state = {"jedi.variant": variant, "jedi.title": title, "jedi.mode": mode}
+                    for action, enabled in (("title", title), ("mode", mode)):
+                        key = f"{variant}-front-{action}"
+                        self.assertEqual(evaluate(display[key], state), "block" if enabled else "none")
+                        self.assertEqual(nodes[key]["control"]["event"], action)
+                        self.assertNotIn(f"{variant}-quit-{action}", nodes)
+
+    def test_home_and_quit(self):
+        page = document("jedi")
+        modals = {n["id"]: n["modal"] for n in walk(page["root"]) if "modal" in n}
+        display = {b["node"]: b["value"] for b in page["bindings"] if b["property"] == "display"}
+        # Interrupt an entrance with Back, then return immediately without
+        # waiting for animation completion. Only the active pane owns focus.
+        for variant in ("jk2sp", "jk2mp", "jk3sp", "jk3mp"):
+            first = "play" if variant.endswith("mp") else "newGame"
+            for reduced in (False, True):
+                state = {"jedi.variant": variant, "motion_reduced": reduced}
+                for event in ("onActivate", "jediQuit", "jediStay", "jediQuit", "jediStay"):
+                    with self.subTest(variant=variant, event=event, reduced=reduced):
+                        actions = route(page, event, snapshot=state, **state)
+                        quitting = event == "jediQuit"
+                        key = variant + ("-quit" if quitting else "-front")
+                        visible = [k for k in modals if evaluate(display[k], state) == "block"]
+                        self.assertEqual(visible, [key])
+                        self.assertEqual(modals[key]["initialFocus"], key + "-" + ("stay" if quitting else first))
+                        self.assertEqual(modals[key]["back"], "stay" if quitting else "escape")
+                        entrances = [a for a in actions if a.endswith("-enter")]
+                        self.assertEqual(entrances, [] if reduced else [key + "-canvas-enter"])
+
+    def test_outcast_emblems(self):
+        page = document("jedi")
+        nodes = {n["id"]: n for n in walk(page["root"])}
+        for mode, count in (("sp", 1), ("mp", 2)):
+            for pane in ("front", "quit", "authors"):
+                name = f"jk2{mode}-{pane}"
+                self.assertEqual(nodes[name + "-menu3"]["type"], "vector")
+                for i in range(count):
+                    scene = nodes[f"{name}-logo{i}"]["scene"]
+                    self.assertEqual(scene["rotation"], [0, 0, 0])
                     for reduced in (False, True):
-                        actions = route(page, event, **{"jedi.variant": variant, "motion_reduced": reduced})
-                        entrances = [action for action in actions if action.endswith("-enter")]
-                        if reduced:
-                            self.assertEqual(entrances, [])
-                        elif title == "jk3":
-                            self.assertEqual(entrances, [key + "-canvas-enter"])
+                        speed = evaluate(scene["rotationSpeed"], {"motion_reduced": reduced})
+                        self.assertEqual(speed, 0 if reduced else 20)
 
     def test_transition_rest_pose(self):
         # A reduced-motion opening may skip the timeline altogether. Its

@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0 complete under JKX-R05. UI1–UI7 planned.** Bring Outcast up to the widescreen
+**UI0–UI1 complete under JKX-R05. UI2–UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -107,6 +107,29 @@ reduced motion. Back restored Join focus and Create opened on Mode.
 At 325 ms Academy was still leaving Play. At 615 ms the browser owned
 focus and accepted Back during its entrance. These probes used retained
 commands. Physical controller and touch checks remain open for UI7.
+
+### UI1 Outcast homes and navigation
+
+The Outcast nebula fills the viewport behind centered retail controls,
+vector saber beams, additive flares and the original 3D emblem. Both
+Outcast `Item_Model_Paint` implementations use zero initial yaw and
+20 ms per degree. The MP pair also uses the one-unit viewport inset.
+Reduced motion stops the models and skips the panel entrance. Switching
+titles or modes and returning from credits now replay the active entrance.
+Academy's projector and movie remain in the title-specific layout.
+
+The LLVM 23.1.7 Release `jkx-stage` build passed seven interaction checks,
+640 native availability cases and package verification. Hidden Vulkan
+runs of `jkx_ui_home_cycle.py` visited all four homes in each UI0 language
+and window size. Back interrupted Quit at 120 ms and restored initial
+focus on all twelve visits. The 1690×752 French SP and 1290×752 German
+MP captures show the Outcast backdrop reaching both edges. The Hungarian
+Academy SP capture retains the framed movie. The `--disconnect` run
+started in Academy SP, loaded Outcast Pit and returned to New Game on
+the Outcast home. `jkx_ui_single_title.py` passed SP → MP → SP for each
+isolated title with the other switch hidden and all bank hashes restored.
+These runs used engine input commands. Physical devices, exact display
+ratios and match disconnects remain part of integrated qualification.
 
 ## Enhanced Encounters campaign
 

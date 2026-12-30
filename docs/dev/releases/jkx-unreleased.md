@@ -1,5 +1,10 @@
 # JKX unreleased changes
 
+## Classic main menus
+
+- Jedi Outcast’s starfield now fills widescreen displays in single-player and multiplayer. The emblems turn at their original speed. Reduced motion keeps them still.
+- Switching games or modes and returning from credits now brings the selected menu back into view.
+
 ## Classic multiplayer menus
 
 - In both games, the server browser now opens with Scan selected and Create Server starts on Mode. Academy also plays the browser entrance when motion is enabled.

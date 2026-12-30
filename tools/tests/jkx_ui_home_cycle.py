@@ -41,6 +41,19 @@ def run(q4, width, language, label, commands, home, reduced):
     return path, log
 
 
+def disconnect(q4):
+    label = f"home-disconnect-{time.time_ns()}"
+    commands = ["disconnect", "waitMsec 2000", "ui_jediHome", "com_skipLoadingContinue 1",
+                "devmap jk2/pit", "waitMsec 1200", "getviewpos", "disconnect", "waitMsec 1800",
+                "ui_jediHome", "openq4_retainedGui report"]
+    path, log = run(q4, 1280, "english", label, commands, "jk3sp", False)
+    homes = re.findall(r'"ui_jediHome" is:"([^"]+)"', log)
+    if (homes != ["jk3sp", "jk2sp"] or "jedi.rui focus=jk2sp-front-newGame " not in log
+            or "msec to load jk2/pit" not in log):
+        raise ValueError(f"{path}: unexpected disconnect {homes}")
+    print(f"Passed {label}", flush=True)
+
+
 def arena(q4, home, reduced):
     label = f"arena-{home}-{time.time_ns()}"
     commands = ["disconnect", "waitMsec 2000", "openq4_retainedGui report"]
@@ -73,6 +86,12 @@ def cycle(q4, width, language):
         shot = f"screenshots/{label}_{i}_{home}.png"
         shots.append(game / shot)
         commands.extend(["ui_jediHome", "openq4_retainedGui report", f'screenshot "{shot}"', "wait 6"])
+        if i < len(HOMES) - 1:
+            # Back opens Quit. Interrupt its entrance and verify return focus.
+            for delay in (120, 400):
+                commands.extend(["openq4_retainedGui menu back 1", "wait 2",
+                                 "openq4_retainedGui menu back 0", f"waitMsec {delay}",
+                                 "openq4_retainedGui report"])
         if i == 0:
             # Traverse like Tab, then use a pointer in the engine's virtual 640x480 space.
             commands.extend(["openq4_retainedGui menu next 1", "openq4_retainedGui menu next 0",
@@ -86,8 +105,14 @@ def cycle(q4, width, language):
     path, log = run(q4, width, language, label, commands, HOMES[0], False)
     choices = re.findall(r'"ui_jediHome" is:"([^"]+)"', log)
     focus = re.findall(r"RETAINED_GUI path=guis/menu/jedi\.rui focus=(\S+)", log)
-    expected = [home + "-front-" + ("play" if home.endswith("mp") else "newGame") for home in HOMES]
-    expected.insert(1, "jk2sp-front-loadGame")
+    expected = []
+    for i, home in enumerate(HOMES):
+        first = home + "-front-" + ("play" if home.endswith("mp") else "newGame")
+        expected.append(first)
+        if i < len(HOMES) - 1:
+            expected.extend([home + "-quit-stay", first])
+        if i == 0:
+            expected.append("jk2sp-front-loadGame")
     if tuple(choices) != HOMES or focus != expected or f"Vulkan: created swapchain {width}x720" not in log:
         raise ValueError(f"{path}: unexpected cycle {choices}, focus {focus}")
     # SDL may resize the hidden surface when moving to the second screen.
@@ -108,12 +133,16 @@ def cycle(q4, width, language):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--arena", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--arena", action="store_true")
+    group.add_argument("--disconnect", action="store_true")
     args = parser.parse_args()
     if not PROFILE.resolve(strict=True).is_relative_to((ROOT / ".tmp").resolve()):
         parser.error("Use an isolated test profile")
     with preserve_profile():
-        if args.arena:
+        if args.disconnect:
+            disconnect(args.q4.resolve(strict=True))
+        elif args.arena:
             for home in ("jk3mp", "jk2mp"):
                 arena(args.q4.resolve(strict=True), home, home == "jk2mp")
         else:
