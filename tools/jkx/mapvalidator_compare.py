@@ -102,11 +102,22 @@ def renumbered(old, new):
         if len(sources) != 1 or len(targets) != 1:
             continue
         source, target = sources[0], targets[0]
-        if source in new_calls or target in old_calls:
+        if source == target:
             continue
         if signature[0] != "skip_runner" and (not owners[source] or not owners[source] <= current[target]):
             continue
         names[source] = target
+    # A new receiver can shift several consecutive skip indices at once.
+    # Reuse an occupied number only if its other group also moves uniquely.
+    while names:
+        destinations = set(names.values())
+        conflicts = [source for source, target in names.items()
+                     if (source in new_calls and source not in destinations)
+                     or (target in old_calls and target not in names)]
+        if not conflicts:
+            break
+        for source in conflicts:
+            del names[source]
     return names
 
 

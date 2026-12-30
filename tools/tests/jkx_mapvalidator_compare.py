@@ -80,6 +80,20 @@ class CompareTest(unittest.TestCase):
             self.write(self.roots[1], altered)
             self.assertGreater(self.check()["unexplained"], 0)
 
+    def test_overlapping_skip_indices_require_a_complete_shift(self):
+        def group(i, target):
+            return call("use", target, f"skip_runner_{i}:310")
+
+        self.write(self.roots[0], [group(241, "door"), group(243, "lift")])
+        for root in self.roots[1:]:
+            self.write(root, [group(243, "door"), group(245, "lift")])
+        self.assertEqual(self.check()["unexplained"], 0)
+        for root in self.roots[1:]:
+            self.write(root, [group(243, "door"), group(245, "unknown")])
+        result = self.check()
+        self.assertFalse(result["renumbered"])
+        self.assertGreater(result["unexplained"], 0)
+
     def test_shared_program_renumbering_keeps_owner_and_rebind(self):
         def group(i, program="test/alarm", suffix="1", status="matched"):
             return [row("angerscript", program, f"icarus_anger_{i}"),

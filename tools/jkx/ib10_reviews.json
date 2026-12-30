@@ -1,0 +1,156 @@
+[
+  {
+    "id": "37947489bee35baf21915571c90988cbec5cd99128e36e95d63084c6a2a3f955",
+    "source": "packs jk2/artus_mine #18 runner artus_mine/anger_rad",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "anger_rad_room is a different program.",
+    "check": "Check for an exact anger_rad.ibi and any new callers."
+  },
+  {
+    "id": "01adf5604034e335f5c16dcb797ae8f1e6bc571ecd2aa5d7a3014ef01722c7fc",
+    "source": "loose jk2/artus_mine #18 runner artus_mine/anger_rad",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "anger_rad_room is a different program.",
+    "check": "Check for an exact anger_rad.ibi and any new callers."
+  },
+  {
+    "id": "ece908c23281e2df914493d9ca526e54ba6271b8ff61ce00080386b33730e102",
+    "source": "packs jk2/ns_hideout #143 runner ns_hideout/rail_turret1",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "No static activation of rail_turret1 found.",
+    "check": "Check for rail_turret1.ibi and a dynamic use of the receiver."
+  },
+  {
+    "id": "ed376c2db4b901cde1b358a8e1054cb8bb15b8f5efbefae2b0e5c390bd0e0868",
+    "source": "loose jk2/ns_hideout #143 runner ns_hideout/rail_turret1",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "No static activation of rail_turret1 found.",
+    "check": "Check for rail_turret1.ibi and a dynamic use of the receiver."
+  },
+  {
+    "id": "ed3bd9ae9adc39d1630e95893c1a042d57d035f768320afae36442675dd36793",
+    "source": "packs jk2/ns_starpad #83 runner ns_starpad/lady_destroyed",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "No static activation of lady_destroyed found.",
+    "check": "Check for lady_destroyed.ibi and a dynamic use of the receiver."
+  },
+  {
+    "id": "c88c6d6c1ec89c564a9aba5bac6d78b6cebc94c70f5a0525c7441126edc07c6b",
+    "source": "loose jk2/ns_starpad #83 runner ns_starpad/lady_destroyed",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "No static activation of lady_destroyed found.",
+    "check": "Check for lady_destroyed.ibi and a dynamic use of the receiver."
+  },
+  {
+    "id": "3ea766f8e4293af998cda02ce87066d96a0ec843a4633de70783c146422dfdee",
+    "source": "packs jk2/yavin_canyon #377 runner yavin_canyon/fly_overs4",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "fly_overs activates the receiver but fly_overs4.ibi is absent.",
+    "check": "Trace runner 305 at offset 419 and recheck the exact retail path."
+  },
+  {
+    "id": "96de2a0079deae88a46d33da83133ca497898a649971e0805823aaedcfea294e",
+    "source": "loose jk2/yavin_canyon #377 runner yavin_canyon/fly_overs4",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "fly_overs activates the receiver but fly_overs4.ibi is absent.",
+    "check": "Trace runner 305 at offset 419 and recheck the exact retail path."
+  },
+  {
+    "id": "d429bce3a945c8699750a59367cb4074d3ff571f1de36d79d91b836702c144f9",
+    "source": "packs jk2/yavin_trial #495 runner yavin_trial/floatdown",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "No static activation of floatdown found.",
+    "check": "Check for floatdown.ibi and a dynamic use of the receiver."
+  },
+  {
+    "id": "c5482c24e5e60aaa828e847aab8d4937c613e2068bd6df312426bf40aa59bf19",
+    "source": "loose jk2/yavin_trial #495 runner yavin_trial/floatdown",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "No static activation of floatdown found.",
+    "check": "Check for floatdown.ibi and a dynamic use of the receiver."
+  },
+  {
+    "id": "4d818d4fdc83d30df61411ced4a4672cc62c97bc495311296a3b64406906ba42",
+    "source": "packs jk3/hoth3 #267 painscript BS_WANDER",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "G_ActivateBehavior only resolves built-ins on NPCs. The non-NPC runner retains the literal name without a matching program.",
+    "check": "Inspect scriptName_SET_PAINSCRIPT and the independently linked use callback against code/game/NPC_utils.cpp."
+  },
+  {
+    "id": "16b54a30c4548f234404bfd6a058d090b941ed428fe65610d86769b17046d80f",
+    "source": "loose jk3/hoth3 #267 painscript BS_WANDER",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "G_ActivateBehavior only resolves built-ins on NPCs. The non-NPC runner retains the literal name without a matching program.",
+    "check": "Inspect scriptName_SET_PAINSCRIPT and the independently linked use callback against code/game/NPC_utils.cpp."
+  },
+  {
+    "id": "fd4c5b4ec89062b21e400b951bec1ee71f22350baef4648e4f589b3ebf229b29",
+    "source": "packs jk3/t1_sour #23 runner falcon_obj",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "Trigger 24 targets t483 but falcon_obj.ibi is absent.",
+    "check": "Activate trigger_once 24 and check receiver 23 independently of its missing program."
+  },
+  {
+    "id": "24848754c6a495272e3502c8f4a8403632e22b23c919ff4553387d1434252e4f",
+    "source": "loose jk3/t1_sour #23 runner falcon_obj",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "Trigger 24 targets t483 but falcon_obj.ibi is absent.",
+    "check": "Activate trigger_once 24 and check receiver 23 independently of its missing program."
+  },
+  {
+    "id": "80d3f9a1e7abd05973685216c2b1cecb405896f3fbfe9531426a8676370dfdfd",
+    "source": "packs jk3/t2_rogue #113 runner t3_rogue/field_off",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "The field counter also activates a func_usable. The referenced t3_rogue program is absent.",
+    "check": "Trace counter 112 and sibling usable 116 separately and check for t3_rogue/field_off.ibi."
+  },
+  {
+    "id": "f0117c9a8187659e6f1f99f30b50972e94fb09635627e32730bc36fd9807446b",
+    "source": "packs jk3/t2_rogue #118 runner t3_rogue/field_off",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "The field counter also activates a func_usable. The referenced t3_rogue program is absent.",
+    "check": "Trace counter 117 and sibling usable 121 separately and check for t3_rogue/field_off.ibi."
+  },
+  {
+    "id": "9c426a9e65707f5228c62250452d7f20aefdc108d186c8603447ce12aa80d627",
+    "source": "packs jk3/t2_rogue #126 runner t3_rogue/field_off",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "The field counter also activates a func_usable. The referenced t3_rogue program is absent.",
+    "check": "Trace counter 125 and sibling usable 127 separately and check for t3_rogue/field_off.ibi."
+  },
+  {
+    "id": "d93fd7151264f60582ab5abb0789e44cda02c955e9708e39f077e8136430eaf3",
+    "source": "loose jk3/t2_rogue #113 runner t3_rogue/field_off",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "The field counter also activates a func_usable. The referenced t3_rogue program is absent.",
+    "check": "Trace counter 112 and sibling usable 116 separately and check for t3_rogue/field_off.ibi."
+  },
+  {
+    "id": "145eefe21474e11d4ad3fbbbe1912f256faeba5ff29cb49d604e4c4e9e6e01f9",
+    "source": "loose jk3/t2_rogue #118 runner t3_rogue/field_off",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "The field counter also activates a func_usable. The referenced t3_rogue program is absent.",
+    "check": "Trace counter 117 and sibling usable 121 separately and check for t3_rogue/field_off.ibi."
+  },
+  {
+    "id": "9ed6c5470343245890cc726989938241190bcffa7dffb8d4afdc9bec2d97d40d",
+    "source": "loose jk3/t2_rogue #126 runner t3_rogue/field_off",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "The field counter also activates a func_usable. The referenced t3_rogue program is absent.",
+    "check": "Trace counter 125 and sibling usable 127 separately and check for t3_rogue/field_off.ibi."
+  },
+  {
+    "id": "0e87d68c70ca57e509cab505045e7a81bffc00d727866937255e755b2e2ab824",
+    "source": "packs jk3/vjun2 #1306 spawnscript BS_WANDER",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "G_ActivateBehavior only resolves built-ins on NPCs. The non-NPC runner retains the literal name without a matching program.",
+    "check": "Inspect scriptName_SET_SPAWNSCRIPT and the independently linked use callback against code/game/NPC_utils.cpp."
+  },
+  {
+    "id": "ced65df19b27f7728f0c903d40ae1e2abbc59dc7774055a88f63a75c636d883e",
+    "source": "loose jk3/vjun2 #1306 spawnscript BS_WANDER",
+    "owner": "SP ICARUS retail inventory",
+    "reason": "G_ActivateBehavior only resolves built-ins on NPCs. The non-NPC runner retains the literal name without a matching program.",
+    "check": "Inspect scriptName_SET_SPAWNSCRIPT and the independently linked use callback against code/game/NPC_utils.cpp."
+  }
+]

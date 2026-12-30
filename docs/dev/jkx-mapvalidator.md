@@ -151,6 +151,20 @@ the exact report `id`, `owner`, `reason` and `check`. Duplicate, unused
 and incomplete entries fail. An exception cannot waive a disagreement
 between loose and packed outputs.
 
+For the IB0 to IB10 comparison use `--exceptions tools/jkx/ib10_reviews.json`.
+This records both exports of nine missing retail runner programs and two
+non-NPC `BS_WANDER` fields previously reported as unresolved. Each ID
+includes the map CRC, export, source field and exact status change. Keep
+these dependencies visible in the findings. A newer baseline needs its
+own review.
+
+Generated skip numbers can shift when a receiver is added. An actor group
+can also take the number of an earlier actor that shares its program.
+Compare renamed groups only when the complete sets of literal calls match
+uniquely, including repeated calls, roles, nested RUN paths and offsets.
+For actor callbacks the original source actors must retain their programs.
+Compare individual result statuses after resolving these names.
+
 A receiver retained without a retail program needs matching source aliases,
 the original script name, an explicit PK3 miss and no generated program
 in the inventory before it counts as external. A programless authored
