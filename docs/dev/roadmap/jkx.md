@@ -361,6 +361,21 @@ Their health meters matched the reported 150 against 100 each.
 Power Duel suppresses the ordinary Duel opponent panel, so this run
 does not qualify that panel or spectator portraits.
 
+Run `tools/tests/jkx_ui_campaign_hud.py --q4 <retail-root>` for Pit and
+Yavin1b. Both 720p Vulkan captures showed the binocular mask during
+forward movement and a change from 40° to 20°. The goggles replaced
+the mask and both devices drew their charge bars as the battery drained.
+A battery pickup restored 1,000 units. A target grant supplied 50 power
+cells. The charge bolt and disruptor icon cleared, and refilling an
+empty disruptor removed the warning. These checks cover SP on foot.
+
+On Yavin1b, rank-three Sight tracked the Reborn as the fixture moved
+it and placed a solid rock in front of it. The trace fraction fell from
+1 to 0.266. The projected health bar moved and remained visible until
+release with debug bars disabled. First-person Rage reddened the view
+and faded on expiry with the recovery deadline still active. The fixture
+uses transient entities and leaves the staged map unchanged.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes

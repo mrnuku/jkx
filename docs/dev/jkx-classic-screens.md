@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 59 · **Fixture** 12 · **Unverified** 21 · **Separate** 2
+**Live** 63 · **Fixture** 11 · **Unverified** 18 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -85,16 +85,16 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | SP | Strogg wristcomm | `hud/remastered_objectives_strogg` | `hud.width` | [RetainedHud](../../src/ui/RetainedHud.cpp) | Separate — Open both datapads and check the GUI path. Neither campaign requires a Strogg host. |
 | JK2 | Outcast meters and datapad | `hud/status_outcast` | `padPage` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Compare scaled SP and MP dials and open the datapad. |
 | JK3 | Academy meters | `hud/status_academy` | `hud.scale` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Compare scaled SP and MP dials and restore Classic after Stock. |
-| SP | Pickups and campaign warnings | `hud/status_campaign` | `chargeAlpha` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Collect ammo and run a charge into the warning state. |
+| SP | Pickups and campaign warnings | `hud/status_campaign` | `chargeAlpha` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both titles showed the battery bolt and disruptor pickup, cleared both, then removed the empty-ammo warning after refill. |
 | All | Weapon, Force or inventory selection | `hud/status_selector` | `jk.inventory` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Cycle inventory in SP. Verify MP selector expiry separately. |
 | JK3SP | Datapad artwork and Moves | `hud/pad_academy` | `page` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Open Moves and inspect saber clearance. |
 | SP | Mount and emplacement indicators | `hud/status_vehicle` | `page` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Mount a vehicle and compare optics before and after dismount. |
 | All | Rocket lock | `hud/status_lock` | `count` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Lock geometry. Verify a moving target and release. |
 | All | Damage overlay | `hud/status_blob` | `blob` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Impact layout. Take damage and wait for fade. |
-| All | Power tint | `hud/status_tint` | `rage` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Tint layout. Activate Rage and allow it to expire. |
-| All | Zoom or goggles | `hud/status_optics` | `battery` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Check zoom center and battery readout while moving. |
+| All | Power tint | `hud/status_tint` | `rage` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Academy SP first-person Rage reddened the view and faded into recovery. Arena tints retain UI6 fixture coverage. |
+| All | Zoom or goggles | `hud/status_optics` | `battery` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both SP titles moved during 40° to 20° zoom, drained charge and displayed both optical masks and battery bars. MP remains separate. |
 | All | Reticle and target label | `hud/status_target` | `runs` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Projection. Aim at an ally and move off target. |
-| JK3SP | Sight health bars | `hud/status_sight` | `actors` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Enable Sight and move the target behind a wall. |
+| JK3SP | Sight health bars | `hud/status_sight` | `actors` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Rank-three Sight tracked a Reborn behind solid cover and removed its meter on release. |
 | SP | Cinematic bars and scripted text | `hud/status_messages` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Check Kejim notifications and caption expiry. Inspect cinematic bars separately. |
 | All | Clash and effect flashes | `hud/status_flash` | `clash` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Clash blades and check flash decay. |
 | MP | Lagometer samples | `hud/status_network` | `chart` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Lagometer alignment. Compare with injected jitter. |
