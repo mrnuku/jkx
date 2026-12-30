@@ -8,11 +8,20 @@
 
 static const idEventDef EV_BarrelExplode( "<barrelExplode>", NULL );
 
-CLASS_DECLARATION( idEntity, jkxBreakableModel )
+CLASS_DECLARATION( idMover, jkxBreakableModel )
 EVENT( EV_StartNamedRoff, jkxBreakableModel::Event_StartPropRoff )
 EVENT( EV_Activate, jkxBreakableModel::Event_Activate )
 EVENT( EV_BarrelExplode, jkxBreakableModel::Event_ExplodeDeath )
 END_CLASS
+
+// Model use and damage own the collision mask, including shot-only props.
+void jkxBreakableModel::Show( ) {
+	idEntity::Show( );
+}
+
+void jkxBreakableModel::Hide( ) {
+	idEntity::Hide( );
+}
 
 void jkxBreakableModel::Think( ) {
 	ThinkRoffProp( );

@@ -7,6 +7,16 @@ import re
 # G_SpawnEntitiesFromString calls SP_worldspawn directly, bypassing F_PARM1.
 # Query ENTITYNUM_WORLD by number because Q4 may supply its name from a def.
 REACTOR = """
+void ibBeam(string propName, string tagName) {
+    entity emitter = sys.getEntity(propName);
+    entity goalTag = sys.getEntity(tagName);
+    if (!emitter || !goalTag || !emitter.getFloatKey("scripted_mover")) { return; }
+    vector delta = emitter.getOrigin() - goalTag.getOrigin();
+    vector facing = sys.angToForward(emitter.getAngles()) - sys.angToForward(goalTag.getAngles());
+    if (sys.vecLength(delta) < 0.1 && sys.vecLength(facing) < 0.01) {
+        sys.println("IB_BEAM " + propName + " " + tagName);
+    }
+}
 void ibProbe() {
     entity ibWorld = sys.getEntity("*4094");
     entity sniper = sys.getEntity("q3_combat_actor_spawner_147");
@@ -14,14 +24,20 @@ void ibProbe() {
         ibWorld.getKey("title") != "jk2" || sniper.getKey("spawn_actor_alias") != "st_sniper4") { return; }
     sys.println("IB_PARMS world=[" + ibWorld.getKey("source_parm1") + "] sniper=[" +
                 sniper.getKey("source_parm1") + "]");
-}
-"""
+""" + "".join(
+    f'    ibBeam("q3_prop_{1177 + i}", "q3_ref_tag_{side}_beam_pos{i % 3 + 1}");\n'
+    for i, side in enumerate(["floor"] * 3 + ["ceiling"] * 3)
+) + "}\n"
 
 # Runner 109 uses d_spawn to arm two trigger_once brushes via target_activate.
 # t333/t337 identify the spawners only. common/oz_attack sets Kyle as enemy.
 GROUPS = {"t333": (1180, 1181), "t337": (1183, 1184, 1185, 1188)}
 SHIELDS = """
 void ibArm() {
+    entity generator = sys.getEntity("q3_prop_45");
+    if (generator && generator.getFloatKey("anim_end") == 1 && generator.getFloatKey("script_shader_anim")) {
+        sys.println("IB_GENERATOR");
+    }
     entity firstGate = sys.getEntity("q3_trigger_97");
     entity secondGate = sys.getEntity("q3_trigger_1186");
     if (!firstGate || !secondGate || !firstGate.getFloatKey("inactive") ||
@@ -55,7 +71,7 @@ def commands(level, unit):
     if level == "doom_shields":
         # Leave targeting enabled. Present Kyle in each group's sightline.
         yield from [f"testMission call ibArm {unit}", "waitMsec 1800", "testMission call ibSample", "wait 6",
-                    "setviewpos 1856 2336 -8 270", "waitMsec 3000", "testMission call ibSample", "wait 6",
+                    "setviewpos 1856 2336 16 270", "waitMsec 3000", "testMission call ibSample", "wait 6",
                     "setviewpos 1328 1920 56 0", "waitMsec 3000", "testMission call ibSample"]
     else:
         yield f"testMission call ibProbe {unit}"
@@ -66,7 +82,11 @@ def check(level, log):
     if level == "cairn_reactor":
         if "IB_PARMS world=[] sniper=[5]" not in log:
             raise RuntimeError("Cairn world and ordinary spawn parm handling diverged")
+        if len(set(re.findall(r"^IB_BEAM (q3_prop_\d+)", log, re.M))) != 6:
+            raise RuntimeError("Cairn emitters did not all reach the authored tags and facing")
         return
+    if "IB_GENERATOR" not in log:
+        raise RuntimeError("Doom Shields generator did not retain the end frame and shader flag")
     if not re.search(r"^IB_SENTRY_GATES$", log, re.M):
         raise RuntimeError("d_spawn did not arm and retire both sentry triggers")
     enemies = set()

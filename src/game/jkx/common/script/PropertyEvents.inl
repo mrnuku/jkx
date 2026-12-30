@@ -498,9 +498,11 @@ static bool ShaderClockReceiver( const idEntity &entity ) {
 		return false;
 	}
 	const char *type = args.GetString( "source_classname", args.GetString( "source_class" ) );
-	return entity.GetGameTitle( ) == jkx::GAME_JK3 || entity.IsType( idMover::Type ) ||
-		   entity.IsType( idMover_Binary::Type ) || entity.IsType( idMover_Periodic::Type ) ||
-		   entity.IsType( jkxUsable::Type ) || !idStr::Icmpn( type, "func_", 5 ) ||
+	const bool	mover = entity.IsType( idMover::Type ) &&
+						( !entity.IsType( jkxBreakableModel::Type ) || args.GetBool( "scripted_mover" ) );
+	return entity.GetGameTitle( ) == jkx::GAME_JK3 || mover || entity.IsType( idMover_Binary::Type ) ||
+		   entity.IsType( idMover_Periodic::Type ) || entity.IsType( jkxUsable::Type ) ||
+		   !idStr::Icmpn( type, "func_", 5 ) ||
 		   ( entity.IsType( idStaticEntity::Type ) && args.GetBool( "shader_frames" ) );
 }
 

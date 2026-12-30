@@ -228,11 +228,12 @@ idMover::~idMover( void ) {
 	SetPhysics( NULL );
 }
 
-// Both SP versions of Q3_Lerp2Pos promote a brush on demand. The
-// converter knows which receivers can move. Leave other breakables on
-// idEntity physics and preserve their existing save record.
+// Brushes can be marked at conversion. A model may first receive MOVE
+// through a runtime AFFECT. Preserve static physics and the old save
+// record until the receiver actually becomes a mover.
 static bool StaticBreakable( const idMover &mover ) {
-	return mover.IsType( jkxBreakableBrush::Type ) && !mover.spawnArgs.GetBool( "scripted_mover" );
+	return ( mover.IsType( jkxBreakableBrush::Type ) || mover.IsType( jkxBreakableModel::Type ) ) &&
+		   !mover.spawnArgs.GetBool( "scripted_mover" );
 }
 
 /*
@@ -1922,7 +1923,8 @@ int idEntity::BeginRoff( int clip, int scope, const idAngles &angles ) {
 	if ( gameLocal.isMultiplayer ) {
 		spawnArgs.SetVector( "roff_initial_origin", GetPhysics( )->GetOrigin( ) );
 		spawnArgs.SetAngles( "roff_initial_angles", angles );
-	} else if ( IsType( idMover::Type ) ) {
+	} else if ( IsType( idMover::Type ) &&
+				( !IsType( jkxBreakableModel::Type ) || spawnArgs.GetBool( "scripted_mover" ) ) ) {
 		// Both SP versions of G_Roff leave linear travel enabled after the
 		// last sample. Actors use this same field for weapon fire instead.
 		spawnArgs.SetBool( "alt_fire", true );
@@ -2017,9 +2019,11 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 	// Match the converter's MOVE range while leaving rotation-only tics
 	// unchanged. The native parametric end time must fit a signed clock.
 	const float limit = origin ? ( 1 << 22 ) * 0.001f : 600.0f;
+	const bool	promote =
+		!gameLocal.isMultiplayer && IsType( jkxBreakableModel::Type ) && !spawnArgs.GetBool( "scripted_mover" );
 	if ( !gameLocal.world || !jkx::TargetScriptAuthority( gameLocal.GameVariant( ), gameLocal.isClient ) ||
-		 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) || !spawnArgs.GetBool( "scripted_mover" ) ||
-		 !( seconds >= 0.0f && seconds <= limit ) ||
+		 ( gameLocal.isMultiplayer && GetGameTitle( ) != jkx::GAME_JK3 ) ||
+		 ( !promote && !spawnArgs.GetBool( "scripted_mover" ) ) || !( seconds >= 0.0f && seconds <= limit ) ||
 		 gameLocal.time > idMath::INT_MAX - jkx::ScriptTravelTime( seconds ) ) {
 		gameLocal.Warning( "JKX_MOVE_INVALID on '%s' (duration %g)", GetName( ), seconds );
 		idThread::ReturnInt( 0 );
@@ -2027,6 +2031,27 @@ void idMover::ScriptMotion( const idVec3 *origin, const idVec3 *milliDegrees, fl
 	}
 	if ( spawnArgs.GetBool( "roff_active" ) ) {
 		CancelRoff( spawnArgs.GetInt( "roff_scope" ) );
+	}
+	if ( promote ) {
+		// Q3_Lerp2Pos and CQuake3GameInterface::Lerp2Pos promote the
+		// current receiver to ET_MOVER, even for zero-duration placement.
+		// Keep the live transform and collision state, including prior USEs.
+		idPhysics *body = GetPhysics( );
+		physicsObj.SetSelf( this );
+		physicsObj.SetClipModel( new idClipModel( body->GetClipModel( ) ), 1.0f );
+		physicsObj.SetContents( body->GetContents( ) );
+		physicsObj.SetClipMask( body->GetClipMask( ) );
+		dest_position = body->GetOrigin( );
+		dest_angles	  = body->GetAxis( ).ToAngles( );
+		physicsObj.SetOrigin( dest_position );
+		physicsObj.SetAxis( body->GetAxis( ) );
+		if ( body->GetContents( ) & CONTENTS_SOLID ) {
+			physicsObj.SetPusher( 0 );
+		}
+		SetPhysics( &physicsObj );
+		splineStateThread.SetName( "SplineStateThread" );
+		splineStateThread.SetOwner( this );
+		spawnArgs.SetBool( "scripted_mover", true );
 	}
 	// Raven's nonlinear stop is a quarter sine. Q4's decelerating sine has
 	// the same curve with a sqrt(1/2) distance factor built into its speed.
