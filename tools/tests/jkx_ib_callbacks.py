@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import time
 
+import jkx_ib_machinery as machinery
+import jkx_ib_receivers as receivers
 from jkx_setup_recipes import CLIENT, ROOT, RUNTIME, native_run, staged_catalog
 
 
@@ -259,14 +261,40 @@ void ibSample() {
     f'    ibField("{counter}", sys.getEntity("q3_relay_{counter}"), sys.getEntity("q3_runner_{runner}"), '
     f'sys.getEntity("q3_usable_{field}"));\n' for counter, runner, field in FIELDS
 ) + "}\n"
-CASES = {"hoth2": HOTH, "t1_sour": SOUR, "t2_rogue": ROGUE}
+
+# Four trigger_multiple brushes have neither a callback nor a destination.
+# Check the empty slots and exercise their neighbours through Use_Multi.
+# Read the actual worldspawn selection (ENTITYNUM_WORLD), even when muted.
+VJUN = """
+void ibAmbient() {
+    entity ibWorld = sys.getEntity("*4094");
+    if (ibWorld) { sys.println("IB_AMBIENT " + ibWorld.getKey("ambient_current")); }
+}
+"""
+AMBIENTS = {
+    "vjun2": ((233, "windmix1"), (235, "powercore")),
+    "vjun3": ((253, "quietroom"), (255, "doom_tiebay")),
+}
+EMPTY = {"vjun2": (234, 1355, 1357), "vjun3": (254,)}
+T544 = tuple(f"q3_combat_actor_spawner_{i}_actor" for i in (834, 835, 837, 838, 840))
+CASES = {"hoth2": HOTH, "t1_sour": SOUR, "t2_rogue": ROGUE, "vjun2": VJUN, "vjun3": VJUN}
 
 
 def commands(level, unit):
     yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1", "devmap jk3/" + level, "waitMsec 16000", "notarget", "god",
                 "fs_debug 1", f"touchFile maps/jk3/{level}.script", "fs_debug 0"]
-    if level == "hoth2":
+    if level in AMBIENTS:
+        for source in EMPTY[level]:
+            yield f"testMission q3_trigger_{source}"
+        for source, _ in AMBIENTS[level]:
+            yield from [f"trigger q3_trigger_{source}", "wait 4", f"testMission call ibAmbient {unit}", "wait 4"]
+            unit = ""
+        if level == "vjun2":
+            # Only the middle brush (1356) activates the t544 squad here.
+            children = [f"testMission {actor}" for actor in T544]
+            yield from [*children, "trigger q3_trigger_1356", "waitMsec 1200", *children]
+    elif level == "hoth2":
         # g_emplaced.cpp EMPLACED_PLAYERUSE checks the actual driver. Approach
         # from behind facing the authored yaw before entering the native seat.
         yield from [f"testMission call ibReady {unit}", "wait 6", "trigger q3_trigger_312", "waitMsec 800",
@@ -281,7 +309,20 @@ def commands(level, unit):
 
 
 def check_academy(level, log):
-    if level == "hoth2":
+    if level in AMBIENTS:
+        for source in EMPTY[level]:
+            if not re.search(rf"^testMission: missing=q3_trigger_{source}\b", log, re.M):
+                raise RuntimeError(f"Unexpected receiver for empty {level} trigger {source}")
+        rows = re.findall(r"^IB_AMBIENT (\w+)$", log, re.M)
+        if rows != [sound for _, sound in AMBIENTS[level]]:
+            raise RuntimeError(f"{level} ambient transitions: {rows}")
+        if level == "vjun2":
+            for actor in T544:
+                before = re.search(rf"^testMission: missing={actor}\b", log, re.M)
+                after = re.search(rf"^testMission: name={actor} health=[1-9]\d* hidden=0\b", log, re.M)
+                if not before or not after or before.start() >= after.start():
+                    raise RuntimeError(f"Trigger 1356 did not spawn {actor}")
+    elif level == "hoth2":
         rows = re.findall(r"^IB_(READY|SPAWN|ATTACK)$", log, re.M)
         if rows != ["READY", "SPAWN", "ATTACK"]:
             raise RuntimeError(f"Walker or E-Web handoff failed: {rows}")
@@ -297,6 +338,9 @@ def check_academy(level, log):
 
 
 def probe(level, unit):
+    for group in (machinery, receivers):
+        if level in group.CASES:
+            return group.CASES[level], list(group.commands(level, unit))
     if level in MAPS:
         return sequence(level, unit)
     if level in CASES:
@@ -310,7 +354,7 @@ def probe(level, unit):
 
 
 def run(q4, profile, level):
-    title = "jk3" if level in CASES else "jk2"
+    title = "jk3" if level in CASES or level in receivers.CASES else "jk2"
     cache = profile / "setup/content"
     bank = cache / f"jkx/maps_{title}.pk4"
     if not bank.is_file():
@@ -346,7 +390,11 @@ def run(q4, profile, level):
     print("\n".join(line for line in log.splitlines() if line.startswith("IB_")), flush=True)
     if not re.search(r"^IB_DONE\b", log, re.M) or re.search(r"^(?:FATAL|ERROR):", log, re.M):
         raise RuntimeError(f"{level} did not finish cleanly")
-    if level in MAPS:
+    if level in machinery.CASES:
+        machinery.check(level, log)
+    elif level in receivers.CASES:
+        receivers.check(level, log)
+    elif level in MAPS:
         check_actor(level, log)
     elif level in CASES:
         check_academy(level, log)
@@ -356,7 +404,7 @@ def run(q4, profile, level):
 
 
 def main():
-    levels = (*MAPS, *PROBES, *CASES)
+    levels = (*MAPS, *PROBES, *CASES, *machinery.CASES, *receivers.CASES)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
