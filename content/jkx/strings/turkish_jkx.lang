@@ -192,5 +192,7 @@
 	"#str_990000"	"0 ile 2147483647 arasında bir sayı girin."
 	"#str_990001"	"Mor"
 	"#str_990002"	"Çıkmak için geri hareket et."
+	"#str_990003"	"Önbellekte"
+	"#str_990004"	"Esc ile atla"
 	"#str_07133"	"<boş>"
 }

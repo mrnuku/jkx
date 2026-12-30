@@ -4,7 +4,7 @@ import build_retained_screens as ui
 from labels import classic_label
 from panels import rect
 from remastered_hud_base import AND, S, op, sel, u
-from ticks import loading_bar, loading_stage
+from ticks import map_progress
 
 
 def document():
@@ -55,7 +55,7 @@ def document():
         rows.append(row(f"line{i}", op(">", S("jk.lineCount"), i), y, S(f"jk.line{i}")))
     rows.append(row("motd", AND(academy, op("!=", S("jk.motd"), "")), u(433), S("jk.motd")))
     # MP titles share the same nine ticks and baseline.
-    bar = loading_bar(doc, "loading", loading_stage(S("map_loading")), "jk2mp")
+    bar = map_progress(doc, "jk2mp")
     canvas = ui.group("canvas", {**ui.absolute(top=0, width=960, height=720), "left": ui.length(50, "%"),
                                  "margin-left": ui.length(-480)}, [bar, *rows])
     return doc.build(ui.group("root", {**ui.FULL, "opacity": ui.number(1), "background-color": ui.colour([0, 0, 0, 1]),

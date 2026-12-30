@@ -28,6 +28,7 @@ If you have questions concerning this license or the applicable additional terms
 
 
 #include "../tools/setup/MapCache.h"
+#include "../tools/setup/LoadingProgress.h"
 #include "../tools/q3converter/Q3SubmapFiles.h"
 #include "../tools/upscale/Schedule.h"
 #include "NativeInputDispatch.h"
@@ -80,6 +81,9 @@ If you have questions concerning this license or the applicable additional terms
 #if defined( USE_SDL3 )
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_timer.h>
 #endif
 #include "ParallelJobSystem.h"
 #if defined( __APPLE__ )
@@ -205,6 +209,10 @@ static void Session_BeginBlockingLoadPresentationFrame( void ) {
 		com_frameRealTime = Sys_Milliseconds();
 	}
 }
+
+#if defined( JKX_SETUP ) && defined( USE_SDL3 ) && !defined( ID_DEDICATED )
+#include "jkx/SetupLoading.inl"
+#endif
 
 static const char *Session_GetFramePacingBoundName( openq4FramePacingBound_t boundMode ) {
 	switch ( boundMode ) {
@@ -8020,6 +8028,9 @@ void idSessionLocal::LoadLoadingGui( const char *mapName ) {
 										   message ? loadingLevelName.c_str( ) : "" );
 		}
 		guiLoading->SetStateFloat( "map_loading", 0.0f );
+#ifdef JKX_NCNN
+		guiLoading->SetStateFloat( "jk.pbrFraction", -1.0f );
+#endif
 		guiLoading->SetStateString( "loading_bkgnd", loadingBackground.c_str() );
 		guiLoading->SetStateInt( "loading_bkgnd_canvasfill", loadingBackgroundCanvasFill ? 1 : 0 );
 		// Preserve compatibility with GUIs that still key off the old "wide" state to select
@@ -9056,6 +9067,11 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	FS_ReleaseLevelLoadCache();
 #ifdef JKX_NCNN
 	jkxUpscale::StartMap( mapString );
+	if ( guiLoading && guiLoading->State( ).GetFloat( "jk.pbrFraction", "-1" ) >= 0.0f ) {
+		guiLoading->SetStateFloat( "jk.pbrFraction", -1.0f );
+		SetRetainedLoadingPhase( RETAINED_LOAD_FINISHING );
+		guiLoading->StateChanged( common->GetPresentationTime( ) );
+	}
 #endif
 	mediaFinishMsec = Sys_Milliseconds() - phaseStart;
 	phaseStart = Sys_Milliseconds();
@@ -11764,6 +11780,23 @@ void idSessionLocal::PacifierUpdate() {
 		targetPct = Max( targetPct, shownPct );
 		PublishRetainedLoadingCount();
 		PublishRetainedLoadingTip( false );
+#ifdef JKX_NCNN
+		if ( const jkxUpscale::LoadingProgress *pbr = jkxUpscale::MapProgress( ) ) {
+			// Material work has a known item count, independent of the loader's
+			// byte estimate. Keep that estimate intact for the final handoff.
+			const idLangDict *lang	= common->GetLanguageDict( );
+			const char		 *phase = lang->GetString( "#str_989972" );
+			const idStr		  count = va( "%d/%d", pbr->completed, pbr->total );
+			guiLoading->SetStateString( "loading_phase", phase );
+			guiLoading->SetStateString( "loading_count", count );
+			guiLoading->SetStateFloat( "jk.pbrFraction", static_cast<float>( pbr->completed ) / pbr->total );
+			guiLoading->SetStateString( "jk.pbrCount", va( "%s %s", phase, count.c_str( ) ) );
+			guiLoading->SetStateString( "jk.pbrHits", va( "%s %d", lang->GetString( "#str_990003" ), pbr->hits ) );
+			guiLoading->SetStateString(
+				"jk.pbrTime",
+				pbr->secondsLeft < 0 ? "" : va( "~%02d:%02d", pbr->secondsLeft / 60, pbr->secondsLeft % 60 ) );
+		}
+#endif
 
 		// Keep progress accurate, but smooth visual jumps when read-count deltas arrive in bursts.
 		const float alpha = idMath::ClampFloat( 0.0f, 1.0f, ( elapsedMs * 0.001f ) * 20.0f );
@@ -11799,6 +11832,12 @@ idSessionLocal::Draw
 ===============
 */
 void idSessionLocal::Draw() {
+#if defined( JKX_SETUP ) && defined( USE_SDL3 ) && !defined( ID_DEDICATED )
+	if ( jkxSetup::setupLoading ) {
+		jkxSetup::setupLoading->Redraw( common->GetPresentationTime( ) );
+		return;
+	}
+#endif
 	// a recording tells consecutive gameplay frames from ones a menu or a load came between
 	renderDemoDrawSerial++;
 	if ( movieCount != 0 ) {

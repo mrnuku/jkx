@@ -1,7 +1,32 @@
 # Copyright (C) 2026 JKX
 """Editable vector ticks on the Classic 640 Ã— 480 canvas."""
 import build_retained_screens as ui
-from remastered_hud_base import op, sel
+from labels import classic_label
+from remastered_hud_base import S, op, sel, u
+
+
+def map_progress(doc, variant):
+    """Use the same rail for the map and its optional PBR pass."""
+    doc.state["jk.pbrFraction"] = {"type": "number", "initial": -1}
+    active = op(">=", S("jk.pbrFraction"), 0)
+    fraction = sel(active, S("jk.pbrFraction"), S("map_loading"))
+    bar = loading_bar(doc, "loading", loading_stage(fraction), variant)
+    # Keep both rows beside the rail, below the Force icons and MP details.
+    top = 443 if variant == "jk3sp" else 448
+    labels = []
+    for key, x, y in (("jk.pbrCount", 2, 0), ("jk.pbrHits", 2, 15),
+                      ("jk.pbrTime", 530, 0), ("jk.pbrSkip", 530, 15)):
+        ident = key.replace(".", "-")
+        skip = key == "jk.pbrSkip"
+        label = classic_label(ident, "#str_990004" if skip else "#str_230007",
+                              (x, top + y, 108, 15), u(11), [.75, .95, 1, 1])
+        if not skip:
+            doc.state[key] = {"type": "string", "initial": ""}
+            doc.bind(ident + ".text", ident, "text", S(key))
+        labels.append(label)
+    detail = ui.group("pbr-detail", {**ui.FULL, "display": ui.keyword("none")}, labels)
+    doc.bind("pbr-detail.show", "pbr-detail", "display", sel(active, "block", "none"))
+    return ui.group("map-progress", dict(ui.FULL), [bar, detail])
 
 
 def loading_stage(fraction):

@@ -5,7 +5,7 @@ from classic_menu import canvas
 from labels import classic_label
 from panels import rect
 from remastered_hud_base import AND, NOT, S, op, sel, u
-from ticks import loading_bar, loading_stage
+from ticks import map_progress
 
 
 # CT_WHITE, CT_ICON_BLUE and CT_LTGOLD1 from shared/qcommon/q_color.c.
@@ -66,7 +66,7 @@ def document():
     opening["properties"].update({"white-space": ui.keyword("pre-line"), "line-height": ui.length(u(24))})
     message = classic_label("message", "#str_230007", (15, 20, 610, 24), u(20), WHITE, align="left")
     doc.bind("message.text", "message", "text", S("jk.message"))
-    bar = loading_bar(doc, "loading", loading_stage(S("map_loading")), "jk2sp")
+    bar = map_progress(doc, "jk2sp")
     prompt = classic_label("continue", "#str_200937", (15, 417, 610, 24), u(18), WHITE)
     # The shot fills the display. Text and the progress strip remain anchored
     # to the centered Classic canvas at widescreen aspect ratios.

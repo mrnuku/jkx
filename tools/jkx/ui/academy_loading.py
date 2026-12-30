@@ -6,7 +6,7 @@ from labels import classic_label
 from outcast_loading import BLUE, WHITE, _show
 from panels import artwork, panel, rect
 from remastered_hud_base import AND, NOT, S, op, sel, u
-from ticks import loading_bar, loading_stage
+from ticks import map_progress
 
 
 def _icons(doc, kind, limit, x, single, first, second, size, material):
@@ -66,7 +66,7 @@ def document():
     opening["properties"].update({"white-space": ui.keyword("pre-line"), "line-height": ui.length(u(24))})
     message = classic_label("message", "#str_230007", (15, 20, 610, 24), u(20), WHITE, align="left")
     doc.bind("message.text", "message", "text", S("jk.message"))
-    bar = loading_bar(doc, "loading", loading_stage(S("map_loading")), "jk3sp")
+    bar = map_progress(doc, "jk3sp")
     # The second row of Force icons extends to 440. Reuse the completed
     # bar's space for the optional native continue gate.
     prompt = classic_label("continue", "#str_200937", (15, 447, 610, 24), u(18), WHITE)

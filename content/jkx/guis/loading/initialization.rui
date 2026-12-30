@@ -8,7 +8,11 @@
  "state": {
   "message": {"type": "string", "initial": "#str_104343"},
   "step": {"type": "number", "initial": 0},
-  "motion_reduced": {"type": "boolean", "initial": false, "cvar": "ui_retainedReducedMotion"}
+  "motion_reduced": {"type": "boolean", "initial": false, "cvar": "ui_retainedReducedMotion"},
+  "setup.item": {"type": "string", "initial": ""},
+  "setup.stages": {"type": "string", "initial": ""},
+  "setup.fraction": {"type": "number", "initial": -1},
+  "setup.overall": {"type": "number", "initial": -1}
  },
  "events": {
   "onInit": [
@@ -76,7 +80,45 @@
    "node": "tick-6",
    "property": "opacity",
    "value": {"op": "select", "args": [{"op": "<=", "args": [6, {"state": "step"}]}, 1, 0.16]}
-  }
+  },
+  {
+   "id": "progress.show",
+   "node": "progress",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": ">=", "args": [{"state": "setup.overall"}, 0]}, "none", "block"]}
+  },
+  {
+   "id": "setup.show",
+   "node": "setup",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": ">=", "args": [{"state": "setup.overall"}, 0]}, "block", "none"]}
+  },
+  {
+   "id": "fraction.width",
+   "node": "fraction-fill",
+   "property": "width",
+   "value": {"op": "*", "args": [{"op": "clamp", "args": [{"state": "setup.fraction"}, 0, 1]}, 520]}
+  },
+  {
+   "id": "fraction.show",
+   "node": "fraction",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": ">=", "args": [{"state": "setup.fraction"}, 0]}, "block", "none"]}
+  },
+  {
+   "id": "overall.width",
+   "node": "overall-fill",
+   "property": "width",
+   "value": {"op": "*", "args": [{"op": "clamp", "args": [{"state": "setup.overall"}, 0, 1]}, 520]}
+  },
+  {
+   "id": "overall.show",
+   "node": "overall",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": ">=", "args": [{"state": "setup.overall"}, 0]}, "block", "none"]}
+  },
+  {"id": "item.text", "node": "item", "property": "text", "value": {"state": "setup.item"}},
+  {"id": "stages.text", "node": "stages", "property": "text", "value": {"state": "setup.stages"}}
  ],
  "timelines": [
   {
@@ -604,6 +646,132 @@
           "fill": {"type": "solid", "color": {"type": "color", "value": [0.5098, 0.851, 1.0, 1.0]}}
          }
         ]
+       }
+      ]
+     },
+     {
+      "id": "setup",
+      "type": "group",
+      "properties": {
+       "position": {"type": "keyword", "value": "absolute"},
+       "left": {"type": "length", "value": 0, "unit": "dp"},
+       "top": {"type": "length", "value": 0, "unit": "dp"},
+       "width": {"type": "length", "value": 100, "unit": "%"},
+       "height": {"type": "length", "value": 100, "unit": "%"},
+       "display": {"type": "keyword", "value": "none"}
+      },
+      "children": [
+       {
+        "id": "fraction",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 220, "unit": "dp"},
+         "top": {"type": "length", "value": 550, "unit": "dp"},
+         "width": {"type": "length", "value": 520, "unit": "dp"},
+         "height": {"type": "length", "value": 6, "unit": "dp"},
+         "background-color": {"type": "color", "value": [0.098, 0.2235, 0.3294, 1.0]}
+        },
+        "children": [
+         {
+          "id": "fraction-fill",
+          "type": "group",
+          "properties": {
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 0, "unit": "dp"},
+           "top": {"type": "length", "value": 0, "unit": "dp"},
+           "width": {"type": "length", "value": 0, "unit": "dp"},
+           "height": {"type": "length", "value": 6, "unit": "dp"},
+           "background-color": {"type": "color", "value": [0.5098, 0.851, 1.0, 1.0]}
+          }
+         }
+        ]
+       },
+       {
+        "id": "overall",
+        "type": "group",
+        "properties": {
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 220, "unit": "dp"},
+         "top": {"type": "length", "value": 602, "unit": "dp"},
+         "width": {"type": "length", "value": 520, "unit": "dp"},
+         "height": {"type": "length", "value": 6, "unit": "dp"},
+         "background-color": {"type": "color", "value": [0.098, 0.2235, 0.3294, 1.0]}
+        },
+        "children": [
+         {
+          "id": "overall-fill",
+          "type": "group",
+          "properties": {
+           "position": {"type": "keyword", "value": "absolute"},
+           "left": {"type": "length", "value": 0, "unit": "dp"},
+           "top": {"type": "length", "value": 0, "unit": "dp"},
+           "width": {"type": "length", "value": 0, "unit": "dp"},
+           "height": {"type": "length", "value": 6, "unit": "dp"},
+           "background-color": {"type": "color", "value": [0.3216, 0.6627, 1.0, 1.0]}
+          }
+         }
+        ]
+       },
+       {
+        "id": "item",
+        "type": "text",
+        "properties": {
+         "text": {"type": "text", "value": "#str_230007"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 60, "unit": "dp"},
+         "top": {"type": "length", "value": 565, "unit": "dp"},
+         "width": {"type": "length", "value": 840, "unit": "dp"},
+         "height": {"type": "length", "value": 23, "unit": "dp"},
+         "font-family": {"type": "font", "value": "marine"},
+         "font-size": {"type": "length", "value": 15, "unit": "dp"},
+         "line-height": {"type": "length", "value": 23, "unit": "dp"},
+         "color": {"type": "color", "value": [0.702, 0.851, 0.9333, 1.0]},
+         "text-align": {"type": "keyword", "value": "center"},
+         "white-space": {"type": "keyword", "value": "nowrap"},
+         "overflow": {"type": "keyword", "value": "hidden"},
+         "text-overflow": {"type": "keyword", "value": "ellipsis"}
+        }
+       },
+       {
+        "id": "stages",
+        "type": "text",
+        "properties": {
+         "text": {"type": "text", "value": "#str_230007"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 746, "unit": "dp"},
+         "top": {"type": "length", "value": 593, "unit": "dp"},
+         "width": {"type": "length", "value": 100, "unit": "dp"},
+         "height": {"type": "length", "value": 23, "unit": "dp"},
+         "font-family": {"type": "font", "value": "marine"},
+         "font-size": {"type": "length", "value": 15, "unit": "dp"},
+         "line-height": {"type": "length", "value": 23, "unit": "dp"},
+         "color": {"type": "color", "value": [0.702, 0.851, 0.9333, 1.0]},
+         "text-align": {"type": "keyword", "value": "center"},
+         "white-space": {"type": "keyword", "value": "nowrap"},
+         "overflow": {"type": "keyword", "value": "hidden"},
+         "text-overflow": {"type": "keyword", "value": "ellipsis"}
+        }
+       },
+       {
+        "id": "skip",
+        "type": "text",
+        "properties": {
+         "text": {"type": "text", "value": "#str_990004"},
+         "position": {"type": "keyword", "value": "absolute"},
+         "left": {"type": "length", "value": 220, "unit": "dp"},
+         "top": {"type": "length", "value": 628, "unit": "dp"},
+         "width": {"type": "length", "value": 520, "unit": "dp"},
+         "height": {"type": "length", "value": 23, "unit": "dp"},
+         "font-family": {"type": "font", "value": "marine"},
+         "font-size": {"type": "length", "value": 15, "unit": "dp"},
+         "line-height": {"type": "length", "value": 23, "unit": "dp"},
+         "color": {"type": "color", "value": [0.702, 0.851, 0.9333, 1.0]},
+         "text-align": {"type": "keyword", "value": "center"},
+         "white-space": {"type": "keyword", "value": "nowrap"},
+         "overflow": {"type": "keyword", "value": "hidden"},
+         "text-overflow": {"type": "keyword", "value": "ellipsis"}
+        }
        }
       ]
      }

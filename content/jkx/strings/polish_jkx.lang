@@ -201,5 +201,7 @@
 	"#str_990000"	"Wpisz liczbę od 0 do 2147483647."
 	"#str_990001"	"Fioletowy"
 	"#str_990002"	"Cofnij się, aby wysiąść."
+	"#str_990003"	"W pamięci"
+	"#str_990004"	"Esc pomija"
 	"#str_07133"	"<brak>"
 }

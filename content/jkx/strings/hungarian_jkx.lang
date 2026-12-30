@@ -192,5 +192,7 @@
 	"#str_990000"	"Adj meg egy számot 0 és 2147483647 között."
 	"#str_990001"	"Lila"
 	"#str_990002"	"A kiszálláshoz lépj hátra."
+	"#str_990003"	"Gyorsítótár"
+	"#str_990004"	"Esc kihagyás"
 	"#str_07133"	"<üres>"
 }

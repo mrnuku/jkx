@@ -285,6 +285,23 @@ class LoadTicks(unittest.TestCase):
                         self.assertEqual(state["meter-fill", "display"], "block" if width else "none")
                         self.assertEqual(state["meter-end", "left"], scale * (28 + width))
 
+    def test_setup_progress(self):
+        import initialization
+
+        page = initialization.document()
+        fields = {b["id"]: b["value"] for b in page["bindings"]}
+        state = {key: spec["initial"] for key, spec in page["state"].items()}
+        self.assertEqual(evaluate(fields["progress.show"], state), "block")
+        self.assertEqual(evaluate(fields["setup.show"], state), "none")
+        state["setup.overall"] = .75
+        self.assertEqual(evaluate(fields["progress.show"], state), "none")
+        self.assertEqual(evaluate(fields["setup.show"], state), "block")
+        self.assertEqual(evaluate(fields["overall.width"], state), 390)
+        self.assertEqual(evaluate(fields["fraction.show"], state), "none")
+        state["setup.fraction"] = .5
+        self.assertEqual(evaluate(fields["fraction.show"], state), "block")
+        self.assertEqual(evaluate(fields["fraction.width"], state), 260)
+
     def test_shipped_loading_sequence(self):
         import academy_loading
         import arena_loading
@@ -308,6 +325,11 @@ class LoadTicks(unittest.TestCase):
                     self.assertEqual(evaluate(fields["loading.width"], state), ticks * 60)
                     self.assertEqual(evaluate(fields["loading.end"], state), 42 + ticks * 60)
                     self.assertEqual(evaluate(fields["loading.show"], state), "block" if ticks else "none")
+            state["map_loading"] = 1
+            for fraction, width in ((0, 0), (.5, 240), (1, 540), (-1, 540)):
+                state["jk.pbrFraction"] = fraction
+                self.assertEqual(evaluate(fields["loading.width"], state), width)
+                self.assertEqual(evaluate(fields["pbr-detail.show"], state), "none" if fraction < 0 else "block")
             if variant.endswith("sp"):
                 for waiting in (False, True, False):
                     state["classic_continue"] = waiting

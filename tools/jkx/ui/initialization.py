@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 import build_retained_screens as ui
 from build_retained_scopes import center, radial
+from remastered_hud_base import S, op, sel
 
 
 def wordmark():
@@ -39,6 +40,43 @@ def wordmark():
     return ui.vector("wordmark", dict(ui.FULL), shadows + letters)
 
 
+def setup_progress(doc):
+    """Same canvas after the renderer starts, now with live worker counts."""
+    doc.state["setup.item"] = {"type": "string", "initial": ""}
+    doc.state["setup.stages"] = {"type": "string", "initial": ""}
+    for key in ("setup.fraction", "setup.overall"):
+        doc.state[key] = {"type": "number", "initial": -1}
+    active = op(">=", S("setup.overall"), 0)
+    doc.bind("progress.show", "progress", "display", sel(active, "none", "block"))
+    doc.bind("setup.show", "setup", "display", sel(active, "block", "none"))
+
+    def caption(name, key, box):
+        label = ui.label(name, "#str_230007" if key else "#str_990004", {
+            **box, **ui.typeface("marine", 15, 23, ui.rgb("#b3d9ee")),
+            "text-align": ui.keyword("center"), "white-space": ui.keyword("nowrap"),
+            "overflow": ui.keyword("hidden"), "text-overflow": ui.keyword("ellipsis"),
+        })
+        if key:
+            doc.bind(name + ".text", name, "text", S(key))
+        return label
+
+    nodes = []
+    for name, top, tint in (("fraction", 550, "#82d9ff"), ("overall", 602, "#52a9ff")):
+        key = "setup." + name
+        fill = ui.group(name + "-fill", {**ui.absolute(0, 0, 0, 6), "background-color": ui.colour(ui.rgb(tint))}, [])
+        doc.bind(name + ".width", fill["id"], "width", op("*", op("clamp", S(key), 0, 1), 520))
+        rail = ui.group(name, {**ui.absolute(220, top, 520, 6),
+                                "background-color": ui.colour(ui.rgb("#193954"))}, [fill])
+        doc.bind(name + ".show", name, "display", sel(op(">=", S(key), 0), "block", "none"))
+        nodes.append(rail)
+    nodes += [
+        caption("item", "setup.item", ui.absolute(60, 565, 840, 23)),
+        caption("stages", "setup.stages", ui.absolute(746, 593, 100, 23)),
+        caption("skip", None, ui.absolute(220, 628, 520, 23)),
+    ]
+    return ui.group("setup", {**ui.FULL, "display": ui.keyword("none")}, nodes)
+
+
 def document():
     doc = ui.Document("jkx.initialization")
     doc.state["message"] = {"type": "string", "initial": "#str_104343"}
@@ -66,7 +104,7 @@ def document():
         doc.bind(name + ".opacity", name, "opacity", {"op": "select", "args": [
             {"op": "<=", "args": [index, {"state": "step"}]}, 1, .16]})
     progress = ui.group("progress", {**ui.FULL, "opacity": ui.number(1)}, ticks)
-    canvas = center("canvas", [glow, wordmark(), status, progress], opacity=ui.number(1))
+    canvas = center("canvas", [glow, wordmark(), status, progress, setup_progress(doc)], opacity=ui.number(1))
     for name, target, opacity, duration in (("arrive", "canvas", .25, 360), ("pulse", "progress", .65, 260)):
         doc.timelines.add(name, duration, [ui.track(target, "opacity", [
             (0, ui.number(1)), (.001, ui.number(opacity)), (duration, ui.number(1))])])

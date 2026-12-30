@@ -179,5 +179,7 @@
 	"#str_990000"	"Introduce un número del 0 al 2147483647."
 	"#str_990001"	"Morado"
 	"#str_990002"	"Retrocede para salir."
+	"#str_990003"	"En caché"
+	"#str_990004"	"Esc para omitir"
 	"#str_07133"	"<vacío>"
 }

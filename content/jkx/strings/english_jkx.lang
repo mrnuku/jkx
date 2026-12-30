@@ -174,5 +174,7 @@
 	"#str_990000"	"Enter a number from 0 to 2147483647."
 	"#str_990001"	"Purple"
 	"#str_990002"	"Move backward to exit."
+	"#str_990003"	"Cached"
+	"#str_990004"	"Esc to skip"
 	"#str_07133"	"<empty>"
 }

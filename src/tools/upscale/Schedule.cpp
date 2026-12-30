@@ -4,6 +4,7 @@
 #include "Upscale.h"
 #include "../setup/Setup.h"
 #include "../../renderer/RendererModule.h"
+#include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_timer.h>
 
 namespace jkxUpscale {
@@ -34,6 +35,7 @@ Uint64			elapsedBlend;
 Uint64			lastFrame;
 Uint64			lastPermit;
 Uint64			resume;
+LoadingProgress progress;
 
 void Fetch( const char *material, const char *image ) {
 	R_SkipEnhancement( material );
@@ -104,7 +106,13 @@ void Pump( Uint64 now, bool allow, bool all ) {
 	}
 }
 
-void LoadAll( const char *map, bool preloadOnly = false ) {
+enum class Batch {
+	CachedOnly,
+	MapLoad,
+	Console
+};
+
+void LoadAll( const char *map, Batch batch ) {
 	// Freeze the work list before uploads change material eligibility. Keep
 	// names only so counting the batch never loads images or probes the GPU.
 	idList<Binding> items;
@@ -122,7 +130,7 @@ void LoadAll( const char *map, bool preloadOnly = false ) {
 	}
 	int hits	 = 0;
 	int failures = 0;
-	if ( preloadOnly ) {
+	if ( batch == Batch::CachedOnly ) {
 		// Leave misses unmarked so the visible-material walk can prioritize
 		// them after loading. Never benchmark or run inference in this pass.
 		const Uint64 start = SDL_GetTicks( );
@@ -150,13 +158,33 @@ void LoadAll( const char *map, bool preloadOnly = false ) {
 						total, hits, total - hits - failures, failures, unsigned( SDL_GetTicks( ) - start ) );
 		return;
 	}
-	if ( !jkxSetup::BeginProgress( map, false, total ) ) {
+	const bool loading = batch == Batch::MapLoad;
+	if ( !loading && !jkxSetup::BeginProgress( map, false, total ) ) {
 		return;
 	}
+	// Arm on release so Escape held while leaving the menu cannot skip the batch.
+	bool		 canSkip   = false;
+	const Uint64 start	   = SDL_GetTicks( );
 	int completed = 0;
 	while ( completed < total ) {
 		const Binding &item = items[ completed ];
-		if ( !jkxSetup::Progress( completed, total, item.image.c_str( ) ) ) {
+		bool		   skip;
+		if ( loading ) {
+			// Publish before Fetch. Cache reads and uploads can pump loading frames
+			// themselves, and inference can occupy many frames for a single image.
+			progress = { completed, total, hits, -1 };
+			if ( completed > 0 ) {
+				const Uint64 remaining = ( SDL_GetTicks( ) - start ) * ( total - completed ) / completed;
+				progress.secondsLeft   = static_cast<int>( ( remaining + 999 ) / 1000 );
+			}
+			session->PacifierUpdate( );
+			const bool escape = SDL_GetKeyboardState( nullptr )[ SDL_SCANCODE_ESCAPE ];
+			canSkip			  = canSkip || !escape;
+			skip			  = canSkip && escape;
+		} else {
+			skip = !jkxSetup::Progress( completed, total, item.image.c_str( ) );
+		}
+		if ( skip ) {
 			Cancel( );
 			busy = false;
 			base.Clear( );
@@ -181,16 +209,25 @@ void LoadAll( const char *map, bool preloadOnly = false ) {
 			}
 		}
 	}
-	if ( completed == total ) {
-		jkxSetup::Progress( completed, total );
+	if ( loading ) {
+		progress = { };
+	} else {
+		if ( completed == total ) {
+			jkxSetup::Progress( completed, total );
+		}
+		jkxSetup::EndProgress( );
 	}
-	jkxSetup::EndProgress( );
 	common->Printf( "JKX PBR: %d/%d materials processed, %d cached, %d generated, %d failed or skipped\n", completed,
 					total, hits, applied.Num( ) - hits, failures );
 }
 }
 
+const LoadingProgress *MapProgress( ) {
+	return progress.total ? &progress : nullptr;
+}
+
 void EndMap( ) {
+	progress = { };
 	if ( !loaded ) {
 		return;
 	}
@@ -233,10 +270,10 @@ void StartMap( const char *map ) {
 		return;
 	}
 	if ( settings && settings->schedule == "loading" ) {
-		LoadAll( map );
+		LoadAll( map, Batch::MapLoad );
 		return;
 	}
-	LoadAll( map, true );
+	LoadAll( map, Batch::CachedOnly );
 	lastFrame  = SDL_GetTicks( );
 	resume	   = lastFrame + 500;
 	lastPermit = 0;
@@ -276,7 +313,7 @@ void Precompute( const idCmdArgs &args ) {
 	loaded = true;
 	model  = args.Argv( 1 );
 	model.ToLower( );
-	LoadAll( cvarSystem->GetCVarString( "si_map" ) );
+	LoadAll( cvarSystem->GetCVarString( "si_map" ), Batch::Console );
 }
 }
 #endif
