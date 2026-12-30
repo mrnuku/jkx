@@ -2,6 +2,8 @@
 
 ## Classic main menus
 
+- Outcast control labels and descriptions now have translations in eleven more languages. Chinese, Japanese and Korean menus include previously missing glyphs. Long dropdown labels stay inside their controls.
+
 - Both games now offer the same graphics presets and editable Custom settings from the main menu and pause. Settings supplied by the launcher stay in effect.
 - Campaign datapads keep their original proportions on widescreen displays. Arrows show when you can scroll through more objectives.
 - Campaign pause and load screens now fit widescreen displays. You can replace a selected manual save after confirmation or keep using Save Game to create a new slot.

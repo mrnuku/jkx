@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""Check Classic screen entry states and regenerate the UI0 route inventory."""
+"""Check Classic screen entry states and publish reviewed UI0–UI7 evidence."""
 import argparse
 import json
 from pathlib import Path
@@ -14,114 +14,127 @@ GAME = "game/jkx/"
 
 # The same document can host several entry points. Keep scope explicit
 # even when the file name or its inherited openQ4 ID suggests otherwise.
-# Scope, document, representative state, route owner, entry or visible state.
+# Scope, document, representative state, route owner, entry, result and check.
 FRONT = (
-    ("All", "jedi", "jedi.variant", "HomeTitle", "Disconnected home and available title / mode switches"),
-    ("All", "jedi", "jedi.leaving", "HomeTitle", "Exit or Escape → confirm / stay"),
-    ("JK2SP, JK2MP, JK3MP", "jedi", "jedi.credits", "HomeCredits", "Emblem or projector hotspot → credits"),
-    ("SP", "singleplayer", "jk.rank", "CampaignRoutes", "New Game → difficulty"),
-    ("SP", "singleplayer", "jk.modifiers", "CampaignRoutes", "Difficulty → density, variety, equipment and seed"),
-    ("JK3SP", "singleplayer", "jk.stage", "CampaignRoutes", "Creation → character (1) and saber (2)"),
-    ("SP", "loadgame", "jk.load", "CampaignSlots", "Load Game → select a manual save and preview"),
-    ("All", "settings", "jk.setup", "Settings", "Setup → Outcast (2) or Academy (3)"),
-    ("All", "settings", "jk.video", "Settings", "Video → graphics choices"),
-    ("All", "settings", "jk.paused", "Settings", "Pause → Setup → return to current session"),
-    ("All", "settings", "jk.quality", "Graphics", "Graphics → quality and overrides"),
-    ("All", "settings", "jk.video2", "Settings", "More Video → advanced options"),
-    ("All", "settings/system", "jk.setup", "Preferences", "Display → native settings and rollback"),
-    ("All", "settings", "jk.driver", "Settings", "Video driver details"),
-    ("All", "settings", "jk.mix", "Settings", "Audio controls"),
-    ("All", "settings", "jk.options", "Settings", "Gameplay choices"),
-    ("All", "settings", "jk.mods", "Settings", "Mods"),
-    ("All", "settings", "jk.confirm", "Settings", "Confirm changes or discard"),
-    ("All", "settings/controls", "jk.bindTitle", "CampaignRoutes", "Controls → devices and binding groups"),
-    ("JK2MP", "settings", "jk.player", "SettingsArena", "Player name, head and saber"),
-    ("MP", "multiplayer", "play.page", "SettingsArena", "Play (−1), rules and demos (6)"),
-    ("JK3MP", "multiplayer", "jk.stage", "SettingsArena", "Profile (7) → roster, character and saber"),
-    ("MP", "joingame", "join.classic", "ArenaBrowser", "Join → server browser and filters"),
-    ("MP", "joingame", "join.lookup.open", "ArenaJoin", "Server lookup"),
-    ("MP", "createserver", "create.draft", "ArenaHost", "Host → mode, map and bot slots"),
-    ("MP", "connect", "connect.phase", "Connection", "Connect, transfer and retry"),
-    ("MP", "msgbox", "jk.notice", "CampaignMessages", "Connection notice or password prompt"),
-    ("JK2SP", "outcast_loading", "jk.shot", "Loading", "Outcast campaign map load"),
-    ("JK3SP", "academy_loading", "jk.briefing", "Loading", "Academy campaign map load"),
-    ("MP", "arena_loading", "jk.academy", "Loading", "Arena map load including Siege"),
+    ("All", "jedi", "jedi.variant", "HomeTitle", "Disconnected home and available title / mode switches", "Live UI1/7 — Single-title checks and four-home desktop and touch-layout cycles at 960×720 HU, 1280×720 JA, 1680×720 KO and 3840×2160 ZH."),
+    ("All", "jedi", "jedi.leaving", "HomeTitle", "Exit or Escape → confirm / stay", "Live UI1 — Interrupt exit, stay and check focus."),
+    ("JK2SP, JK2MP, JK3MP", "jedi", "jedi.credits", "HomeCredits", "Emblem or projector hotspot → credits", "Unverified — Activate hotspot, dismiss credits and verify home focus."),
+    ("SP", "singleplayer", "jk.rank", "CampaignRoutes", "New Game → difficulty", "Live UI3 — Select Jedi Master and back out."),
+    ("SP", "singleplayer", "jk.modifiers", "CampaignRoutes", "Difficulty → density, variety, equipment and seed", "Live UI3 — Cancel the selection. Check seed changes separately."),
+    ("JK3SP", "singleplayer", "jk.stage", "CampaignRoutes", "Creation → character (1) and saber (2)", "Live UI3 — Change head and blade, then Back through both stages."),
+    ("SP", "loadgame", "jk.load", "CampaignSlots", "Load Game → select a manual save and preview", "Live UI3 — Pick the saved thumbnail and restore gameplay."),
+    ("All", "settings", "jk.setup", "Settings", "Setup → Outcast (2) or Academy (3)", "Live UI2 — Open Setup from four homes."),
+    ("All", "settings", "jk.video", "Settings", "Video → graphics choices", "Live UI2 — Cancel a graphics dropdown and return to the row."),
+    ("All", "settings", "jk.paused", "Settings", "Pause → Setup → return to current session", "Live UI2 — Return to Pit and Yavin1b. MP pause remains unverified."),
+    ("All", "settings", "jk.quality", "Graphics", "Graphics → quality and overrides", "Live UI2 — Apply a fresh edit. Launcher and renderer guards have fixture coverage."),
+    ("All", "settings", "jk.video2", "Settings", "More Video → advanced options", "Live UI2 — Open and close advanced options."),
+    ("All", "settings/system", "jk.setup", "Preferences", "Display → native settings and rollback", "Live UI2 — JK2SP home and pause rollback only. Repeat on other routes."),
+    ("All", "settings", "jk.driver", "Settings", "Video driver details", "Live UI2 — Open details and return."),
+    ("All", "settings", "jk.mix", "Settings", "Audio controls", "Live UI2 — Open audio. Physical device switching remains unverified."),
+    ("All", "settings", "jk.options", "Settings", "Gameplay choices", "Live UI2 — Open gameplay and return."),
+    ("All", "settings", "jk.mods", "Settings", "Mods", "Live UI2 — Visit the list. Switching active mods remains unverified."),
+    ("All", "settings", "jk.confirm", "Settings", "Confirm changes or discard", "Live UI2 — Reject Apply, discard, then confirm a fresh edit."),
+    ("All", "settings/controls", "jk.bindTitle", "CampaignRoutes", "Controls → devices and binding groups", "Unverified — Rebind an action, cancel a conflict and verify the original key."),
+    ("JK2MP", "settings", "jk.player", "SettingsArena", "Player name, head and saber", "Live UI4 — Check profile focus. Verify persisted edits after reconnect."),
+    ("MP", "multiplayer", "play.page", "SettingsArena", "Play (−1), rules and demos (6)", "Live UI4 — Open the demo list. Start and stop playback separately."),
+    ("JK3MP", "multiplayer", "jk.stage", "SettingsArena", "Profile (7) → roster, character and saber", "Live UI4 — Change a custom body part and check focus."),
+    ("MP", "joingame", "join.classic", "ArenaBrowser", "Join → server browser and filters", "Live UI4 — Refresh while selected. Server reorder has fixture coverage."),
+    ("MP", "joingame", "join.lookup.open", "ArenaJoin", "Server lookup", "Live UI4 — Open lookup and back out."),
+    ("MP", "joingame", "join.newFavorite.open", "ArenaJoin", "New favorite", "Live UI4 — Focus the address and return to the browser."),
+    ("MP", "joingame", "join.password.open", "ArenaJoin", "Password challenge", "Unverified — Join a protected server and retry with a corrected password."),
+    ("MP", "createserver", "create.draft", "ArenaHost", "Host → mode, map and bot slots", "Live UI4 — Visit Host. Starting a listen server with Begin remains unverified."),
+    ("MP", "createserver", "create.jkModeIndex", "ArenaHost", "Host → mode picker", "Live UI4 — Cancel and retain the original mode."),
+    ("MP", "createserver", "advanced.visible", "Host", "Host → Advanced", "Live UI4 — Enter from a campaign and return without changing its mode."),
+    ("MP", "createserver", "create.botOpen", "ArenaHost", "Host → bot slot", "Unverified — Pick a roster entry and close the list with a touch device."),
+    ("MP", "createserver", "quickBots.visible", "Host", "Quick Bots", "Unverified — Change a slot and check focus on return."),
+    ("JK3MP", "createserver", "create.solo", "SettingsArena", "Solo", "Live UI4 — Open Solo and exit back to Play."),
+    ("MP", "connect", "connect.phase", "Connection", "Connect, transfer and retry", "Live UI4 — Cancel an unanswered connection. Interrupt a transfer separately."),
+    ("MP", "msgbox", "jk.notice", "CampaignMessages", "Connection notice or password prompt", "Unverified — Check the actual dialog on rejection and retry from the notice."),
+    ("JK2SP", "outcast_loading", "jk.shot", "Loading", "Outcast campaign map load", "Fixture UI3 — Loading ticks. Check artwork through an actual transition."),
+    ("JK3SP", "academy_loading", "jk.briefing", "Loading", "Academy campaign map load", "Fixture UI3 — Loading ticks. Verify briefing at the final progress tick."),
+    ("MP", "arena_loading", "jk.academy", "Loading", "Arena map load including Siege", "Fixture UI3 — Loading ticks. Check both arena backgrounds and Siege."),
 )
 
 GAMEPLAY = (
-    ("All", "classic_controls", "pause", "hud/Controls.inl", "Escape → pause, controls, quit"),
-    ("SP", "remastered_objectives", "mission_last", "sp/hud/Datapad.cpp", "Datapad → scroll objectives"),
-    ("MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Join → current local team"),
-    ("JK3MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Power Duel → accepted local role"),
-    ("MP", "classic_controls", "vote", "mp/hud/PauseArena.inl", "Pause → active vote"),
-    ("MP", "classic_controls", "callTab", "mp/hud/CallVoteHud.inl", "Pause → call vote and select target"),
-    ("SP", "classic_controls", "storage", "sp/hud/Storage.inl", "Pause → New Save or Load"),
-    ("SP", "classic_controls", "storageConfirm", "sp/hud/StorageHud.inl", "Selected save → overwrite or delete confirmation"),
-    ("All", "classic_cursor", "stretch", "hud/MenuCursor.inl", "In-game pointer"),
-    ("SP", "mission_failed", "reason", "sp/hud/Result.inl", "Mission failure and retry"),
-    ("JK3SP", "mission_select", "foreground", "jk3sp/script/Campaign.cpp", "Tier → briefing and mission"),
-    ("JK3SP", "mission_loadout", "foreground", "jk3sp/script/Campaign.cpp", "Mission → Force and weapons"),
-    ("JK3SP", "saber_campaign", "styleOnly", "jk3sp/weapon/SaberMenuHud.inl", "Saber reward or style selection"),
-    ("MP", "force_allocation", "templates", "mp/ForceMenu.inl", "Force allocation and presets"),
-    ("MP", "player_setup", "art.background_pic", "common/hud/PlayerSetup.inl", "In-match player editor"),
-    ("JK3MP", "saber_setup", "focusCategory", "jk3mp/SaberMenuHud.inl", "In-match saber editor"),
-    ("MP", "arena_popup", "panel", "mp/hud/ArenaPopup.inl", "Arena popup, bot and voice actions"),
-    ("MP", "arena_network", "lag", "mp/hud/ClassicHud.cpp", "Lag indicator or disconnect icon"),
-    ("JK3MP", "arena_hacking", "fill", "mp/hud/ClassicHud.cpp", "Hacking progress"),
-    ("JK3MP", "classic_siege", "backdrop", "jk3mp/hud/SiegeMenu.inl", "Siege class selection"),
-    ("JK3MP", "classic_briefing", "mappic", "jk3mp/hud/SiegeMenu.inl", "Siege briefing"),
-    ("JK3MP", "classic_objectives", "objectives", "jk3mp/hud/SiegeMenu.inl", "Siege objectives"),
-    ("JK3MP", "classic_round", "message", "jk3mp/hud/SiegeMenu.inl", "Round result"),
+    ("All", "classic_controls", "pause", "hud/Controls.inl", "Escape → pause, controls, quit", "Live UI3/5 — Open pause in both modes. Check quit independently."),
+    ("SP", "remastered_objectives", "mission_last", "sp/hud/Datapad.cpp", "Datapad → scroll objectives", "Live UI5 — Open both datapads and check frame alignment."),
+    ("MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Join → current local team", "Live UI5 — Open Join in both arenas. Verify team changes separately."),
+    ("JK3MP", "classic_controls", "joinCurrent", "mp/hud/Match.inl", "Power Duel → accepted local role", "Unverified — Request a role and compare the accepted role after a server change."),
+    ("MP", "classic_controls", "vote", "mp/hud/PauseArena.inl", "Pause → active vote", "Unverified — Start a vote and wait for server resolution."),
+    ("MP", "classic_controls", "callTab", "mp/hud/CallVoteHud.inl", "Pause → call vote and select target", "Live UI5 — Open Call Vote. Resolution remains unverified."),
+    ("SP", "classic_controls", "storage", "sp/hud/Storage.inl", "Pause → New Save or Load", "Live UI3 — Open both panels and resume."),
+    ("SP", "classic_controls", "storageConfirm", "sp/hud/StorageHud.inl", "Selected save → overwrite or delete confirmation", "Live UI3 — Cancel overwrite. Confirm overwrite and delete only on disposable slots."),
+    ("All", "classic_cursor", "stretch", "hud/MenuCursor.inl", "In-game pointer", "Unverified — Compare visible cursor and physical hit regions at wide aspect."),
+    ("SP", "mission_failed", "reason", "sp/hud/Result.inl", "Mission failure and retry", "Live UI3 — Restart Pit and Yavin1b once. Mid-level checkpoint remains unverified."),
+    ("JK3SP", "mission_select", "foreground", "jk3sp/script/Campaign.cpp", "Tier → briefing and mission", "Live UI5 — Reject a missing map and reselect Yavin1b."),
+    ("JK3SP", "mission_loadout", "foreground", "jk3sp/script/Campaign.cpp", "Mission → Force and weapons", "Live UI5 — Back through allocation and verify equipment on travel."),
+    ("JK3SP", "saber_campaign", "styleOnly", "jk3sp/weapon/SaberMenuHud.inl", "Saber reward or style selection", "Unverified — Enter the style reward, change stance and confirm."),
+    ("MP", "force_allocation", "templates", "mp/ForceMenu.inl", "Force allocation and presets", "Live UI5 — Cancel and confirm, then verify the acknowledged level after respawn."),
+    ("MP", "player_setup", "art.background_pic", "common/hud/PlayerSetup.inl", "In-match player editor", "Unverified — Change a player model during play and verify respawn."),
+    ("JK3MP", "saber_setup", "focusCategory", "jk3mp/SaberMenuHud.inl", "In-match saber editor", "Unverified — Change hilt and confirm after respawn."),
+    ("MP", "arena_popup", "panel", "mp/hud/ArenaPopup.inl", "Arena popup, bot and voice actions", "Unverified — Open bot and voice panels and cancel separately."),
+    ("MP", "arena_network", "lag", "mp/hud/ClassicHud.cpp", "Lag indicator or disconnect icon", "Unverified — Interrupt packets and verify recovery clears the icon."),
+    ("JK3MP", "arena_hacking", "fill", "mp/hud/ClassicHud.cpp", "Hacking progress", "Unverified — Start and interrupt hacking on a compatible objective."),
+    ("JK3MP", "classic_siege", "backdrop", "jk3mp/hud/SiegeMenu.inl", "Siege class selection", "Live UI5 — Request invalid_ui5 and compare with accepted class 33."),
+    ("JK3MP", "classic_briefing", "mappic", "jk3mp/hud/SiegeMenu.inl", "Siege briefing", "Live UI5 — Open as a team member and confirm spectator denial."),
+    ("JK3MP", "classic_objectives", "objectives", "jk3mp/hud/SiegeMenu.inl", "Siege objectives", "Live UI5 — Inspect as spectator and release with Escape."),
+    ("JK3MP", "classic_round", "message", "jk3mp/hud/SiegeMenu.inl", "Round result", "Unverified — Complete a round and check the winner before the next spawn."),
 )
 
 # The native status array is indexed by enum order, not document name.
 STATUS = (
-    ("JK2", "outcast", "padPage", "Outcast meters and datapad"),
-    ("JK3", "academy", "hud.scale", "Academy meters"),
-    ("SP", "campaign", "chargeAlpha", "Pickups and campaign warnings"),
-    ("All", "selector", "jk.inventory", "Weapon, Force or inventory selection"),
-    ("JK3SP", "pad", "page", "Datapad artwork and Moves"),
-    ("SP", "vehicle", "page", "Mount and emplacement indicators"),
-    ("All", "lock", "count", "Rocket lock"),
-    ("All", "blob", "blob", "Damage overlay"),
-    ("All", "tint", "rage", "Power tint"),
-    ("All", "optics", "battery", "Zoom or goggles"),
-    ("All", "target", "runs", "Reticle and target label"),
-    ("JK3SP", "sight", "actors", "Sight health bars"),
-    ("SP", "messages", "phase", "Cinematic bars and scripted text"),
-    ("All", "flash", "clash", "Clash and effect flashes"),
-    ("MP", "network", "chart", "Lagometer samples"),
-    ("MP", "powers", "phase", "Active power icons"),
-    ("MP", "scores", "rank", "Score display"),
-    ("JK3MP", "radar", "contacts", "Siege radar and brackets"),
-    ("JK3MP", "siege", "frame.x", "Siege clock"),
-    ("MP", "duel", "phase", "Duel opponents and Power Duel roles"),
-    ("MP", "team", "top", "Team status"),
-    ("MP", "chat", "rowCount", "Chat lines"),
-    ("MP", "center", "rowCount", "Center print"),
-    ("JK3MP", "damage", "pilot.recovery", "Vehicle damage indicators"),
-    ("MP", "standings", "clockruns", "Match clock and standings"),
-    ("MP", "notices", "readyScale", "Ready and match notices"),
-    ("SP", "credits", "lines", "Campaign credits"),
+    ("JK2", "outcast", "padPage", "Outcast meters and datapad", "Live UI6 — Compare scaled SP and MP dials and open the datapad."),
+    ("JK3", "academy", "hud.scale", "Academy meters", "Live UI6 — Compare scaled SP and MP dials and restore Classic after Stock."),
+    ("SP", "campaign", "chargeAlpha", "Pickups and campaign warnings", "Unverified — Collect ammo and run a charge into the warning state."),
+    ("All", "selector", "jk.inventory", "Weapon, Force or inventory selection", "Live UI6 — Cycle inventory in SP. Verify MP selector expiry separately."),
+    ("JK3SP", "pad", "page", "Datapad artwork and Moves", "Live UI6 — Open Moves and inspect saber clearance."),
+    ("SP", "vehicle", "page", "Mount and emplacement indicators", "Unverified — Mount a vehicle and compare optics before and after dismount."),
+    ("All", "lock", "count", "Rocket lock", "Fixture UI6 — Lock geometry. Verify a moving target and release."),
+    ("All", "blob", "blob", "Damage overlay", "Fixture UI6 — Impact layout. Take damage and wait for fade."),
+    ("All", "tint", "rage", "Power tint", "Fixture UI6 — Tint layout. Activate Rage and allow it to expire."),
+    ("All", "optics", "battery", "Zoom or goggles", "Unverified — Check zoom center and battery readout while moving."),
+    ("All", "target", "runs", "Reticle and target label", "Fixture UI6 — Projection. Aim at an ally and move off target."),
+    ("JK3SP", "sight", "actors", "Sight health bars", "Unverified — Enable Sight and move the target behind a wall."),
+    ("SP", "messages", "phase", "Cinematic bars and scripted text", "Live UI6 — Check Kejim notifications and caption expiry. Inspect cinematic bars separately."),
+    ("All", "flash", "clash", "Clash and effect flashes", "Unverified — Clash blades and check flash decay."),
+    ("MP", "network", "chart", "Lagometer samples", "Fixture UI6 — Lagometer alignment. Compare with injected jitter."),
+    ("MP", "powers", "phase", "Active power icons", "Unverified — Activate a timed power and check icon removal."),
+    ("MP", "scores", "rank", "Score display", "Fixture UI6 — Check rank clearance above the network graph."),
+    ("JK3MP", "radar", "contacts", "Siege radar and brackets", "Unverified — Enter Siege and track a moving radar contact."),
+    ("JK3MP", "siege", "frame.x", "Siege clock", "Fixture UI6 — Check Siege headings and compare against a running round."),
+    ("MP", "duel", "phase", "Duel opponents and Power Duel roles", "Fixture UI6 — Duel health layout. Check one-versus-two role ordering live."),
+    ("MP", "team", "top", "Team status", "Unverified — Change teams and compare names with the local roster."),
+    ("MP", "chat", "rowCount", "Chat lines", "Fixture UI6 — Message spacing. Fill chat and check expiry above scaled dials."),
+    ("MP", "center", "rowCount", "Center print", "Unverified — Trigger two center prints and verify replacement and expiry."),
+    ("JK3MP", "damage", "pilot.recovery", "Vehicle damage indicators", "Fixture UI6 — Panel geometry only. Live check requires a supported mounted encounter."),
+    ("MP", "standings", "clockruns", "Match clock and standings", "Live UI6 — Two score rows per arena. Intermission remains unverified."),
+    ("MP", "notices", "readyScale", "Ready and match notices", "Unverified — Toggle ready and verify the match-start notice clears."),
+    ("SP", "credits", "lines", "Campaign credits", "Unverified — Run the complete credits roll and check return focus."),
 )
 
 
 def routes():
-    for scope, name, key, owner, label in FRONT:
-        yield scope, "menu/" + name, key, SESSION + owner + ".inl", label
-    for scope, name, key, owner, label in GAMEPLAY:
-        yield scope, "hud/" + name, key, GAME + owner, label
-    yield "MP", "menu/mp_welcome", "jk.welcome", "game/MultiplayerGame.cpp", "Classic arena join and team selection"
-    yield "SP", "hud/remastered_objectives", "datapad_page", "ui/jkx/Datapad.h", "Wristcomm → Classic datapad"
-    yield "SP", "hud/subtitles", "tint0", "game/gamesys/Subtitles.inl", "Caption lines"
-    yield "All", "loading/initialization", "step", "ui/RetainedUI.cpp", "Startup before title selection"
+    for scope, name, key, owner, label, result in FRONT:
+        yield scope, "menu/" + name, key, SESSION + owner + ".inl", label, result
+    for scope, name, key, owner, label, result in GAMEPLAY:
+        yield scope, "hud/" + name, key, GAME + owner, label, result
+    yield "MP", "menu/mp_welcome", "jk.welcome", "game/MultiplayerGame.cpp", "Classic arena join and team selection", "Live UI4 — Join Game in both titles. Team Welcome remains unverified."
+    yield "SP", "hud/remastered_objectives", "datapad_page", "ui/jkx/Datapad.h", "Wristcomm → Classic datapad", "Live UI5 — Cycle pages and return to play."
+    yield "SP", "hud/subtitles", "tint0", "game/gamesys/Subtitles.inl", "Caption lines", "Live UI6 — Kejim Post only. Compare Academy dialogue and expiry."
+    yield "All", "loading/initialization", "step", "ui/RetainedUI.cpp", "Startup before title selection", "Unverified — Cold start without title banks and inspect progress."
+    yield "MP", "hud/status_duel", "phase", "game/jkx/mp/hud/Match.inl", "Spectator and follow ownership", (
+        "Live UI6/7 — Run --foundations on FFA Raven and FFA2. Follow across restart and reconnect.")
+    yield "All", "menu/settings/game", "game.crosshair", "framework/Session_menu.cpp", "Native Game Options", (
+        "Separate — Trace the native settings route on desktop and touch. Classic Gameplay uses jk.options.")
+    yield "SP", "hud/remastered_objectives_strogg", "hud.width", "ui/RetainedHud.cpp", "Strogg wristcomm", (
+        "Separate — Open both datapads and check the GUI path. Neither campaign requires a Strogg host.")
     hud = ROOT / "src/game/jkx/hud"
     ids = re.findall(r"\bSTATUS_([A-Z_]+)\s*,", (hud / "ClassicHud.h").read_text(encoding="utf-8"))
     pages = re.findall(r'"guis/hud/(\w+)\.rui"', (hud / "Status.inl").read_text(encoding="utf-8"))
-    for (scope, name, key, label), enum, page in zip(STATUS, ids, pages, strict=True):
+    for (scope, name, key, label, result), enum, page in zip(STATUS, ids, pages, strict=True):
         if enum != name.upper() or page != ("pad_academy" if name == "pad" else "status_" + name):
             raise ValueError(f"Check STATUS_{enum} → {page} against the {name} panel")
-        yield scope, "hud/" + page, key, GAME + "hud/Status.inl", label
+        yield scope, "hud/" + page, key, GAME + "hud/Status.inl", label, result
 
 
 def inventory():
@@ -129,7 +142,7 @@ def inventory():
     touch = {p.rsplit("/", 1)[-1]: p for p in paths if p.startswith("menu/touch/")}
     states = {}
     rows = []
-    for scope, name, key, owner, label in routes():
+    for scope, name, key, owner, label, result in routes():
         mobile = touch.get(name.split("/")[-1]) if name.startswith("menu/") else None
         for doc in (name, mobile) if mobile else (name,):
             if doc not in states:
@@ -140,33 +153,39 @@ def inventory():
         if not (ROOT / "src" / owner).is_file():
             raise ValueError(f"Unknown route owner {owner}")
         link = f"[{Path(owner).stem}](../../src/{owner})"
-        rows.append(f"| {scope} | {label} | `{name}`{' †' if mobile else ''} | `{key}` | {link} |")
+        rows.append(f"| {scope} | {label} | `{name}`{' †' if mobile else ''} | `{key}` | {link} | {result} |")
+    if paths - states.keys():
+        raise ValueError(f"Classify new documents before publishing: {sorted(paths - states.keys())}")
     return paths, touch, states, rows
 
 
 def render():
-    paths, touch, states, rows = inventory()
+    paths, touch, _, rows = inventory()
     lines = [
         "# JKX Classic screen inventory", "",
         "Generated by `python tools/tests/jkx_classic_screens.py --write` for "
-        "[UI0](roadmap/jkx.md#classic-ui-rework-campaign). Run without arguments to check.", "",
-        f"{len(paths)} retained documents include {len(touch)} touch variants. "
+        "[UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign). Run without arguments to check.", "",
+        f"{len(rows)} entries cover {len(paths)} retained documents including {len(touch)} touch variants. "
         "Paths are relative to `content/jkx/guis/` without the `.rui` suffix. "
-        "† includes the corresponding `menu/touch/` document.", "",
+        "† includes the corresponding `menu/touch/` document for structural checks only.", "",
         "SP and MP each cover both titles. JK2 and JK3 each cover both modes. "
         "Scope identifies the source route. Each key is checked against the document declaration. "
         "Status links identify the shared HUD dispatcher.", "",
         "**Baseline** — [RU11 evidence and limits](roadmap/jkx.md#ru11-integrated-qualification), "
         "[prior route audit](jkx-presentation-source-inventory.md#ru11-menu-ownership-audit) and "
         "[campaign modifiers](roadmap/jkx.md#e7-campaign-modifiers). "
-        "This inventory checks structure only. Fresh visual, input and hardware results belong in the roadmap. "
-        "Conditional panels still require the appropriate game state and content.", "",
-        "| Scope | Entry or state | Document | State key | Native owner |",
-        "|---|---|---|---|---|", *rows, "",
-        "## Separate routes", "",
-        "These documents are present without a confirmed independent Classic screen in this inventory. "
-        "Keep their reachability unverified until a session trace identifies the caller.", "",
-        *(f"- `{item}`" for item in sorted(paths - states.keys())), "",
+        "The generator checks document keys and owner paths. Results below record earlier qualification "
+        "and are not rerun by regeneration.", "",
+        "**Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior "
+        "or geometry. **Unverified** has a structural route and a pending check. **Separate** has no "
+        "confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.", "",
+        "Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), "
+        "[settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), "
+        "[arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) "
+        "and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). "
+        "See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.", "",
+        "| Scope | Entry or state | Document | State key | Native owner | Evidence and reproduction check |",
+        "|---|---|---|---|---|---|", *rows, "",
     ]
     return "\n".join(lines)
 

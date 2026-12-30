@@ -8,7 +8,9 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI6 complete under JKX-R05. UI7 planned.** Bring Outcast up to the widescreen
+**UI0–UI6 complete under JKX-R05. UI7 live qualification in progress.** See
+[UI7 evidence and limits](#ui7-evidence-and-limits) for unverified routes.
+Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -273,6 +275,58 @@ isolated profiles and English menus.
 - Carry live mounted optics, Siege results, multiplayer intermission and
   Outcast spectator changes into UI7. The checks above do not establish
   physical input support or complete retail visual equivalence.
+
+### UI7 evidence and limits
+
+The [screen inventory](../jkx-classic-screens.md) covers 94 routes or
+states across 72 documents, including nine touch variants. Of these, 51
+have a specific live observation, 13 have isolated fixture evidence and
+28 have only structure and a reproduction check. Two separate hosts
+(native Game Options and the Strogg wristcomm) have no confirmed
+independent Classic entry. Each row links to the responsible code.
+Run `python tools/tests/jkx_classic_screens.py` to check the register.
+
+- The Windows Release stage passed the UI pack check for 73 JKX and 161
+  upstream members. The retained gate passed 2,752 core checks plus
+  loading, server card and prompt tests. The native retained fixture
+  exercised input, motion, clipping and binding behavior.
+  `jkx_ui_access.py` checked directional reachability and pointer targets
+  on four homes, nine touch variants and 39 dropdown instances.
+- Run `tools/tests/jkx_ui_home_cycle.py --q4 <retail-root> --matrix`
+  with Python, then repeat with `--touch`. Both staged Vulkan cycles
+  passed at 960×720 in Hungarian, 1280×720 in Japanese, 1680×720 in
+  Korean and 3840×2160 in Chinese. Each cycle used pointer, focus and
+  accept/back actions through JK2SP → JK3SP → JK3MP → JK2MP → JK2SP.
+  The fixture checks focus recovery after interrupting Quit, active
+  layout, actual swapchain and PNG dimensions. Previously the hidden
+  4K surface shrank to 1904×1001 because SDL restored visible window
+  placement. Hidden captures now retain their requested size. The
+  Chinese 4K desktop captures showed all four homes with readable text.
+- `jkx_ui_languages.py` audited 1,918 literal keys and 18,754 label
+  references in 15 languages. All IDs resolved with fallback, with no
+  malformed entries or missing glyphs. Outcast gained 290 control
+  strings per supplemental language, 248 from matching Academy English
+  prompts and 42 separately translated. The Classic asset fixture
+  checked 789 required keys per language without fallback.
+  `--strict` still reports 1,077 English fallbacks each in Chinese,
+  Japanese and Korean and three in Polish. Check the inherited language
+  banks and per-key consumers in `.tmp/jkx/ui-languages.json` before
+  replacing them. Width estimates precede fitting and wrapping. Inspect
+  Spanish binding rows and French arena options at 4:3 for clipping.
+- The FFA Raven two-client foundations run added Outcast follow, restart,
+  free camera and reconnect evidence to Academy's FFA2 checks. Network
+  password rejection and retry do not certify the password dialog.
+
+The earlier UI0–UI6 follow-ups remain limited to the evidence above and
+in the inventory. Physical keyboard, pointer, gamepad and touchscreen
+delivery still need device checks. Repeat the home and settings routes
+with real devices, including a reduced-motion return from a popup.
+Live listen-server creation, interrupted transfer, Power Duel role
+changes, vote resolution, Siege results, mounted optics, intermission
+and complete campaign credits still need their respective gameplay
+checks. Recheck the UI3 Vulkan vertex ring warnings during campaign
+entry separately from the home captures. This audit does not certify
+every screen in every language or establish complete retail equivalence.
 
 ## Enhanced Encounters campaign
 
