@@ -162,3 +162,33 @@ Two Yavin1b examples illustrate the distinction.
   consecutive XYZ duplicates, including a repeated closing point, before
   adding a visible fragment to the hull. Both probes should remain covered
   through the final triangle pass.
+
+## Installed map qualification at d17ad60e98
+
+The initial read-only audit reported 142,365 Inspect samples. That count
+includes false positives. Changes to the converter, dmap and the coverage
+tests all contributed to the reduction.
+
+All 110 maps sealed in fresh dmap runs without baking. The installed audit
+covered 45 Outcast and 57 Academy retail maps plus seven derived maps. The
+remaining room, `jk3/yavin_relief`, has no source BSP and passed the material
+check for leaves, wood, blocks and rock. No maps were skipped.
+
+Run the audit above with `--tree-root <compile-output>/maps` to include
+matching diagnostic nodes while reading the installed PROCs. The final pass
+examined 2,132,053 source triangles and recorded zero Inspect, 1,030 Nearby
+and 13,842 Narrow samples. Of the lower-priority samples, 720 lacked a unique
+owner. These remain available for visual investigation. The check cannot
+rule out every sub-unit gap or establish gameplay readiness.
+
+The mesh pass removes repeated opaque draw triangles in imported worlds.
+Compare each PROC against a control with the pass disabled. Keep the first
+occurrence of each cyclic draw-index triple in order, preserving reversed
+winding, seams, vertex attributes, materials, area records and shadows.
+Across the 110 comparisons, 809 surfaces in 83 maps lost 8,366 duplicate
+triangles out of 3,452,318 draw triangles, saving 118,974 bytes in text PROCs.
+
+Staging replaced 90 PROCs and eight collision files. Hash checks verified
+all 600 files in the map tree, including unchanged editable sources, lighting
+and navigation. Pit, Duel1 and T1 Inter retained older PROC timestamps because
+their installed bytes already matched the fresh builds.
