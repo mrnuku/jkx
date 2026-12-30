@@ -40,6 +40,7 @@ private:
 	bool ClipBrush( int index, sweep_t &sweep ) const;
 	bool Trace( sweep_t &sweep ) const;
 	bool Support( const float origin[ 3 ], float radius, encounterFloor_t &out ) const;
+	bool FaceReach( const encounterFloor_t &from, const encounterFloor_t &to, float radius, double reach[ 4 ] ) const;
 };
 } // namespace q3converter
 #endif

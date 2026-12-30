@@ -335,6 +335,54 @@ bool encounterGeometry_t::Support( const float origin[ 3 ], float radius, encoun
 	return true;
 }
 
+// Clip each corner's entire path to the projected convex face. Its supported
+// interval begins at the validated endpoint and ends at the first side exit.
+bool encounterGeometry_t::FaceReach( const encounterFloor_t &from, const encounterFloor_t &to, float radius,
+									 double reach[ 4 ] ) const {
+	bspBrush_t	   brush;
+	bspBrushSide_t side;
+	bspPlane_t	   floor;
+	if ( !Charge( ) || !bsp.ReadBrush( from.brush, brush ) || !bsp.ReadBrushSide( from.side, side ) ||
+		 !bsp.ReadPlane( side.plane, floor ) || floor.normal[ 2 ] < 0.7f ) {
+		return false;
+	}
+	const double slopeX = -double( floor.normal[ 0 ] ) / floor.normal[ 2 ];
+	const double slopeY = -double( floor.normal[ 1 ] ) / floor.normal[ 2 ];
+	const double dx		= double( to.feet[ 0 ] ) - from.feet[ 0 ];
+	const double dy		= double( to.feet[ 1 ] ) - from.feet[ 1 ];
+	const double dz		= slopeX * dx + slopeY * dy;
+	// The supporting plane can descend faster than the swept hull. Stop
+	// accepting support when even the highest corner is a step below it.
+	const double drop = double( to.feet[ 2 ] ) - from.feet[ 2 ] - dz;
+	double		 corners[ 4 ][ 3 ];
+	for ( int i = 0; i < 4; ++i ) {
+		reach[ i ]		  = drop > FLOOR_STEP ? FLOOR_STEP / drop : 1;
+		corners[ i ][ 0 ] = double( from.feet[ 0 ] ) + ( i & 1 ? radius : -radius );
+		corners[ i ][ 1 ] = double( from.feet[ 1 ] ) + ( i & 2 ? radius : -radius );
+		corners[ i ][ 2 ] = 0;
+		corners[ i ][ 2 ] = -DistanceToPlane( floor, corners[ i ] ) / floor.normal[ 2 ];
+	}
+	for ( int i = 0; i < brush.sideCount; ++i ) {
+		if ( brush.firstSide + i == from.side ) {
+			continue;
+		}
+		bspPlane_t plane;
+		if ( !Charge( ) || !bsp.ReadBrushSide( brush.firstSide + i, side ) || !bsp.ReadPlane( side.plane, plane ) ) {
+			return false;
+		}
+		const double delta = plane.normal[ 0 ] * dx + plane.normal[ 1 ] * dy + plane.normal[ 2 ] * dz;
+		for ( int corner = 0; corner < 4; ++corner ) {
+			const double distance = DistanceToPlane( plane, corners[ corner ] );
+			if ( distance > 1e-8 ) {
+				reach[ corner ] = -1;
+			} else if ( delta > 0 ) {
+				reach[ corner ] = fmin( reach[ corner ], fmax( 0, -distance / delta ) );
+			}
+		}
+	}
+	return true;
+}
+
 bool encounterGeometry_t::ClearPath( const encounterFloor_t &from, const encounterFloor_t &to, float radius,
 									 float height, bool &clear ) const {
 	clear = false;
@@ -363,26 +411,17 @@ bool encounterGeometry_t::ClearPath( const encounterFloor_t &from, const encount
 			return true;
 		}
 	}
-	// A convex face supports the whole segment. Across seams check for
-	// intervening drops too, since an empty sweep can cross a pit.
+	// One convex face supports the whole sweep. On two adjacent faces, the
+	// earliest exit from either is the minimum of affine functions of the
+	// footprint offset. If the intervals meet at all four corners, they meet
+	// throughout the footprint. A gap of any width disqualifies the seam.
 	if ( from.brush != to.brush || from.side != to.side ) {
-		const double dx	   = hull.end[ 0 ] - hull.start[ 0 ];
-		const double dy	   = hull.end[ 1 ] - hull.start[ 1 ];
-		const double steps = ceil( sqrt( dx * dx + dy * dy ) / 8.0 );
-		if ( steps > 128 ) {
-			return true;
+		double forward[ 4 ], backward[ 4 ];
+		if ( !FaceReach( from, to, radius, forward ) || !FaceReach( to, from, radius, backward ) ) {
+			return false;
 		}
-		for ( int step = 1; step < steps; ++step ) {
-			float origin[ 3 ];
-			for ( int i = 0; i < 3; ++i ) {
-				origin[ i ] = float( from.feet[ i ] + ( to.feet[ i ] - from.feet[ i ] ) * step / steps );
-			}
-			origin[ 2 ] += 24;
-			encounterFloor_t floor;
-			if ( !Support( origin, 0, floor ) ) {
-				return false;
-			}
-			if ( floor.brush < 0 ) {
+		for ( int i = 0; i < 4; ++i ) {
+			if ( forward[ i ] + backward[ i ] < 1.0 - 1e-12 ) {
 				return true;
 			}
 		}

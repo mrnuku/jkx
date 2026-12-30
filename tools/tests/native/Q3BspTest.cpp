@@ -5560,6 +5560,7 @@ static void TestEncounterSources( ) {
 }
 
 #include "Q3EncounterGeometryTest.inl"
+#include "Q3FormationTest.inl"
 
 static void TestWorldRay( ) {
 	fixture_t	   fixture;
@@ -12434,6 +12435,7 @@ int main( int argc, char **argv ) {
 	TestPointTriangleOcclusion( );
 	TestEncounterSources( );
 	TestEncounterGeometry( );
+	TestFormations( );
 	TestWorldRay( );
 	TestCoreShieldBevels( );
 	TestBaseCoolantHurt( );

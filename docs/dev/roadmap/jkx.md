@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E1 complete under JKX-R05. E2–E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E2 complete under JKX-R05. E3–E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -67,9 +67,25 @@ Release client, dedicated server and native RBSP builds passed. Synthetic
 fixtures covered a non-opaque floor, 0.125-unit floor, sloped footprint,
 monster clip, low ceiling, water, translated hurt trigger, door and lift
 travel, ledge, intervening gap and budget exhaustion. E2 must pass the
-source entities for mover checks and prefer a shared face. Cross-face probes
-sample support every eight units or less. E4 must still check live occupancy,
+source entities for mover checks and prefer a shared face. E4 must still check live occupancy,
 moving obstacles and navigation. No map exports or lighting changed.
+
+### E2 formation planning
+
+The native planner groups approved enemy infantry by activation, distance
+from the first member (256 units), height, heading (45 degrees) and swept
+clearance. Its reference member defines formation direction only. Existing AI
+retains squad command. Try staggered ranks, flanks and wedges on the same
+face before checking adjacent support. Continuous corner checks replaced the
+sampled seam test and reject even a quarter-unit gap.
+
+Reserve authored actors, starts, direct exit volumes, teleport destinations,
+explicit navigation goals and linked patrol segments before the first tier.
+Reserve each accepted position across all subsequent waves and tiers.
+The Release RBSP fixture passed both SP profiles, mixed waves, separation,
+authored reservations, density order, seam and MP reset checks. E3 connects
+the planner to the map writer. E4 retains responsibility for live actors
+and paths that only become known when scripts execute.
 
 ### Encounter qualification
 

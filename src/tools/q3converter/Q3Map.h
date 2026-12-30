@@ -572,6 +572,8 @@ enum encounterDecision_t {
 };
 
 struct mapReport_t {
+	int					 formationSlots[ 3 ]			   = { };
+	int					 unsupportedFloors				   = 0;
 	int					 encounters[ ENCOUNTER_DECISIONS ] = { };
 	bool				 requiresRenderModel = false;
 	mapError_t			 error = MAP_OK;

@@ -7,9 +7,11 @@ static void TestEncounterGeometry( ) {
 	// line, a low ceiling, a pool, a thin floor across a void and a slope.
 	const float	   boxes[][ 6 ] = { { -128, -128, -16, 128, 128, 0 },	 { -4, 8, 0, 4, 50, 64 },
 									{ 48, 48, 40, 100, 100, 64 },		 { -100, 48, -1, -48, 100, 10 },
-									{ 176, -128, -0.125f, 272, 128, 0 }, { 176, 176, -64, 272, 272, 0 } };
+									{ 176, -128, -0.125f, 272, 128, 0 }, { 176, 176, -64, 272, 272, 0 },
+									{ 272, 0, -16, 344, 128, 0 },		 { 344.25f, 0, -16, 416, 128, 0 } };
 	const int	   contents[]	= { raven::CONTENTS_SOLID, raven::CONTENTS_MONSTERCLIP, raven::CONTENTS_SOLID,
-									raven::CONTENTS_WATER, raven::CONTENTS_SOLID,		raven::CONTENTS_SOLID };
+									raven::CONTENTS_WATER, raven::CONTENTS_SOLID,		raven::CONTENTS_SOLID,
+									raven::CONTENTS_SOLID, raven::CONTENTS_SOLID };
 	const int	   count		= sizeof( boxes ) / sizeof( boxes[ 0 ] );
 	unsigned char *planes		= fixture.Allocate( LUMP_PLANES, ( count * 6 + 1 ) * 16 );
 	unsigned char *shaders		= fixture.Allocate( LUMP_SHADERS, count * 72 );
@@ -83,6 +85,9 @@ static void TestEncounterGeometry( ) {
 	const float			slidingDoor[] = { -100, -8, 24 };
 	const float			platform[]	  = { 64, -100, 24 };
 	const float			slope[]		  = { 224, 224, 24 };
+	const float			join[]		  = { 308, 48, 24 };
+	const float			diagonal[]	  = { 224, -48, 24 };
+	const float			beyondSlit[]  = { 380, 48, 24 };
 	encounterFloor_t	from, to;
 	bool				clear;
 	Check( geometry.Place( left, 16, 56, from ) && from.brush == 0 && from.feet[ 2 ] == 0 &&
@@ -95,6 +100,17 @@ static void TestEncounterGeometry( ) {
 	Check( geometry.Place( farSide, 16, 56, from ) && from.brush == 4 && from.feet[ 2 ] == 0 &&
 			   geometry.ClearPath( from, to, 16, 56, clear ) && !clear,
 		   "formation crossed unsupported gap" );
+	Check( geometry.Place( join, 16, 56, to ) && to.brush == 6 && geometry.ClearPath( from, to, 16, 56, clear ) &&
+			   clear && geometry.ClearPath( to, from, 16, 56, clear ) && clear,
+		   "formation rejected a continuous floor seam" );
+	Check( geometry.Place( diagonal, 16, 56, from ) && from.brush == 4 &&
+			   geometry.ClearPath( from, to, 16, 56, clear ) && !clear,
+		   "formation let the hull overhang a corner" );
+	// Eight-unit samples at x=340 and x=348 would miss this quarter-unit slit.
+	Check( geometry.Place( beyondSlit, 16, 56, from ) && from.brush == 7 &&
+			   geometry.ClearPath( from, to, 16, 56, clear ) && !clear &&
+			   geometry.ClearPath( to, from, 16, 56, clear ) && !clear,
+		   "formation missed a narrow floor gap" );
 	Check( geometry.Place( ledge, 16, 56, to ) && to.brush < 0, "formation accepted unsupported corners" );
 	Check( geometry.Place( ceiling, 16, 56, to ) && to.brush < 0, "formation accepted low ceiling" );
 	Check( geometry.Place( water, 16, 56, to ) && to.brush < 0, "formation accepted water" );
