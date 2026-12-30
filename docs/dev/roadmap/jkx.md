@@ -6,6 +6,89 @@ schema 6 and edits through the warm resolverator workspace.
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
+## ICARUS binding campaign
+
+**IB0–IB11 planned under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+map using supported classes and operations should need no new map names,
+entity numbers, actor aliases or task sequences in C++. Keep the existing
+[ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
+Discover reusable scripts and assets from the winning PK3 entries. Bind
+authored entities, callbacks and relationships during native BSP conversion.
+Preserve editable maps, lighting enhancements and intentional Pit2 changes.
+Multiplayer implementation is outside this campaign.
+
+### Starting evidence
+
+The read-only survey of the two installed map banks found 61 map scripts.
+The runner column counts source `target_scriptrunner` entities with an
+identifiable exported function. The NPC columns count source entities
+with a populated behavior slot, including built-in behavior names.
+
+| Variant | Scripted maps | Linked runners / source | Scripted NPCs | No matching exported source ID | Of those, at least one program in the bank |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 25 | 1,005 / 1,011 | 1,377 | 706 | 706 |
+| JK3SP | 36 | 646 / 650 | 968 | 157 | 153 |
+
+These are investigation counts. Alternate representations, skill filters
+and entities consumed during retail loading can explain missing IDs.
+Of the unmatched records, 135 Outcast and 54 Academy NPCs have a literal
+`AFFECT` reference without a corresponding exported target or actor alias.
+Trace those first. Recompute the baseline in IB0 before assigning defects.
+Commit `3c00198878` corrected automatic NPC registration before opening
+triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
+
+### Dependency order
+
+| Stage | Depends on | Work and acceptance |
+|---|---|---|
+| IB0 | Existing exports | Add the logical entity pass below to native `mapvalidator`. Inventory both titles, reproduce or explain the survey counts and group findings by cause and affected maps. |
+| IB1 | IB0 | Route eligible exits and Academy mission confirmation through first-use preparation. Remove the Kejim Base milestone stop and fixed exit IDs. Verify cold and cached travel from Post to Base to Artus Mine and Yavin1 to Yavin1b to Academy1. Preserve destination policy, spawn targets, inventory and real failure handling. |
+| IB2 | IB0 | Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
+| IB3 | IB2 | Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
+| IB4 | IB3 | Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
+| IB5 | IB4 | Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
+| IB6 | IB3, IB4 | Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
+| IB7 | IB4, IB6 | Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Verify NS Hideout carts, Bespin Undercity statics, Artus Topside cannons and Hoth 2 props and E-Web. Respect retail removal of temporary navigation entities. |
+| IB8 | IB5, IB7 | Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
+| IB9 | IB1–IB8 | Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
+| IB10 | IB9 | Re-export affected content for both titles, validate the full catalog and compare loose and packed results against IB0. Explain each remaining finding by source, owner and reproducible check. Fail on new unexplained losses. |
+| IB11 | IB10 | Load every scripted map in isolated Vulkan sessions. Exercise representative trigger chains, companion movement, cinematics, combat callbacks, interruption, save/load and cold campaign travel in both games. Record structural, compilation and live evidence separately. |
+
+### Logical entity validation in mapvalidator
+
+Extend the [existing native validator](../jkx-mapvalidator.md) with an
+independent logical pass. Read the source BSP entity data, exported map,
+linked map script, reusable script inventory and relevant declarations.
+Support loose and packed input without requiring a compiled `.proc`, AAS
+or lighting bake. Keep geometry validation available independently.
+Use Python for orchestration and reporting only.
+
+- Match source IDs to emitted entities and identify substitutions, merged
+  outputs and runtime-created actors. Check behavior fields against executable
+  callbacks, including direct `script_init`, built-in states and late bindings.
+  A stored script name alone does not establish execution.
+- Trace activation chains from world and player startup, touch, use, death,
+  timers and scripts. Keep ordinary targets, script aliases, spawners and
+  spawned receivers distinct. Detect orphan triggers, missing receivers,
+  lost parameters, invalid callbacks and unreachable chains. Check required
+  activation order where it is provable. Flag dynamic or conditional routes
+  for review instead of assuming they are unreachable.
+- Report title, map, source ID and class, skill or spawn condition, field,
+  expected target or program, observed owner and binding, reason and severity.
+  Separate confirmed losses, missing retail inputs, intentional exclusions,
+  unsupported owners and unresolved runtime paths. Preserve stable finding
+  identities for before/after comparison and per-map drill-down.
+- Test valid and broken chains, a triggered spawn, a late or replaced receiver,
+  a skill exclusion and a built-in behavior. Use the existing script binding
+  and map-load fixtures alongside this pass. A clean static report cannot
+  certify mission completion.
+
+Compare both retail SP implementations before sharing decisions. Use bounded
+changes and batched qualification. Compile affected targets during a batch,
+run focused checks at its end and reserve the full survey for IB0 and IB10.
+Recompile changed maps only where live checks require it. Keep remaining
+dependencies explicit and follow the manual sourcemap policy during playtesting.
+
 ## Classic UI rework campaign
 
 **UI0–UI7 complete under JKX-R05.** See
