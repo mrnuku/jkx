@@ -326,6 +326,21 @@ through the retained editor admitted the client and loaded FFA Raven or
 FFA2 respectively. The fixture restores the isolated favorites file.
 Physical typing, retry cancellation and interrupted transfers remain open.
 
+Run `python tools/tests/jkx_ui_equipment.py --q4 <retail-root>` for
+in-match edits. On staged 720p Vulkan, Pause → Player selected the second
+visible portrait on FFA Raven and FFA2. Kyle changed to Imperial Worker
+and Alora 2 respectively. Client and server agreed on each body. After
+Apply, death and respawn the model setting persisted and neither side
+reverted the binding. Portrait clicks publish immediately.
+
+On FFA2 the saber editor used Tab between controls and Down within each
+hilt list. Cancel retained `single_5`. The client previewed and applied
+`single_2` with `single_3`, then `dual_2`. The server applied green/red
+then orange/red color preferences while retaining the original hilt.
+Both sides bound the staff with blade masks 3/0 on the next spawn.
+The dual pair was superseded before respawn. This check covers editor
+commands and simulated pointer input, leaving physical devices open.
+
 Run `tools/tests/jkx_ui_listen.py` with `--q4 <retail-root>` and
 `--home jk2mp`, then with `--home jk3mp --touch`. Both staged 720p
 Vulkan clients hosted local DM through Play → Create → Begin on

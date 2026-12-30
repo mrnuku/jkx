@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 66 · **Fixture** 11 · **Unverified** 15 · **Separate** 2
+**Live** 68 · **Fixture** 11 · **Unverified** 13 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -67,8 +67,8 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3SP | Mission → Force and weapons | `hud/mission_loadout` | `foreground` | [Campaign](../../src/game/jkx/jk3sp/script/Campaign.cpp) | Live UI5 — Back through allocation and verify equipment on travel. |
 | JK3SP | Saber reward or style selection | `hud/saber_campaign` | `styleOnly` | [SaberMenuHud](../../src/game/jkx/jk3sp/weapon/SaberMenuHud.inl) | Unverified — Enter the style reward, change stance and confirm. |
 | MP | Force allocation and presets | `hud/force_allocation` | `templates` | [ForceMenu](../../src/game/jkx/mp/ForceMenu.inl) | Live UI5 — Cancel and confirm, then verify the acknowledged level after respawn. |
-| MP | In-match player editor | `hud/player_setup` | `art.background_pic` | [PlayerSetup](../../src/game/jkx/common/hud/PlayerSetup.inl) | Unverified — Change a player model during play and verify respawn. |
-| JK3MP | In-match saber editor | `hud/saber_setup` | `focusCategory` | [SaberMenuHud](../../src/game/jkx/jk3mp/SaberMenuHud.inl) | Unverified — Change hilt and confirm after respawn. |
+| MP | In-match player editor | `hud/player_setup` | `art.background_pic` | [PlayerSetup](../../src/game/jkx/common/hud/PlayerSetup.inl) | Live UI7 — Both clients selected a portrait from Pause → Player. Imperial Worker and Alora 2 persisted through respawn. |
+| JK3MP | In-match saber editor | `hud/saber_setup` | `focusCategory` | [SaberMenuHud](../../src/game/jkx/jk3mp/SaberMenuHud.inl) | Live UI7 — Cancel retained single_5. Dual and staff previews changed colors during play. The final staff bound both blades on respawn. |
 | MP | Arena popup, bot and voice actions | `hud/arena_popup` | `panel` | [ArenaPopup](../../src/game/jkx/mp/hud/ArenaPopup.inl) | Unverified — Open bot and voice panels and cancel separately. |
 | MP | Lag indicator or disconnect icon | `hud/arena_network` | `lag` | [ClassicHud](../../src/game/jkx/mp/hud/ClassicHud.cpp) | Unverified — Interrupt packets and verify recovery clears the icon. |
 | JK3MP | Hacking progress | `hud/arena_hacking` | `fill` | [ClassicHud](../../src/game/jkx/mp/hud/ClassicHud.cpp) | Unverified — Start and interrupt hacking on a compatible objective. |
