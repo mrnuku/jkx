@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0, IB1 and IB3–IB9 complete, IB2 in qualification, IB10–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0–IB10 structurally complete, IB11 live qualification open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -43,7 +43,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 |---|---|---|
 | IB0 | Existing exports | Complete. Native logical validation established the two-title baseline and grouped findings by map, field, class and status. |
 | IB1 | IB0 | Complete. Route eligible exits and Academy mission confirmation through first-use preparation. Remove the Kejim Base milestone stop and fixed exit IDs. Verify cold and cached travel from Post to Base to Artus Mine and Yavin1 to Yavin1b to Academy1. Preserve destination policy, spawn targets, inventory and real failure handling. |
-| IB2 | IB0 | Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
+| IB2 | IB0 | Complete for scripted profiles. Resolve NPC classes, variants and equipment from retail spawn rules and profiles. Account for missing Rodians, Weequay, prisoners, Tusken, mercenaries, Noghri and ordinary Rosh. Start with NS Starpad, Bespin Streets, T1 Surprise and T2 Rancor. Report unsupported definitions explicitly. |
 | IB3 | IB2 | Complete. Preserve spawner identity separately from the actor's `NPC_targetname`. Cover direct, automatic, triggered, repeated, blocked and delayed spawns. Verify registration before opening callbacks, duplicate aliases, removal and replacement without retargeting a captured command. |
 | IB4 | IB3 | Complete. Carry all 15 behavior slots and sparse `parm1`–`parm16` through direct and spawned actors. Verify actor ownership, built-in behaviors, late reassignment, clearing, interruption and restoration. Distinguish missing retail programs from conversion losses. |
 | IB5 | IB4 | Complete. Derive cinematic cast, props, skins, attachments and clip requirements from authored roles and script dependencies. Replace cockpit, walkway and ceremony recognition by name or field count. Verify player substitution and separate cinematic and gameplay actors in both campaigns. |
@@ -51,7 +51,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB7 | IB4, IB6 | Complete. Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Preserve temporary navigation entity removal. Recheck conditional receivers at IB10–IB11. |
 | IB8 | IB5, IB7 | Complete. Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
 | IB9 | IB1–IB8 | Complete. Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
-| IB10 | IB9 | Re-export affected content for both titles, validate the full catalog and compare loose and packed results against IB0. Explain each remaining finding by source, owner and reproducible check. Fail on new unexplained losses. |
+| IB10 | IB9 | Complete. Re-export affected content for both titles, validate the full catalog and compare loose and packed results against IB0. Explain each remaining finding by source, owner and reproducible check. Fail on new unexplained losses. |
 | IB11 | IB10 | Load every scripted map in isolated Vulkan sessions. Exercise representative trigger chains, companion movement, cinematics, combat callbacks, interruption, save/load and cold campaign travel in both games. Record structural, compilation and live evidence separately. |
 
 ### Logical entity validation in mapvalidator
@@ -348,6 +348,77 @@ and linked game DLLs matched (SHA-256
 `323DE69A41E687F52F8E74DE640A78ADB7FC5A367D0FEFEB65F4223F78908918`).
 These are conversion and structural checks. Authored playback, camera
 travel and restored callbacks belong to IB11.
+
+### IB10 catalog comparison
+
+Use the [pre-pack capture and comparison](../jkx-mapvalidator.md) against
+the original IB0 reports. The first paired run matched all 3,208 captured
+files byte for byte. It still exposed 14 missing scripted actors and 137
+unresolved creature declarations in both outputs. A loose development
+installation already contained the missing Academy beast bank.
+
+The comparison traced 56 apparent lost calls per export to 17 renumbered
+groups on ten maps. Require unique group identity and check the individual
+results after matching. Keep the [reviewed input gaps](../../../tools/jkx/ib10_reviews.json)
+separate from successes. Five Outcast and four Academy use programs are
+absent from the retail inventory. Hoth3 267 and Vjun2 1306 retain
+`BS_WANDER` in non-NPC slots. Both games consult the behavior table only
+on NPCs. NS Hideout 256 has no authored use program. Recheck the live
+Yavin Canyon flyover, T1 Sour trigger and T2 Rogue field counters at IB11.
+
+Outcast now resolves Lando, Reelo and the bartender from their SP profiles,
+including Reelo's distinct footstep bank. Artus Detention sentries accept
+the shared spawn flags and optional yaw. Doom Detention's named squad
+spawns on its trigger. Doom Shields retains the six sentries' spawner
+aliases without assigning them to unnamed children. Verify firing order
+and AI after activation in IB11. Both titles retain vehicle callback names
+for GET. Check the AT-ST spawn on Artus Topside against the mount's actual
+function key.
+
+Campaign version 37. The two isolated native exports covered 46 Outcast
+and 57 Academy maps. The Outcast installer ran its Kejim Post fixture
+refresh. No lighting bake or playable map replacement was requested.
+All 3,218 captured files matched their packed members byte for byte
+(103 maps, 61 linked scripts, 2,367 reusable programs and 687 declarations).
+The final comparison against IB0 matched 21 renumbered groups per export,
+including the overlapping Korriban 2 skip numbers. Zero loose/packed
+disagreements, lost proofs or unexplained new failures remained.
+
+| Title | Scripted NPC IDs represented | All NPC IDs represented | Linked use runners |
+|---|---:|---:|---:|
+| JK2SP | 1,377 / 1,377 | 2,057 / 2,061 | 1,005 / 1,011 |
+| JK3SP | 968 / 968 | 2,007 / 2,008 | 646 / 650 |
+
+The 863 IB0 scripted ID gaps and all 189 original unmapped literal AFFECT
+aliases cleared. Confirmed Yavin1b's three cast definitions and four
+anonymous children. Both Korriban 2 actors 317 and 327 use the Ragnos rig
+(8/8 local clips), with 317 linked to `kor2/cin_spawn`. The Academy
+creature bank resolved all 137 profile lookups on Hoth2, Hoth3, T1 Danger,
+T2 Rancor and T3 Stamp.
+
+Keep the per-source owner and check in `.tmp/ib37-final/findings.tsv`
+(regenerate with the documented comparison). Per export, 4,665 review
+rows remain, including 1,692 without a static entry path and 1,636
+requiring trigger order. There are also 46 external fields, four
+exclusions and one unsupported MP slot (Siege Hoth 300, outside SP).
+These are overlapping observations, not completed gameplay tests.
+
+- NPC conversion owns the five remaining IDs without authored script slots.
+  Check Galak's mech flag on Doom Shields 75 and 1697, Morgan's cinematic
+  profile on Valley 124, the prisoner trooper on Yavin Final 1125 and the
+  scripted rocks on Korriban 2 222 against retail spawn behavior before
+  supplying any missing actor or prop.
+- IB11 world and script checks include Cairn Reactor worldspawn parm1,
+  Vjun2 triggers 234, 1355 and 1357, Vjun3 trigger 254 and ambiguous
+  crane and ore receivers on T3 Stamp 571 and Taspir2 318. Trace actual
+  activations, selected owners and restored state with `d_icarus 2`.
+
+Release build, RBSP, Raven text, combat policy, logical validator,
+eight comparison tests, include audit and focused clangd checks passed.
+Linked and staged game DLL SHA-256
+`782BF3AB99D13EC932C458B433E94FC73986605F905E3B2E4E54814DE9DA1A8C`.
+
+### Logical validation contract
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
