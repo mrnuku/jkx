@@ -483,8 +483,11 @@ idBrushList idAASBuild::AddBrushesForMapPatch( const idMapPatch *mapPatch, const
 			if ( plane.Normalize() != 0.0f ) {
 				plane.FitThroughPoint( mesh[v1].xyz );
 				dot = plane.Distance( mesh[v4].xyz );
-				// if we can turn it into a quad
-				if ( idMath::Fabs(dot) < 0.1f ) {
+				// A collapsed patch edge can reverse the first triangle even
+				// when all four points are coplanar. Only merge triangles that
+				// face the same way. Otherwise give each half its own plane.
+				const idVec3 otherNormal = d2.Cross( mesh[ v4 ].xyz - mesh[ v1 ].xyz );
+				if ( idMath::Fabs( dot ) < 0.1f && plane.Normal( ) * otherNormal > 0.0f ) {
 					w.Clear();
 					w += mesh[v1].xyz;
 					w += mesh[v2].xyz;
@@ -505,8 +508,7 @@ idBrushList idAASBuild::AddBrushesForMapPatch( const idMapPatch *mapPatch, const
 						delete brush;
 					}
 					continue;
-				}
-				else {
+				} else {
 					// create one of the triangles
 					w.Clear();
 					w += mesh[v1].xyz;

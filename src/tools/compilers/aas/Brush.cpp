@@ -362,7 +362,9 @@ bool idBrush::FromWinding( const idWinding &w, const idPlane &windingPlane ) {
 		sides.Append( new idBrushSide( plane, -1 ) );
 	}
 
-	if ( sides.Num() < 4 ) {
+	// The first two planes are opposite faces of the same patch. After
+	// skipping collapsed edges at least three edge planes must remain.
+	if ( sides.Num( ) < 5 ) {
 		for ( i = 0; i < sides.Num(); i++ ) {
 			delete sides[i];
 		}
