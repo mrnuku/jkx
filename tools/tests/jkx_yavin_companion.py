@@ -1,15 +1,18 @@
 # Copyright (C) 2026 JKX
 """Exercise the actual Academy companion spawner, script state and restoration in the staged map."""
 import argparse
+from contextlib import ExitStack, nullcontext
 from math import isclose
 import os
 from pathlib import Path
 import re
 import sys
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from convert_yavin import PROFILE, RUNTIME, native_run
+from jkx_setup_recipes import staged_catalog
 
 ACTOR = "q3_combat_actor_spawner_616_actor"
 UNIT = """
@@ -29,17 +32,28 @@ void inspectHowlers() {
 """
 
 
-def check_howler_assets():
-    cast = (RUNTIME / "jkx/def/jk3_yavin1b_cast.def").read_text(encoding="utf-8")
+def check_howler_assets(packs):
+    def asset(name, *, size=False):
+        if packs:
+            for archive in packs:
+                try:
+                    entry = archive.getinfo(name)
+                except KeyError:
+                    continue
+                return entry.file_size if size else archive.read(entry).decode("utf-8")
+            raise FileNotFoundError(f"Missing installed asset {name}")
+        path = RUNTIME / "jkx" / name
+        return path.stat().st_size if size else path.read_text(encoding="utf-8")
+
+    cast = asset("def/jk3_yavin1b_cast.def")
     model = re.search(r"\bmodel\s+y1b_howler_model\s*\{((?:[^{}]|\{[^{}]*\})*)\}", cast)
     if not model or not re.search(r"\boffset\s*\(\s*0\s+0\s+24\s*\)", model[1]):
         raise ValueError("Howler model must place Academy's actor origin 24 units above the Q4 hull floor")
-    root = RUNTIME / "jkx"
-    sound = (root / "sound/jk3_howler.sndshd").read_text(encoding="utf-8")
+    sound = asset("sound/jk3_howler.sndshd")
     samples = re.findall(r"^sound/\S+\.wav$", sound, re.M)
     if (len(samples) != 39 or len(set(samples)) != 39
             or any(not re.fullmatch(r"sound/jk3/chars/howler/(?:misc/)?\w+\.wav", sample)
-                   or (root / sample).stat().st_size <= 44 for sample in samples)):
+                   or asset(sample, size=True) <= 44 for sample in samples)):
         raise ValueError("Incomplete Howler sound bank")
     events = re.findall(r"frame \d+ sound_body (jk3/howler/\w+)", cast)
     if len(events) != 24 or not set(events).issubset(sound.splitlines()):
@@ -51,12 +65,12 @@ def check_howler_assets():
         "BOTH_STAND6": [(71, "tongue")],
     }.items():
         binding = re.search(rf"^anim {clip} (\S+)\n\{{([^}}]+)\}}", model[1], re.M)
-        if not binding or not (root / binding[1]).is_file():
+        if not binding or not asset(binding[1], size=True):
             raise ValueError(f"Missing Howler animation {clip}")
         cues = re.findall(r"frame (\d+) sound_body jk3/howler/(\w+)", binding[2])
         if [(int(frame), key) for frame, key in cues] != expected:
             raise ValueError(f"Incorrect Howler {clip} sounds {cues}")
-    effect = (root / "effects/jk3/howler/sonic.fx").read_text(encoding="utf-8")
+    effect = asset("effects/jk3/howler/sonic.fx")
     if not all(f'"jk3/env/{image}"' in effect for image in ("gcircle", "spikeb")):
         raise ValueError("Missing Howler shockwave or spike layer")
 
@@ -77,6 +91,7 @@ def check_howler_deaths(log):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--installed-profile", type=Path, help="Isolated profile containing setup/content/jkx")
     parser.add_argument("--exercise", action="store_true", help="Observe the automatic help sequence")
     parser.add_argument("--howlers", action="store_true", help="Check first tree, autonomous pursuit and death targets")
     parser.add_argument("--trees", choices=("runner", "saber"), help="Trigger runners or attack the damage brushes")
@@ -84,17 +99,32 @@ def main():
     args = parser.parse_args()
     if args.direct_fire and (args.howlers or args.trees or args.exercise):
         parser.error("Run direct fire in a separate session")
-    unit = PROFILE / "jkx/configs/check_rosh.script"
+    profile, cache = PROFILE, ROOT / ".tmp/jkx/runtime-cache"
+    if args.installed_profile:
+        profile = args.installed_profile.resolve(strict=True)
+        cache = profile / "setup/content"
+        if not profile.is_relative_to((ROOT / ".tmp").resolve()) or not (cache / "jkx/maps_jk3.pk4").is_file():
+            parser.error("Use an isolated .tmp test profile with the Academy campaign installed")
+    unit = profile / "jkx/configs/check_rosh.script"
+    if not unit.resolve().is_relative_to(profile.resolve()):
+        parser.error("Test script must remain in the isolated profile")
+    unit.parent.mkdir(parents=True, exist_ok=True)
     cfg = unit.with_suffix(".cfg")
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     commands = ["developer 1; d_ai 2; d_animation 3; d_weapon 2; d_physics 3; com_showFPS 1; com_showLightCount 1",
-                "com_skipLoadingContinue 1", "devmap jk3/yavin1b", "waitMsec 3200",
+                "com_skipLoadingContinue 1; com_loadingContinueAutoAdvance 1", "devmap jk3/yavin1b", "waitMsec 3200",
                 "testMission " + ACTOR, "testMission call inspectCompanion configs/check_rosh.script",
                 "wait 15", "saveGame rosh_check", "wait 30", "loadGame rosh_check", "waitMsec 2000",
                 "testMission " + ACTOR, "testMission call inspectCompanion", "wait 15"]
     if args.howlers:
-        check_howler_assets()
+        with ExitStack() as stack:
+            packs = []
+            if args.installed_profile:
+                packs = [stack.enter_context(ZipFile(path)) for path in (cache / "jkx").glob("assets_jk[3x]*.pk4")]
+                if not packs:
+                    parser.error("Missing installed Academy asset packs")
+            check_howler_assets(packs)
         inspect = "testMission call inspectHowlers"
         actor = "q3_combat_actor_spawner_194_actor"
         commands = commands[:3] + [
@@ -156,12 +186,17 @@ def main():
     try:
         unit.write_text(UNIT, encoding="ascii")
         cfg.write_text("\n".join(commands), encoding="ascii")
-        (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
-        log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         180, cinematics=not args.direct_fire, visible=True,
-                         render_api=os.environ.get("JKX_TEST_RENDER_API", "vulkan" if args.howlers or args.direct_fire else "gl"))
-        print(PROFILE / f"jkx/logs/{label}.log")
+        (profile / f"{label}-process.log").unlink(missing_ok=True)
+        launch = ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+set", "r_mode", "-1",
+                  "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
+                  "+set", "r_screen", os.environ.get("JKX_TEST_SCREEN", "1"),
+                  "+set", "jkx_configured", str(int(bool(args.installed_profile))), "+set", "jkx_enhanceModel", "original",
+                  "+exec", "configs/" + cfg.name]
+        with staged_catalog() if args.installed_profile else nullcontext():
+            log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
+                             profile, cache, label, launch, 420 if args.installed_profile else 180,
+                             cinematics=not args.direct_fire, visible=False, render_api="vulkan", script_quits=True)
+        print(profile / f"jkx/logs/{label}.log")
         if args.direct_fire:
             active, _, stopped = log.partition("CEASE")
             shots = [int(t) for t in re.findall(r"^(\d+) performer: attack bryar ", active, re.M)]
@@ -195,6 +230,8 @@ def main():
                 print(line)
         if "ROSH_CHECK_END" not in log:
             raise RuntimeError("Incomplete companion session")
+        if (args.trees or not args.exercise) and "Game Map Init SaveGame" not in log:
+            raise RuntimeError("Missing savegame restoration")
         if not (args.exercise or args.trees) and log.count("ROSH_STATE npc_roshFollow blaster_pistol 1 1") != 2:
             raise RuntimeError("Missing Rosh state before or after restore")
         if args.exercise or args.trees:
