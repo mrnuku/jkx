@@ -5,6 +5,7 @@ import argparse
 from contextlib import ExitStack
 from pathlib import Path
 import re
+import time
 
 import jkx_mp_prediction as net
 from mp_round_remote_smoke import write_script
@@ -15,7 +16,7 @@ GATE = "fighter_gate.cfg"
 START = "fighter_start.cfg"
 
 
-def commands(loss, observer, death):
+def commands(loss, observer, death, tag=None):
     # Both queues are released together. Let the spectator sample after the
     # pilot's packet arrives and before the next handoff can take effect.
     if observer:
@@ -28,14 +29,18 @@ waitMsec 1950
 {REPORT}echo FIGHTER_DONE
 """
     leave = "kill" if death else "set in_movementProbe _use"
+
+    def shot(stage):
+        return f'screenshot "screenshots/{tag}-{stage}.png"\n' if tag else ""
+
     return f"""echo FIGHTER_BEGIN
-{REPORT}viewpos
+{REPORT}{shot("before")}viewpos
 waitMsec 400
 set in_movementProbe _use
 waitMsec 192
 set in_movementProbe ""
 waitMsec 2350
-{REPORT}set in_movementProbe _moveUp
+{REPORT}{shot("mounted")}set in_movementProbe _moveUp
 waitMsec 240
 set in_movementProbe ""
 waitMsec 280
@@ -45,16 +50,16 @@ waitMsec {loss or 320}
 set net_forceDrop 0
 net_forceDrop
 waitMsec 2900
-{REPORT}{leave}
+{REPORT}{shot("landed")}{leave}
 waitMsec 128
 set in_movementProbe ""
 waitMsec 1450
-{REPORT}viewpos
+{REPORT}{shot("released")}viewpos
 echo FIGHTER_DONE
 """
 
 
-def overlay(cleanup, roles):
+def overlay(cleanup, roles, panel=False):
     source = net.RUNTIME / "jkx/maps/jk3/pit_mp_contact.map"
     data = source.read_bytes()
     if data.count(b'"title" "jk3"') != 1 or data.count(b'"origin" "312 -1128 216"') != 1:
@@ -97,6 +102,8 @@ def overlay(cleanup, roles):
         play = role == "client1"
         actions = ["waitMsec 9000", "set ui_spectate Play" if play else "set ui_spectate Spectate",
                    "waitMsec 3500"]
+        if panel:
+            actions[:0] = ["cg_hudStyle classic", "cg_draw2D 1", "ui_hudScale 1"]
         if play:
             actions.extend(["_impulse1", "waitMsec 1800"])
         actions.extend(["openq4_reportMPState", "echo FIGHTER_READY", f"exec {GATE}"])
@@ -157,12 +164,33 @@ def verify_replica(role, log, loss, settled, hull, death):
     return worlds[0][0]
 
 
+def verify_panel(tag, log):
+    from PIL import Image, ImageChops
+
+    if "Vulkan: created swapchain 1280x720" not in log or "RETAINED_GUI_LOADED guis/hud/status_damage.rui" not in log:
+        raise ValueError(f"{tag}: missing Vulkan damage panel")
+    for stage in ("before", "mounted", "landed", "released"):
+        path = net.OUT / "client1/jkx/screenshots" / f"{tag}-{stage}.png"
+        with Image.open(path) as shot:
+            if shot.size != (1280, 720):
+                raise ValueError(f"{tag}: unexpected drawable")
+            # Pilot indicator at (5,378) on the 640x480 HUD. The normal
+            # dial has a few green digits but no green fighter silhouette.
+            red, green, _ = shot.convert("RGB").crop((10, 567, 210, 717)).split()
+            pixels = sum(ImageChops.subtract(green, red).histogram()[80:])
+            if (pixels > 1500) != (stage in ("mounted", "landed")):
+                raise ValueError(f"{tag}: unexpected pilot indicator at {stage} ({pixels})")
+
+
 def run(args):
+    tag = f"ui7-fighter-{time.time_ns()}" if args.panel else None
+    if tag:
+        print(tag, flush=True)
     common = dict(r_renderApi="vulkan", developer=1, com_showFPS=1, com_showLightCount=1,
                   net_forceDrop=0, net_clientServerTimeout=240, net_serverClientTimeout=240)
     roles = ("client1", "client2") if args.observer else ("client1",)
     with ExitStack() as cleanup:
-        overlay(cleanup, roles)
+        overlay(cleanup, roles, args.panel)
         jobs = []
         try:
             settings = dict(common, net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=4,
@@ -170,7 +198,6 @@ def run(args):
                             g_mapRotation=0, g_mapQueue=0, g_mapPick=0, si_mapCycle=ARENA)
             server, log = net.launch(args, "server", settings, ["+spawnServer", ARENA])
             jobs.append(server)
-            net.position_server_console(server, args.x)
             net.wait(server, log, "Server spawned on port 28990", timeout=420)
             # The socket opens before SpawnMapEntities can report a bad profile.
             net.wait(server, log, " entities spawned, ", timeout=420)
@@ -189,7 +216,8 @@ def run(args):
             # Atomically replace each gate once. A client reading the previous
             # file polls again, while the actual flight script never loops.
             for role in roles:
-                write_script(net.OUT / role / "jkx" / GATE, commands(args.loss_ms, role == "client2", args.death).splitlines())
+                script = commands(args.loss_ms, role == "client2", args.death, tag)
+                write_script(net.OUT / role / "jkx" / GATE, script.splitlines())
             for client, path in clients.values():
                 net.wait(client, path, "FIGHTER_DONE", timeout=420, server=server)
             settled, hull = verify_authority(log.read_text(errors="replace"), args.death)
@@ -197,6 +225,8 @@ def run(args):
                         for role, (_, path) in clients.items()}
             if len(entities) != 1:
                 raise RuntimeError(f"Pilot and spectator saw different fighters: {entities}")
+            if tag:
+                verify_panel(tag, clients["client1"][1].read_text(errors="replace"))
         finally:
             for job in reversed(jobs):
                 if job.poll() is None:
@@ -212,6 +242,7 @@ if __name__ == "__main__":
     parser.add_argument("--latency", type=int, default=100)
     parser.add_argument("--death", action="store_true", help="kill the pilot instead of dismounting")
     parser.add_argument("--observer", action="store_true", help="check remote handoff from a second client")
+    parser.add_argument("--panel", action="store_true", help="capture Classic pilot damage indicators")
     parser.set_defaults(lock=None, hud=None, hud_arena=False, deploy=False, packs=False, empty=False,
-                        charge_guard=False, kick=False)
+                        charge_guard=False, kick=False, hud_only=True)
     run(parser.parse_args())
