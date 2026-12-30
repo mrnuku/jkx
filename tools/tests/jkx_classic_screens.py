@@ -125,7 +125,8 @@ def routes():
     yield "MP", "hud/status_duel", "phase", "game/jkx/mp/hud/Match.inl", "Spectator and follow ownership", (
         "Live UI6/7 — Run --foundations on FFA Raven and FFA2. Follow across restart and reconnect.")
     yield "All", "menu/settings/game", "game.crosshair", "framework/Session_menu.cpp", "Native Game Options", (
-        "Live UI7 — Settings → Advanced opened Game Options from all four homes. Back restored Advanced then Settings on desktop and touch. Classic Gameplay uses jk.options.")
+        "Live UI7 — Settings → Advanced opened Game Options from all four homes. Back restored Advanced then Settings on desktop and touch. "
+        "Repeat --sections for Chinese, Japanese and Korean across five tabs on JK3MP desktop and JK2SP touch layout. Classic Gameplay uses jk.options.")
     yield "SP", "hud/remastered_objectives_strogg", "hud.width", "ui/RetainedHud.cpp", "Strogg wristcomm", (
         "Separate — Open both datapads and check the GUI path. Neither campaign requires a Strogg host.")
     hud = ROOT / "src/game/jkx/hud"

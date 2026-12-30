@@ -60,10 +60,50 @@ def languages(q4, interface):
     print(f"Passed {path}", flush=True)
 
 
+def sections(q4, interface, language):
+    """Visit each section and check that its controls can actually take focus."""
+    touch = interface == "touch"
+    home = "jk2sp" if touch else "jk3mp"
+    tag = f"ui7sections-{interface}-{language}-{time.time_ns()}"
+    # Weapon FOV cannot receive focus while the view weapon is hidden.
+    commands = ["disconnect", "waitMsec 1600", "ui_interfaceVariantActive", "sys_lang", "ui_showGun 1",
+                *activate(home + "-front-settings"), "waitMsec 1400",
+                *activate(home[:3] + "-setup-native"), "waitMsec 1000"]
+    expected = []
+    for tab, rows in (("general", ("game_autoreload", "game_language")),
+                      ("hud", ("game_hudlayout", "game_customcrosshair")),
+                      ("viewweapon", ("game_showgun", "game_gunfov")),
+                      ("accessibility", ("game_viewkick", "game_subtitles")),
+                      ("vr", ("game_vr", "game_vrprofile"))):
+        if touch:
+            commands.extend(activate("touch-tab-" + tab))
+        else:
+            commands.append("openq4_retainedGui event tab_" + tab)
+        commands.append("waitMsec 450")
+        for row in rows if touch else rows[:1]:
+            expected.append(row)
+            commands.extend([f"openq4_retainedGui focus {row}", "waitMsec 300", "openq4_retainedGui report",
+                             f'screenshot "screenshots/{tag}-{row}.png"', "wait 4"])
+        if touch:
+            commands.extend([*press("back"), "waitMsec 450"])
+    with preserve_profile():
+        path, log = run(q4, 1280, language, tag, commands, home, True, interface=interface)
+    focus = re.findall(r"RETAINED_GUI path=guis/menu/settings/game.rui focus=(\S+)", log)
+    if (f'"ui_interfaceVariantActive" is:"{interface}"' not in log or f'"sys_lang" is:"{language}"' not in log
+            or focus != expected or re.search(r"RETAINED_GUI_OPERATION \S+ failed", log)):
+        raise ValueError(f"{path}: unexpected {interface} tabs {focus}")
+    print(f"Passed {path}", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--languages", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--languages", action="store_true")
+    group.add_argument("--sections", metavar="LANGUAGE")
     args = parser.parse_args()
     for interface in ("desktop", "touch"):
-        (languages if args.languages else check)(args.q4.resolve(strict=True), interface)
+        if args.sections:
+            sections(args.q4.resolve(strict=True), interface, args.sections)
+        else:
+            (languages if args.languages else check)(args.q4.resolve(strict=True), interface)

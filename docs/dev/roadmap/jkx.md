@@ -299,6 +299,14 @@ Japanese (13) and Korean (12). Both reloads restored language focus.
 The touch run opens General first. `jkx_ui_access.py` compares the
 order, values and label keys across both layouts and all four variants.
 
+Run the same fixture with `--sections chinese`, `--sections japanese`
+and `--sections korean`. The 720p Vulkan matrix covers JK3MP desktop and
+JK2SP touch layout. Check focus and captures for General, HUD, View
+Weapon, Accessibility and VR. Enable Show Gun Model before focusing
+weapon FOV. The Japanese captures exposed clipped captions for opaque
+background and headset audio. Both fit after shortening. These checks
+exercise the menus only. Headset and physical touch input remain separate.
+
 Run `tools/tests/jkx_ui_loading.py --q4 <retail-root>` for the seven
 720p Vulkan loading pairs. The four SP processes presented 59–61 startup
 frames each. Retained traces showed geometry and draw calls for steps
@@ -336,7 +344,7 @@ cover map loads. Remote download interruption is a separate check.
   cancelled it and returned from Game Options to the invoking button.
   The hidden window ignored Back before and after the explicit test
   opt-in. Repeat on a physical pad with a focused window.
-- `jkx_ui_languages.py` audited 1,929 keys and 18,761 label
+- `jkx_ui_languages.py` audited 1,933 keys and 18,761 label
   references in 15 languages. All IDs resolved with fallback, with no
   malformed entries or missing glyphs. Outcast gained 290 control
   strings per supplemental language, 248 from matching Academy English
@@ -344,10 +352,14 @@ cover map loads. Remote download interruption is a separate check.
   checked 789 required keys per language without fallback.
   The audit now includes loading documents and six native startup phases.
   The Polish audit has no English fallbacks. Chinese, Japanese and
-  Korean still use English for 970 keys each. After the first 28
-  settings, server, profile and loading keys, each gained 81 General
-  and storage entries. The audit now checks six storage messages
-  supplied by the session, including the custom save path label. It
+  Korean still use English for 817 keys each outside Advanced. Each
+  gained 157 more entries after the earlier 28 settings, server, profile
+  and loading keys and 81 General and storage entries. All 266 Advanced
+  keys now resolve locally in all 15 languages, including the storage
+  and VR profile messages supplied by the session. The audit checks
+  choice separators and format arguments, measures desktop captions
+  against their header column and skips placeholder widths for dynamic
+  control values. It
   includes inactive routes. Check the per-key consumers in
   `.tmp/jkx/ui-languages.json` before replacing inherited strings.
   At 720p Vulkan, Chinese JK2MP Setup showed the translated saber color,
