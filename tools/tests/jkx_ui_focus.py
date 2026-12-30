@@ -27,8 +27,13 @@ class MenuFocus(unittest.TestCase):
         for title in ("jk2", "jk3"):
             for name in ("setup-new-glow-menu_buttonback", "setup-menu_blendbox-menu_blendbox"):
                 strip = f"{title}-{name}"
-                self.assertIn(strip, gates)
-                light = nodes[strip + "-light"]
+                if title == "jk2":
+                    self.assertIn(strip, gates)
+                    light = nodes[strip + "-light"]
+                else:
+                    self.assertIn("jk3-setup-frame", gates)
+                    light = nodes[strip.rsplit("-menu_", 1)[0]]
+                    self.assertEqual(light["type"], "vector")
                 color = light["paths"][0]
                 mask = light["mask"]["paths"][0]
                 self.assertEqual(color["blend"], "additive")

@@ -123,10 +123,10 @@ def projector(doc, name, rim):
     return ui.vector(name, {**props, "pointer-events": ui.keyword("none")}, paths)
 
 
-def wings(name):
+def wings(name, sides=(-1, 1)):
     """Four backlit button plates follow the rim of the Academy projector."""
     paths = []
-    for side in (-1, 1):
+    for side in sides:
         for half in (-1, 1):
             # Points run from the outer corner to the ring, along the arc,
             # then back around the inset separating the two buttons.
@@ -240,3 +240,148 @@ def graphics(doc, panel, caption):
         nodes.append(ui.group(name, rect(265, 188 + 18*i, 330, 18), children, control={
             **control, "label": "#str_" + str(key), "states": states}))
     return nodes
+
+def entrance(doc, frame, academy, events=("onActivate",)):
+    """Animate only the content layer. Leave the sky and input ownership in place."""
+    doc.state.setdefault("motion_reduced", {"type": "boolean", "initial": False,
+                                            "cvar": "ui_retainedReducedMotion"})
+    ident = frame["id"]
+    name = ident + "-enter"
+    frame["properties"].update({"opacity": ui.number(1), "transform": ui.transform()})
+    doc.timelines.add(name, 250, [
+        ui.track(ident, "opacity", [(0, ui.number(.16)), (150, ui.number(.93)), (250, ui.number(1))]),
+        ui.track(ident, "transform", [(0, ui.transform(ty=18)), (150, ui.transform(ty=2)), (250, ui.transform())]),
+    ])
+    for event in events:
+        doc.events.setdefault(event, []).append({
+            "op": "if", "condition": {"op": "&&", "args": [academy, {"op": "!", "args": [_s("motion_reduced")]}]},
+            "then": [{"op": "playTimeline", "timeline": name}]})
+
+
+def wide_frame(doc, frame, academy, events=("onActivate",)):
+    """The same centered control canvas can host either title."""
+    frame["properties"].pop("background-color", None)
+    backdrop = sky(frame["id"] + "-sky")
+    backdrop["properties"]["display"] = ui.keyword("none")
+    doc.bind(backdrop["id"] + ".show", backdrop["id"], "display", _sel(academy, "block", "none"))
+    entrance(doc, frame, academy, events)
+    return [backdrop, frame]
+
+
+def vector_layers(page):
+    """Keep authored rectangles, visibility and transition targets on the outer node."""
+    from scrollbar import _variants
+    nodes = {n["id"]: n for n in ui.walk_nodes(page["root"])}
+    for binding in list(page.get("bindings", [])):
+        if binding["property"] != "image":
+            continue
+        choices = list(_variants(binding["value"]))
+        if len(choices) != 1:
+            continue
+        source, condition = choices[0]
+        if not isinstance(source, str) or not source.startswith("q4-decl/jk3/"):
+            continue
+        leaf = source.rsplit("/", 1)[-1]
+        node = nodes[binding["node"]]
+        props = node["properties"]
+        if leaf in ("main_background", "main_centerblue"):
+            # The viewport sky supplies the background and central blue falloff.
+            page["bindings"].remove(binding)
+            for key in ("image", "image-fit", "image-color"):
+                props.pop(key, None)
+            node.update(type="group", children=[])
+            continue
+        if leaf not in ("menu_buttonback", "menu_blendbox", "menu_blendbox2") or "image-color" in props:
+            continue
+        overlay = highlight(node["id"] + "-strip", ui.FULL)
+        if condition is None:
+            page["bindings"].remove(binding)
+        else:
+            overlay["properties"]["display"] = ui.keyword("none")
+            binding.update(node=overlay["id"], property="display", value=_sel(condition, "block", "none"))
+        props.pop("image", None)
+        props.pop("image-fit", None)
+        node.update(type="group", children=[overlay])
+
+
+def closing_frame(doc):
+    layers = []
+    for side, sign in (("left", -1), ("right", 1)):
+        plate = wings("jk3-" + side + "-plate", (sign,))
+        plate["properties"]["transform"] = ui.transform(tx=480 * sign)
+        layers.append(plate)
+    disc = [projector(doc, "rank-rim", True), projector(doc, "rank-reticle", False)]
+    layers.append(ui.group("rank-disc", {**ui.FULL, "transform": ui.transform(),
+                                         "pointer-events": ui.keyword("none")}, disc))
+    return ui.group("rank-projector", {**ui.FULL, "opacity": ui.number(0),
+                                       "pointer-events": ui.keyword("none")}, layers)
+
+
+def close_tracks():
+    # Keep both halves moving outwards independently as in newgame_first.
+    # The projector is 50 dp below the center of the 960 x 720 canvas.
+    tracks = [ui.track("rank-projector", "opacity", [(0, ui.number(1)), (410, ui.number(1)), (500, ui.number(0))]),
+              ui.track("rank-disc", "transform", [(0, ui.transform()), (500, ui.transform(1, 49, .01, .01))])]
+    for side, sign in (("left", -1), ("right", 1)):
+        tracks.append(ui.track("jk3-" + side + "-plate", "transform",
+                               [(0, ui.transform()), (500, ui.transform(tx=480 * sign))]))
+    return [{**channel, "fixedStart": True, "paintSteps": 25} for channel in tracks]
+
+
+def editor_art(name, material, box):
+    """Trace the static rails in player2, character and saber menu coordinates."""
+    paths = []
+
+    def outline(tag, points, width=3, closed=True, alpha=1):
+        paths.append(ui.path(tag, [(1.5*x, 1.5*y) for x, y in points], closed=closed,
+                             stroke=ui.stroke(ui.solid([.46, .46, .94, alpha]), width)))
+
+    def inset(tag, x, y, w, h):
+        corners = [(x, y), (x+w, y), (x+w, y+h), (x, y+h)]
+        paths.append(ui.path(tag, [(1.5*a, 1.5*b) for a, b in corners],
+                             fill=ui.linear((0, 1.5*y), (0, 1.5*(y+h)),
+                                            [(0, [.36, .36, .64, .62]), (1, [.25, .25, .52, .68])]),
+                             stroke=ui.stroke(ui.solid(ui.rgb("#bbbaff")), 1.6)))
+
+    if material in ("charmenu", "sabermenu_back"):
+        # The faint radial linework lies behind the translucent preview wells.
+        for r in (160, 176):
+            outline("dial" + str(r), [(320+r*cos(i*tau/96), 262+r*sin(i*tau/96))
+                                       for i in range(96)], 4, alpha=.13)
+        if material == "charmenu":
+            for i, (y, height, bevel) in enumerate(((77, 46, 14), (133, 100, 8), (241, 179, 9))):
+                end = y + height
+                outline("tray" + str(i), [(16, y), (340, y), (340+bevel, y+height*.24),
+                                          (340+bevel, end-height*.24), (340, end), (16, end),
+                                          (16-bevel, end-height*.24), (16-bevel, y+height*.24)], 4)
+                inset("selection" + str(i), 25, y+7, 306, height-14)
+            outline("model", [(365, 76), (633, 76), (633, 422), (365, 422)], 4)
+            inset("portrait", 372, 83, 254, 332)
+        else:
+            outline("preview", [(4, 235), (636, 235), (636, 422), (4, 422)], 4)
+            inset("blade", 11, 242, 618, 173)
+    elif material.startswith("sabermenu_box"):
+        height = box[3]
+        if material.endswith("middle"):
+            # MP expands this section for the second saber.
+            end = {"fraction": 1}
+            for i, x in enumerate((16, 203)):
+                paths.append(ui.path("edge" + str(i), [(1.5*x, 0), (1.5*x, end)], closed=False,
+                                     stroke=ui.stroke(ui.solid(ui.rgb("#7575ef")), 4)))
+        else:
+            for side in ("top", "bottom"):
+                if material != "sabermenu_box" and not material.endswith(side):
+                    continue
+                points = [(16+187*i/32, 9+15*(2*i/32-1)**2) for i in range(33)]
+                points = [(16, height/2 if material == "sabermenu_box" else height), *points,
+                          (203, height/2 if material == "sabermenu_box" else height)]
+                if side == "bottom":
+                    points = [(x, height-y) for x, y in points]
+                outline(side, points, 4, False)
+    elif material.startswith("sabermenu_stylebox"):
+        w = box[2]
+        points = [(w, 5), (5, 5), (5, 35), (w, 35)]
+        outline("stance", [(w-x, y) for x, y in points] if material.endswith("right") else points, 4, False)
+    else:
+        return None
+    return ui.vector(name, {**rect(*box), "pointer-events": ui.keyword("none")}, paths)

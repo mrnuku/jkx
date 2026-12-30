@@ -28,12 +28,17 @@ def _source(expr, target):
     # Their names match these flat controls but their rendering does not.
     for name in PROFILES:
         if expr in ("q4-decl/jk2/controls/" + name, "q4-decl/jk3/controls/" + name):
-            return "" if target is None else name == target
+            return "" if target is None else (("academy-" if "/jk3/" in expr else "") + name) == target
     return expr if target is None else False
 
 
 def _patch(name, ident):
     from ticks import _strip
+
+    if name.startswith("academy-"):
+        from academy import highlight
+        return ui.group(ident, {**ui.FULL, "pointer-events": ui.keyword("none")},
+                        [highlight(ident + "-light", ui.FULL)])
 
     # controls.mtr uses straight alpha on an opaque JPEG. Retain the black
     # shoulders under the masked light, including during focus fades.
@@ -72,7 +77,7 @@ def menu_focus(page):
             ident = node["id"] + "-texture"
             node["children"].append(ui.picture(ident, "", dict(ui.FULL), fit="fill"))
             retained.append({**binding, "node": ident, "value": remaining})
-        for name in PROFILES:
+        for name in (*PROFILES, *("academy-" + key for key in PROFILES)):
             visible = _source(source, name)
             if visible is False:
                 continue

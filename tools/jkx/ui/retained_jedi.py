@@ -2,7 +2,7 @@
 """Classic campaign selection on the retained Single Player page."""
 
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
-                                    number, picture, track, typeface)
+                                    number, picture, track, transform, typeface)
 from retained_join_game import _and, _eq, _not, _s, _sel
 from scrollbar import classic_scrollbar
 import academy as academy_ui
@@ -39,12 +39,13 @@ def new_game(doc):
         doc.state["jk." + field] = {"type": "boolean", "initial": False}
     doc.state["jk.home"] = {"type": "boolean", "initial": False}
     _logo_state(doc)
+    doc.state["motion_reduced"] = {"type": "boolean", "initial": False, "cvar": "ui_retainedReducedMotion"}
     doc.state["jk.preview"] = {"type": "boolean", "initial": False}
     doc.state["jk.titleStep"] = {"type": "number", "initial": 10}
     doc.state["jk.titleNext"] = {"type": "number", "initial": 0}
     doc.events["jkPreviewDone"] = [{"op": "setState", "values": {"jk.preview": False}}]
     doc.events["jk-newGame"] = [{"op": "setState", "values": {"jk.route": "rank", "jk.rank": 1, "jk.titleStep": 10}},
-                                {"op": "if", "condition": _and(_s("jk.home"), _s("jk.academy")),
+                                {"op": "if", "condition": _and(_s("jk.home"), _and(_s("jk.academy"), _not(_s("motion_reduced")))),
                                  "then": [{"op": "setState", "values": {"jk.preview": True, "jk.titleStep": 0,
                                                                         "jk.titleNext": 0, "jk.route": "firstRank"}},
                                           {"op": "playTimeline", "timeline": "jkFirstGame"},
@@ -102,7 +103,7 @@ def new_game(doc):
         for subject, key in enumerate(descriptions, 2):
             name = f"{title}-{page}-description{subject}"
             style = typeface("profont", 18 if ja else 15, 25, [1, .682, 0, .8] if ja else [.235, .882, .847, 1])
-            props = {**rect(10 if ja else 125, 416 if ja else 415, 620 if ja else 500, 22), **style,
+            props = {**rect(10 if ja else 125, 422 if page in ("weapon", "jaden") else 416 if ja else 415, 620 if ja else 500, 22), **style,
                      "opacity": number(0), "pointer-events": keyword("none"), "text-align": keyword("center")}
             nodes.append(label(name, "#str_" + str(key), props))
             visible = _eq(_s("summary.section"), subject)
@@ -189,18 +190,25 @@ def new_game(doc):
             playing = _and(selected, _sel(_s("jk.home"), True, _s("jk.preview")))
             blue = image("jk3-main_centerblue", prefix + "main_centerblue", rect(156, 154, 320, 240), show)
             video = image("jk3-videologo", "video/jk3/ja01.roq", rect(200, 144, 256, 256), playing)
+            video = academy_ui.movie_window(video)
+            video["properties"]["transform"] = transform()
             scene = group("jk3-backdrop", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                           "margin-left": length(-480), "overflow": keyword("hidden"), "pointer-events": keyword("none")},
                           [blue, video])
             panels.append(group("jk3-movie", {**FULL, "display": keyword("none"), "pointer-events": keyword("none"),
-                                "background-color": colour([0, 0, 0, 1])}, [scene]))
+                                "background-color": colour([0, 0, 0, 1])}, [academy_ui.sky("jk3-movie-sky"), scene]))
             doc.bind("jk3.backdrop", "jk3-movie", "display", _sel(selected, "block", "none"))
         home = ACADEMY_TITLE_ART if ja else [
             ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
             ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600), ("menu_line", 125, 136, 500, 4),
         ]
         front = [image(title + "-main-" + name, prefix + name,
-                       rect(x, y, w, h), main) for name, x, y, w, h in home]
+                       rect(x, y, w, h), main) for name, x, y, w, h in home
+                 if not ja or name not in ("main_ring", "main_centerwindow", "main_leftwindow", "main_rightwindow")]
+        if ja:
+            front.extend([academy_ui.projector(doc, "jk3-main-main_ring", True),
+                          academy_ui.projector(doc, "jk3-main-main_centerwindow", False),
+                          academy_ui.wings("jk3-main-main_leftwindow")])
         if not ja:
             front[4]["properties"]["image-color"] = colour([.3, .3, .3, 1])
             front.insert(4, _emblem(doc, "jk2-main-emblem", main, rect(-122, 49, 398, 398)))
@@ -213,8 +221,6 @@ def new_game(doc):
         layers = [
             ("menu_side_text", 0, 0, 160, 480),
             ("menu_side_text_right", 480, 0, 160, 480), ("main_background", 0, 0, 640, 480),
-            ("menu_rotate_ring_b", 321, 273, 0, 0), ("main_centerwindow", 321, 273, 0, 0),
-            ("main_leftwindow", -320, 150, 320, 240), ("main_rightwindow", 640, 150, 320, 240),
             ("menu_boxes_left", 0, 50, 320, 160),
             ("menu_boxes_right", 320, 50, 320, 160), ("jediacademy", 107, 8, 428, 112),
             ("menu_blendbox", 100, 164, 440, 16),
@@ -228,6 +234,7 @@ def new_game(doc):
                  for name, x, y, w, h in layers]
         if ja:
             nodes[-1]["properties"]["opacity"] = number(1)
+            nodes.insert(0, academy_ui.closing_frame(doc))
             _first_game(doc)
         if not ja:
             nodes.insert(2, _emblem(doc, "jk2-rank-emblem", show, rect(-122, 49, 398, 398)))
@@ -263,6 +270,9 @@ def new_game(doc):
                 for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
             })
             command = {"event": event} if event else {"action": "campaignNew"}
+            if ja and name == "start":
+                doc.events["jkEnterJaden"] = [{"op": "action", "action": "campaignNew"}]
+                command = {"event": "jkEnterJaden"}
             if rank is not None:
                 command["detail"] = 7 + rank
             elif name in ("start", "back") and (ja or name == "start"):
@@ -299,7 +309,7 @@ def new_game(doc):
         quit_frame = group(title + "-quit-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                                    "margin-left": length(-480), "overflow": keyword("hidden")}, quit_nodes)
         panels.append(group(title + "-quit", {**FULL, "display": keyword("none"),
-                                             "background-color": colour([0, 0, 0, 1])}, [quit_frame],
+                                             "background-color": colour([0, 0, 0, 1])}, [academy_ui.sky("jk3-quit-sky"), quit_frame] if ja else [quit_frame],
                             modal={"initialFocus": title + "-no", "back": "jk-stay"}))
         doc.bind(title + ".quit", title + "-quit", "display", _sel(leaving, "block", "none"))
 
@@ -330,20 +340,15 @@ def _first_game(doc):
         # transition takes an explicit start on every open. Only transition2
         # (character and saber pages) inherits a partially painted rectangle.
         return [_steps("jk3-" + name, axis, [(0, length(a*1.5)), (ms, length(b*1.5))],
-                       15 if name == "videologo" else 25, fixed=True)
+                       25, fixed=True)
                 for axis, a, b in zip(("left", "top", "width", "height"), start, end) if a != b]
 
-    center = (321, 273, 0, 0)
-    # Completed timelines retain their last pose. Restore main.menu's rectangle
-    # on the same tick that jkPreviewDone hides the shared video.
-    preview = move("videologo", (200, 144, 320, 320), center, 149.999)
-    for channel, rest in zip(preview, (200, 144, 256, 256)):
-        channel["keys"].append({"atMs": 150, "value": length(rest * 1.5)})
+    # Scale the movie and mask together. Resizing the decoded image alone
+    # leaves rectangular corners visible inside the collapsing reticle.
+    preview = [track("jk3-videologo-window", "transform", [
+        (0, transform()), (149.999, transform(-10, -1, .01, .01)), (150, transform())])]
     doc.timelines.add("jkCloseVideo", 150, preview, complete="jkPreviewDone")
-    tracks = (move("menu_rotate_ring_b", (161, 114, 320, 320), center)
-              + move("main_centerwindow", (156, 154, 320, 240), center)
-              + move("main_leftwindow", (0, 150), (-320, 150))
-              + move("main_rightwindow", (320, 150), (640, 150))
+    tracks = (academy_ui.close_tracks()
               + move("menu_boxes_left", (-320, 50), (0, 50), 50)
               + move("menu_boxes_right", (640, 50), (320, 50))
               + move("back", (-320, 444), (59, 444))
@@ -393,6 +398,9 @@ def _creation(doc, rect, image, navigation, *, arena=False):
         if action:
             doc.events[name] = [{"op": "setState", "values": {**dispatch, "jk.action": action, "jk.option": option}},
                                 {"op": "action", "action": route}]
+        if name == "weapon-back":
+            doc.events[name].append({"op": "if", "condition": _not(_s("motion_reduced")),
+                                     "then": [{"op": "playTimeline", "timeline": "jaden-frame-enter"}]})
         if action in ("species", "hilt"):
             doc.events["onRightClick::" + name] = [
                 {"op": "setState", "values": {**dispatch, "jk.action": action, "jk.option": -1}},
@@ -423,12 +431,16 @@ def _creation(doc, rect, image, navigation, *, arena=False):
             if action == "part":
                 art["properties"]["image-color"] = colour(white)
                 doc.bind(name + ".tint", art["id"], "image-color", [*tint, 1])
-            props["display"] = keyword("none")
-            doc.bind(name + ".visible", name, "display", _sel(_eq(icon, ""), "none", "block"))
+            if not isinstance(icon, str):
+                props["display"] = keyword("none")
+                doc.bind(name + ".visible", name, "display", _sel(_eq(icon, ""), "none", "block"))
             content.append(art)
         else:
             if action == "hilt":
                 caption = text(name + "-text", key, (30, 2, 160, 16), [.65, .65, 1, 1])
+            elif action == "type":
+                caption = text(name + "-text", key, (0, 0, 168, 16), gold, 17)
+                caption["properties"]["white-space"] = keyword("nowrap")
             elif action in ("tab", "species"):
                 ink = gold if action == "tab" else [.615, .615, .956, 1]
                 caption = text(name + "-text", key, (0, -5, *box[2:]), ink, 18)
@@ -479,24 +491,45 @@ def _creation(doc, rect, image, navigation, *, arena=False):
         opened = _eq(_s("play.page"), 7) if arena else _and(_s("jk.open"), _s("jk.academy"))
         show = _and(opened, _eq(_s("jk.stage"), stage))
         directory = "hud/player/" if stage == 1 else "saber_menu/"
-        nodes = [image(f"{name}-art{i}", "q4-decl/jk3/" + directory + material, rect(*box), show)
-                 for i, (material, *box) in enumerate(art)]
+        nodes = []
+        for i, (material, *box) in enumerate(art):
+            if material in ("charmenu_bottom", "main_centerblue"):
+                continue
+            ident = f"{name}-art{i}"
+            nodes.append(academy_ui.editor_art(ident, material, box) or
+                         image(ident, "q4-decl/jk3/" + directory + material, rect(*box), show))
         nodes.extend(navigation("jk3", name, show))
         frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                          "margin-left": length(-480), "overflow": keyword("hidden")}, nodes + children)
+        if stage == 2:
+            events = ("jaden-next",)
+        elif arena:
+            events = ("roster-custom-1",)
+        else:
+            events = ("jkEnterJaden", "jkSaberEscape")
+        academy_ui.entrance(doc, frame, _s("play.academy" if arena else "jk.academy"), events)
         doc.bind(name + ".visible", name, "display", _sel(show, "block", "none"))
         return group(name, {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
-                     [frame], modal={"initialFocus": focus, "back": back})
+                     [academy_ui.sky(name + "-sky"), frame], modal={"initialFocus": focus, "back": back})
 
     lights = [{"origin": [-64, -48, 48], "colour": [.85, .85, .85]},
               {"origin": [-40, 72, 80], "colour": [.65, .65, .65]}]
     boxes = [("menu_boxes_left", 0, -60, 320, 160), ("menu_boxes_right", 320, -60, 320, 160)]
-    body = {"id": "jaden-body", "type": "model", "properties": {**rect(355, 84, 300, 340),
+    # Keep character.menu's animated rectangles in canvas coordinates, but
+    # clip the enlarged body to the portrait so it cannot cover Next or Back.
+    portrait = (365, 76, 268, 346)
+    def local_box(x, y, w, h):
+        return x - portrait[0], y - portrait[1], w, h
+
+    full_body = local_box(355, 84, 300, 340)
+    body = {"id": "jaden-body", "type": "model", "properties": {**rect(*full_body),
                                                                "pointer-events": keyword("none")},
             "scene": {"parts": [{"model": _s("jk.body"), "skin": _s("jk.skin"), "anim": "BOTH_WALK1",
                                  "animClass": _s("jk.body")}], "tint": tint, "rotationSpeed": 50, "fov": 50, "rotation": [0, 180, 0],
                       "origin": [0, 0, -10], "camera": [-20 / .268, 0, 0], "lights": lights}}
-    character = [body, text("jaden-title", "#str_91208059", (100, 54, 440, 16)),
+    preview = group("jaden-portrait", {**rect(*portrait), "overflow": keyword("hidden"),
+                                      "pointer-events": keyword("none")}, [body])
+    character = [preview, text("jaden-title", "#str_91208059", (100, 54, 440, 16)),
                  text("jaden-family", "#str_91208041", (30, 88, 140, 24)),
                  button("jaden-species", "#str_91208041", (176, 92, 150, 16), "species", field="species"),
                  text("jaden-color", "#str_91208043", (30, 144, 160, 24)),
@@ -513,9 +546,9 @@ def _creation(doc, rect, image, navigation, *, arena=False):
                                 selected=_eq(_s("jk.tab"), i)))
     # character.menu transition2 starts at the current interpolated rectangle,
     # so a second click during a zoom reverses it without a jump.
-    for name, target in (("jkHead", (52, 900, 1000)), ("jkBody", (355, 300, 340))):
+    for name, target in (("jkHead", local_box(52, 84, 900, 1000)), ("jkBody", full_body)):
         doc.timelines.add(name, 500, [_steps("jaden-body", axis, [(0, length(a*1.5)), (500, length(b*1.5))], 25)
-                                      for axis, a, b in zip(("left", "width", "height"), (355, 300, 340), target)])
+                                      for axis, a, b in zip(("left", "top", "width", "height"), full_body, target) if axis != "top"])
     for i in range(3):
         doc.events[f"jaden-tab{i}"].append({"op": "playTimeline", "timeline": "jkBody" if i else "jkHead"})
     for event in (("jk-back", "play.multiplayerSetup") if arena else ("jkReturnRank", "jkHide")):
@@ -534,8 +567,10 @@ def _creation(doc, rect, image, navigation, *, arena=False):
     for side, x, delta in (("left", 31, -1), ("right", 305, 1)):
         scroll.append(button("jaden-" + side, "#str_91208044", (x, 382, 16, 16), "scroll", delta,
                              icon=f"q4-decl/jk3/player_setup/scrollbar_arrow_{side}"))
-    character.append(group("jaden-scroll", {**FULL, "display": keyword("none")}, scroll))
-    doc.bind("jaden-scroll.visible", "jaden-scroll", "display", _sel(_s("jk.scrollable"), "block", "none"))
+    for part in scroll:
+        part["properties"]["display"] = keyword("none")
+        doc.bind(part["id"] + ".scrollable", part["id"], "display", _sel(_s("jk.scrollable"), "block", "none"))
+    character.extend(scroll)
     character.extend([button("jaden-back", "#str_91208051", (59, 444, 130, 24), None),
                       button("jaden-next", "#str_91208028" if arena else "#str_91208072", (455, 444, 130, 24), "next")])
     creation = page("jaden", 1, [("main_centerblue", 156, 154, 320, 240), ("menu_side_text", 0, 0, 160, 480),
@@ -624,11 +659,13 @@ def _creation(doc, rect, image, navigation, *, arena=False):
             for i, color in enumerate(("blue", "green", "orange", "purple", "yellow", "red")):
                 nodes.append(button(name+"-"+color, "#str_91200507", (446+i*27, 124 if hand == 1 else 170, 24, 24),
                                     "blade" if hand == 1 else "other", i, icon="q4-decl/jk3/saber_menu/saber_icon_"+color))
-            section = group(name, dict(FULL), nodes)
+            # A full-canvas group here consumes pointer hits on the type
+            # buttons and the other hand. Gate the second hand at its actual bounds.
             if hand == 2:
-                section["properties"]["display"] = keyword("none")
-                doc.bind(name+".dual", name, "display", _sel(dual, "block", "none"))
-            saber.append(section)
+                for part in nodes:
+                    part["properties"]["display"] = keyword("none")
+                    doc.bind(part["id"] + ".dual", part["id"], "display", _sel(dual, "block", "none"))
+            saber.extend(nodes)
         art = [("sabermenu_back", 0, 0, 640, 480), ("sabermenu_box", 4, 66, 219, 165)]
         # jamp/saber.menu hides box2. UI_SetSaberBoxesandHilts opens box3
         # expanded even for single. Only a type selection contracts it.
@@ -901,7 +938,7 @@ def load_browser(doc, rows, chosen, root):
     shown("jk-load-panel", active)
     frame = group("jk-load-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                                     "margin-left": length(-480), "overflow": keyword("hidden")}, parts)
-    return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [frame])
+    return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, academy_ui.wide_frame(doc, frame, ja))
 
 
 def video_warning(doc, live, can_apply, setup=False):
@@ -1307,9 +1344,14 @@ def campaign_bindings(doc, root):
                 {"op": "setState", "values": {"jk.deviceTitle": game, "jk.bindTitle": 0}},
                 *doc.events["tab_mouse"], {"op": "focus", "control": "tab-mouse"}]))
         frame = prefix + "page"
-        root["children"].append(group(frame, {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-            "margin-left": length(-480), "overflow": keyword("hidden"), "display": keyword("none")}, layers))
+        layer = group(frame, {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
+                              "margin-left": length(-480), "overflow": keyword("hidden"),
+                              "display": keyword("none")}, layers)
         doc.bind(frame + ".show", frame, "display", _sel(visible, "block", "none"))
+        if ja:
+            root["children"].extend(academy_ui.wide_frame(doc, layer, visible, ("onActivate", "jkBindings", "jkReturnDevices")))
+        else:
+            root["children"].append(layer)
 
 
 def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
@@ -2158,6 +2200,7 @@ def setup_pages(doc, stock_nodes):
                                          "margin-left": length(-480)}, nodes + hints)
         doc.bind(prefix + "visible", prefix + "frame", "display", _sel(visible, "block", "none"))
         if ja:
+            academy_ui.entrance(doc, frame, visible)
             sky = academy_ui.sky(prefix + "sky")
             sky["properties"]["display"] = keyword("none")
             doc.bind(prefix + "sky-visible", sky["id"], "display", _sel(visible, "block", "none"))

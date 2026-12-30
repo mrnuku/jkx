@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from build_retained_screens import (ASPECT_STATE, CANVAS_W, FULL, U, Document, absolute, colour,
                                     fit_narrow, font, group, keyword, label, length, number, path,
                                     picture, solid, text_times, typeface, variant_is, vector, walk_nodes)
+from academy import wide_frame
 from composition import extend
 from retained_create_server import (CAPTURE_TYPES, CREATE_TABS, FRAG_TYPES, MAP_ROWS, OPTIONS, ROW_PITCH,
                                     SETTINGS, VALUE_X, among, create_server_document, show_when)
@@ -742,7 +743,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         image("host-center", "", "main_centerblue", rect(156, 154, 320, 240)),
         image("host-left", "", "menu_side_text", rect(0, 0, 160, 480)),
         image("host-right", "", "menu_side_text_right", rect(480, 0, 160, 480)),
-        image("host-frame", "menu1", "main_background", FULL),
+        image("host-frame", "menu1", "", FULL),
     ]
     shared = nodes
     nodes = [
@@ -765,7 +766,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         art = image(ident + "-art", "menu_blendbox3" if jo[3] < 30 else "menu_buttonback",
                     "menu_buttonback", {**FULL, "opacity": number(0)})
         controls = [art]
-        split = 62 if suffix else 100
+        split = 35 if ident == "host-mode" else 62 if suffix else 100
         props = {**absolute(left=0, top=3, bottom=0), "width": length(split, "%")}
         prompt = text(ident + "-prompt", value, props, 16 if jo[3] < 30 else 19, tint or [.65, .65, 1, 1])
         controls.append(prompt)
@@ -998,7 +999,7 @@ def _classic_host(doc: Document, visible: dict) -> dict:
     doc.bind("solo-settings.show", "solo-settings", "display", _sel(solo, "block", "none"))
     panel = group("host-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                   "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, [*shared, host, quick, preview, maps, map_bar])
-    return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [panel])
+    return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy))
 
 
 def _classic_browser(doc: Document, visible: dict) -> dict:
@@ -1041,7 +1042,7 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         image("arena-center", "", "main_centerblue", rect(156, 154, 320, 240)),
         image("arena-left", "", "menu_side_text", rect(0, 0, 160, 480)),
         image("arena-right", "", "menu_side_text_right", rect(480, 0, 160, 480)),
-        image("arena-frame", "menu1", "main_background", FULL),
+        image("arena-frame", "menu1", "", FULL),
         image("arena-band", "menu_blendbox", "menu_blendbox", rect(50, 4, 540, 16)),
         text("arena-heading", caption(0), rect(50, 4, 540, 16), 19),
     ]
@@ -1053,6 +1054,7 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
 
     def button(ident, value, action, jo, ja, hint=None, *, event=False, suffix=None, enabled=None, sort=None):
         small = jo[3] <= 26
+        split = 33 if ident == "arena-mode" else 53
         art = image(ident + "-art", "menu_blendbox3" if small else "menu_buttonback", "menu_buttonback",
                     {**FULL, "display": keyword("block"), "opacity": number(0)})
         if ident.startswith("arena-action") or ident in ("arena-back", "arena-join"):
@@ -1061,13 +1063,13 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         controls = [art]
         for game, tint in (("jo", [.65, .65, 1, 1]), ("ja", [1, .682, 0, 1])):
             lid = ident + "-" + game
-            props = {**absolute(left=0, top=0, bottom=0), "width": length(53 if suffix else 100, "%"),
+            props = {**absolute(left=0, top=0, bottom=0), "width": length(split if suffix else 100, "%"),
                      "top": length(3 if small else 6)}
             controls.append(text(lid, value, props, 15 if small else 18, tint))
             doc.bind(lid + ".show", lid, "display", _sel(academy if game == "ja" else _not(academy), "block", "none"))
         if suffix:
-            controls.append(text(ident + "-value", suffix, {"position": keyword("absolute"), "left": length(53, "%"),
-                                 "width": length(47, "%"), "top": length(3), "bottom": length(0)}, 15))
+            controls.append(text(ident + "-value", suffix, {"position": keyword("absolute"), "left": length(split, "%"),
+                                 "width": length(100 - split, "%"), "top": length(3), "bottom": length(0)}, 15))
         states = doc.states(ident, {
             state: [(art["id"], "opacity", number(1 if hot else 0))] + [
                 (node["id"], "color", colour([1, 1, 1, 1]) if hot else node["properties"]["color"]) for node in controls[1:]]
@@ -1099,7 +1101,7 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
     doc.events["onRightClick::arena-mod"] = [{"op": "action", "action": "joinModPrevious"}]
     doc.events["onRightClick::arena-mode"] = [{"op": "action", "action": "joinGameTypePrevious"}]
     button("arena-mode", caption(2), "joinGameTypeNext", (250, 72, 200, 24), (250, 62, 180, 18), 21,
-           suffix=_sel(_eq(_s("join.gameType"), 0), FILTER_ALL_TYPES, _s("join.gameTypeName")))
+           suffix=_sel(_eq(_s("join.gameType"), 0), _sel(academy, "#str_41502", FILTER_ALL_TYPES), _s("join.gameTypeName")))
     for i, key in enumerate(("Empty", "Full", "Rate")):
         # Q4 stores an exclusion mask. Both retail checkboxes mean include.
         suffix = _s("join.browser.rate") if i == 2 else _sel(_s("join.filter" + key), caption(17), caption(16))
@@ -1138,12 +1140,12 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
     nodes.append(classic_scrollbar(doc, "arena-scroll", "arena-servers", "#str_200187", visible, academy,
                                   geometry("arena-scroll", (614, 129, 16, 223), (614, 113, 16, 262)), 30))
     nodes.append(text("arena-status", _sel(_ne(_s("join.notice"), ""), _s("join.notice"), _s("join.status")),
-                      geometry("arena-status", (10, 360, 285, 25), (10, 376, 285, 20)), 15, align="left"))
-    button("arena-prev", "#str_231131", "serversNewer", (300, 360, 90, 22), (300, 376, 90, 20),
+                      geometry("arena-status", (10, 360, 285, 25), (10, 376, 213, 20)), 15, align="left"))
+    button("arena-prev", "#str_231131", "serversNewer", (300, 360, 90, 22), (223, 376, 148, 20),
            enabled={"op": ">", "args": [_s("join.first"), 0]})
-    button("arena-next", "#str_231132", "serversOlder", (395, 360, 90, 22), (395, 376, 90, 20),
+    button("arena-next", "#str_231132", "serversOlder", (395, 360, 90, 22), (371, 376, 148, 20),
            enabled={"op": "<", "args": [{"op": "+", "args": [_s("join.first"), JOIN_ROWS]}, _s("join.count")]})
-    button("arena-view", "#str_234133", "arenaExtended", (510, 360, 120, 22), (510, 376, 120, 20), event=True)
+    button("arena-view", "#str_234133", "arenaExtended", (510, 360, 120, 22), (519, 376, 111, 20), event=True)
     for i, (slot, action, hint) in enumerate(((5, "joinPasswordOpen", 30), (10, "joinNewFavorite", 31),
                                               (14, "joinFavorite", 32), (16, "joinInfo", 34), (17, "joinLookupOpen", 35))):
         value = _s(f"join.info.label{slot}")
@@ -1170,7 +1172,7 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + 100 + slot), "block", "none"))
     panel = group("arena-browser", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                   "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, nodes)
-    return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, [panel])
+    return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy))
 
 
 def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
@@ -1911,6 +1913,10 @@ def _create():
     classic = _and(_s("create.draft.numeric"), _ne(_s("create.host.label0"), ""))
     visible = _or(solo, _and(classic, _not(_s("create.extended"))))
     host = _classic_host(doc, visible)
+    doc.events["onActivate"].append({"op": "if", "condition": _and(visible, _or(solo, _s("create.draft.academy"))),
+                                     "then": [{"op": "if", "condition": solo,
+                                               "then": [{"op": "focus", "control": "solo-mode"}],
+                                               "else": [{"op": "focus", "control": "host-mode"}]}]})
     doc.events["hostExtended"] = [{"op": "setState", "values": {"create.extended": True}},
                                   {"op": "focus", "control": "create_start"}]
     doc.events["onBack"] = [{"op": "if", "condition": _and(classic, _s("create.extended")),

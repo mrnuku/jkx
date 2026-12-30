@@ -12,6 +12,7 @@ import retained_saves
 from retained_notices import with_notices
 from retained_touch import with_touch_menus
 from composition import extend
+from academy import vector_layers
 from retained_jedi import load_browser, new_game
 from focus import menu_focus
 from menu_panels import menu_panels
@@ -90,6 +91,7 @@ def menu_output(name, page):
     menu_geometry(page)
     menu_focus(page)
     menu_panels(page)
+    vector_layers(page)
     ui.check_text_bindings(page)
     if touch:
         dest = Path("menu/touch") / f"{key}.rui"
@@ -129,6 +131,7 @@ def outputs():
     with_notices(front)
     ui.safe_frame(front)
     menu_panels(front)
+    vector_layers(front)
     ui.check_text_bindings(front)
     yield Path("menu/jedi.rui"), ui.render(front).removeprefix(ui.HEADER)
     for module in (outcast_loading, academy_loading, arena_loading):

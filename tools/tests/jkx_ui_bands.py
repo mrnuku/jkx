@@ -27,6 +27,11 @@ class AcademyBands(unittest.TestCase):
                     if b["property"] == "image":
                         self.assertNotIn("menu_boxes_", str(b["value"]))
                 ends = []
+                if stem == "menu/settings":
+                    rail = next(n for n in walk(page["root"]) if n["id"] == "jk3-setup-rail")
+                    self.assertEqual([path["commands"][0]["points"][0][1] for path in rail["paths"]],
+                                     [126 * 1.5, 150 * 1.5])
+                    continue
                 for item in walk(page["root"]):
                     if not item["id"].endswith("-bands"):
                         continue
@@ -41,6 +46,40 @@ class AcademyBands(unittest.TestCase):
                     ends.append((start[0]["fraction"] * 512, end[0]["fraction"] * 512))
                 self.assertEqual(set(ends), {(4, 512), (0, 507)})
                 self.assertEqual(ends.count((4, 512)), ends.count((0, 507)))
+
+    def test_academy_pages(self):
+        for stem, frame in (("jedi", "jk3mp-front-canvas"), ("loadgame", "jk-load-frame"),
+                            ("settings/controls", "jk3-bindings-arena-page"), ("settings", "jk3-setup-frame"),
+                            ("multiplayer", "play-panel"), ("joingame", "arena-browser"),
+                            ("createserver", "host-panel")):
+            with self.subTest(page=stem):
+                source = (ROOT / ("menu/" + stem + ".rui")).read_text(encoding="utf-8")
+                page = json.loads(source[source.index("{"):])
+                self.assertNotIn("q4-decl/jk3/controls/main_background", source)
+                self.assertTrue(any(n["id"].endswith("-sky") and n["type"] == "vector"
+                                    for n in walk(page["root"])))
+                timeline = next(t for t in page["timelines"] if t["id"] == frame + "-enter")
+                self.assertEqual(len(timeline["tracks"]), 2)
+                self.assertIn("motion_reduced", str(page["events"]["onActivate"]))
+                self.assertIn(timeline["id"], str(page["events"]["onActivate"]))
+
+    def test_creation_hit_regions(self):
+        for stem in ("singleplayer", "multiplayer", "touch/multiplayer"):
+            with self.subTest(page=stem):
+                source = (ROOT / ("menu/" + stem + ".rui")).read_text(encoding="utf-8")
+                page = json.loads(source[source.index("{"):])
+                nodes = {n["id"]: n for n in walk(page["root"])}
+                targets = [(b["node"], b["property"]) for b in page["bindings"]]
+                self.assertEqual(len(targets), len(set(targets)))
+                self.assertEqual(nodes["jaden-art3"]["type"], "vector")
+                self.assertEqual(nodes["weapon-art0"]["type"], "vector")
+                self.assertNotIn("jaden-scroll", nodes)
+                if stem != "singleplayer":
+                    self.assertEqual(page["events"]["jkRosterShow"][0]["then"],
+                                     [{"op": "focus", "control": "roster-custom"}])
+                    self.assertNotIn("weapon-hand2", nodes)
+                    self.assertIn(("weapon-hand2-blue", "display"), targets)
+                    self.assertIn(("weapon-hand2-hilts", "display"), targets)
 
 
 class DialogPanels(unittest.TestCase):

@@ -89,6 +89,10 @@ bool idSessionLocal::HandleClassicMultiplayerRequest( idUserInterface *gui, cons
 																	 : "sound/jk3/interface/button1" );
 				}
 				gui->StateChanged( common->GetPresentationTime( ) );
+				// The title opens the roster after the Play document has activated.
+				if ( action == "roster" ) {
+					gui->HandleNamedEvent( "jkRosterShow" );
+				}
 				return true;
 			}
 		}

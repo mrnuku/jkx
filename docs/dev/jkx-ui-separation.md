@@ -62,6 +62,27 @@ After the scrollbar fix, all five staging, package and model scene tests passed,
 - `UserInterfaceRetained.cpp` owns touch lookup, virtual file reads and content stamps alongside mixed action validation and JKX preference ranges. `RetainedUI.cpp/.h` mixes pickup preference mapping and game preview commands with reusable movie and material support (`fa52caf04`). `RenderWindow.cpp` applies configured rotation and tint. Keep generic optional features isolated from the title-specific contracts.
 - Legacy `pak0/guis/wristcomm.gui` is a separate JKX change (`4b96283e0`). Six objective rectangles widened from 308 to 384. Preserve the JKX layout as a mod override before restoring the original. `RetainedHud.cpp` resolves the two retained objective replacements independently.
 
+## Academy Classic front end
+
+Edit the shared sky, projector, panel outlines and entry motion in
+`tools/jkx/ui/academy.py`. The sky fills the viewport. The 960 × 720 canvas
+keeps the original controls aligned with the live model previews. Keep complex
+art and the movie inside their masks. With reduced motion enabled, each page
+must open at its final layout.
+
+The disconnected MP title activates Play before it opens the profile.
+`jkRosterShow` assigns focus once the roster is visible. Keep visibility
+bindings on the individual second-hilt controls. A transparent full-screen
+parent can intercept clicks on the saber type even when keyboard navigation
+still works.
+
+After regeneration, run `tools/tests/jkx_ui_bands.py` and
+`tools/tests/jkx_ui_focus.py`. In the staged client, check SP difficulty,
+character and saber selection in both directions. Open Profile directly
+from the MP title, enter customization and click Dual and Staff. Check the
+second hilt appears only for Dual. Return to Play and verify Back from Join
+and Create restores focus to the corresponding command.
+
 ## Existing mod HUD
 
 The JKX registry in `build_remastered_hud.py` and `content/jkx/meson.build` supply 16 documents in `jkx.pk4`. Paths below are relative to `guis/hud/`. Keep the original virtual names and assets.

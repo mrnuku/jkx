@@ -1,7 +1,7 @@
 # Copyright (C) 2026 JKX
 """Disconnected main.menu and quit.menu for the four Jedi front ends."""
 import build_retained_screens as ui
-from academy import movie_window, projector, sky, wings
+from academy import entrance, movie_window, projector, sky, wings
 from labels import classic_button, classic_label
 from panels import artwork, rect
 from retained_jedi import ACADEMY_TITLE_ART, _emblem, _logo_state
@@ -127,6 +127,8 @@ def page(doc, variant, quit_page):
             layers.append(show(doc, button(action, key, (x, 408, 200, 24), size=19), S("jedi." + action)))
     frame = ui.group(ident + "-canvas", {**ui.absolute(top=0, width=960, height=720), "left": ui.length(50, "%"),
                                          "margin-left": ui.length(-480), "overflow": ui.keyword("hidden")}, layers)
+    if academy:
+        entrance(doc, frame, op("==", S("jedi.variant"), variant), ("onActivate", "jediQuit" if quit_page else "jediStay"))
     layout = [sky(ident + "-sky"), frame] if academy else [frame]
     return show(doc, ui.group(ident, dict(ui.FULL), layout,
                               modal={"initialFocus": ident + "-" + initial, "back": back}), visible)
@@ -176,6 +178,7 @@ def document():
     for event, leave in (("jediQuit", True), ("jediStay", False)):
         doc.events[event] = [{"op": "setState", "values": {"jedi.leaving": leave}}]
     children = [page(doc, variant, leave) for variant in ("jk2sp", "jk2mp", "jk3sp", "jk3mp") for leave in (False, True)]
+    children.append(show(doc, sky("jk3mp-credits-sky"), AND(S("jedi.credits"), op("==", S("jedi.variant"), "jk3mp"))))
     children.append(credit_page(doc))
     root = ui.group("root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, children)
     return doc.build(root)

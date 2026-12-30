@@ -1,7 +1,8 @@
 # Copyright (C) 2026 JKX
 """Classic multiplayer.menu, rules.menu and quit.menu in the retained front end."""
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
-                                    number, picture, typeface)
+                                    number, picture, track, transform, typeface)
+from academy import movie_window, projector, wings, wide_frame
 from retained_jedi import ACADEMY_TITLE_ART, classic_name_field, _emblem, _logo_state, _creation
 from retained_join_game import _and, _eq, _ne, _not, _or, _s, _sel
 from retained_saves import PLACEHOLDER
@@ -87,9 +88,14 @@ def classic_play(doc, stock, returns):
     # Clearing the source releases the decoder when Play replaces this page.
     movie = picture("arena-intro", "", {**rect(200, 144, 256, 256), "pointer-events": keyword("none")}, fit="fill")
     doc.bind("arena-intro.movie", "arena-intro", "image", _sel(_and(visible, ring), "video/jk3/ja01.roq", ""))
-    put(movie, ring)
+    put(movie_window(movie), ring)
     for shader, x, y, w, h in ACADEMY_TITLE_ART:
-        art("front-"+shader, shader, (x, y, w, h), ring, "jk3")
+        if shader in ("main_ring", "main_centerwindow"):
+            put(projector(doc, "play-front-" + shader, shader == "main_ring"), ring)
+        elif shader == "main_leftwindow":
+            put(wings("play-front-wings"), ring)
+        elif shader not in ("main_rightwindow", "main_background"):
+            art("front-"+shader, shader, (x, y, w, h), ring, "jk3")
     frame = _and(academy, _not(ring))
     for shader, box in (("main_centerblue", (156, 154, 320, 240)), ("menu_side_text", (0, 0, 160, 480)),
                         ("menu_side_text_right", (480, 0, 160, 480)), ("main_background", (0, 0, 640, 480)),
@@ -374,7 +380,7 @@ def classic_play(doc, stock, returns):
         return controls
 
     doc.events["jk-back"] = list(doc.events[profile_event("roster")])
-    panels.extend(_creation(doc, rect, profile_image, editor_tabs, arena=True))
+    editors = _creation(doc, rect, profile_image, editor_tabs, arena=True)
 
     quit_nodes = []
     for tag, idx, jo, ja in (("stay", 19, (245,444,130,24), (59,444,130,24)),
@@ -395,12 +401,31 @@ def classic_play(doc, stock, returns):
          "else": [{"op":"focus", "control":"play-join"}]}]
     for ident in ("join", "create", "demos"):
         home.append({"op":"if", "condition":_s("from_"+ident), "then":[{"op":"focus", "control":"play-"+ident}]})
+    doc.events["jkRosterShow"] = [
+        {"op": "if", "condition": roster, "then": [{"op": "focus", "control": "roster-custom"}]}]
+    home.extend(doc.events["jkRosterShow"])
     doc.events["onActivate"] = doc.events["onActivate"][:2] + [
         {"op":"if", "condition":classic, "then":home, "else":doc.events["onActivate"][2:]}]
     doc.events["setupClose"][-1] = {"op":"if", "condition":classic,
                                     "then":[{"op":"focus", "control":"play-profile"}], "else":doc.events["setupClose"][-1:]}
+    # Profile panels need the viewport, while their controls retain the original canvas.
+    # Bring the four main.menu commands into the top bar on multiplayer.menu.
+    # Their final rectangles are also used by the Outcast layout bindings.
+    tracks = []
+    destinations = {"play-home": (36, 212, 7), "play-profile": (36, 310, 170),
+                    "play-controls": (441, 212, 340), "play-settings": (456, 310, 502)}
+    for item in panels:
+        if item["id"] in destinations:
+            x, y, end = destinations[item["id"]]
+            item["properties"]["transform"] = transform()
+            tracks.append({**track(item["id"], "transform", [
+                (0, transform((x - end) * 1.5, (y - 126) * 1.5)), (500, transform())]), "fixedStart": True, "paintSteps": 25})
+    doc.timelines.add("arenaNavigation", 500, tracks)
+    doc.events["onActivate"].append({"op": "if",
+        "condition": _and(_and(visible, academy), _and(playing, _not(_s("motion_reduced")))),
+        "then": [{"op": "playTimeline", "timeline": "arenaNavigation"}]})
     panel = group("play-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
                   "margin-left": length(-480), "background-color": colour([0,0,0,1])}, panels)
-    screen = group("play-screen", {**FULL, "display": keyword("none"), "background-color": colour([0,0,0,1])}, [panel])
+    screen = group("play-screen", {**FULL, "display": keyword("none"), "background-color": colour([0,0,0,1])}, wide_frame(doc, panel, academy) + editors)
     doc.bind("play-screen.show", "play-screen", "display", _sel(visible, "block", "none"))
     return screen
