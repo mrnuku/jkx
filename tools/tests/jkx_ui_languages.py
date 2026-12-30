@@ -26,7 +26,7 @@ BANK = re.compile(r"strings/([a-z]+)_(.+)\.lang$")
 DOCS = ("guis/menu/", "guis/hud/", "guis/loading/")
 ADVANCED = {"guis/menu/settings/game.rui", "guis/menu/touch/game.rui"}
 ARENA = {f"guis/menu/{layout}{page}.rui" for layout in ("", "touch/")
-         for page in ("createserver", "joingame", "multiplayer", "mp_welcome")}
+         for page in ("createserver", "joingame", "multiplayer", "mp_welcome", "connect")}
 # framework/jkx/Host.inl publishes these banks by row and selected title.
 # None of the numeric fields, mastery ranks or advanced option pairs are
 # guaranteed to appear as literal keys in the host documents.
@@ -137,9 +137,21 @@ def inventory(files):
     # Folder, cache and VR profile commands emit their own result messages.
     for key in (234207, 234208, 234209, 234224, 234225, 234226, 234245, 234246, 234248, 234249, 234250):
         keys[f"#str_{key}"].update(ADVANCED)
-    for first, last in HOST_BANKS:
-        for key in range(first, last + 1):
-            keys[f"#str_{key}"].update(name for name in ARENA if name.endswith("/createserver.rui"))
+    # ArenaModeChoices serves both host and browser. ArenaBrowser, ArenaJoin,
+    # CampaignPlay and Connection consume different banks for each title.
+    modes = ((90069603, 90069607), (90069609, 90069610), (91209603, 91209603), (91209606, 91209610))
+    for page, ranges in (
+            ("createserver", HOST_BANKS + modes),
+            ("joingame", modes + ((41502, 41502), (231299, 231299), (90070958, 90070981), (91210966, 91210989),
+                                  (90071000, 90071037), (91211000, 91211037))),
+            ("multiplayer", ((90071200, 90071223), (91211200, 91211223), (91211300, 91211311))),
+            ("connect", ((90071500, 90071506), (91211500, 91211506)))):
+        consumers = [name for name in ARENA if name.endswith(f"/{page}.rui") and name in files]
+        if not consumers:
+            raise ValueError(f"Missing staged arena page {page}")
+        for first, last in ranges:
+            for key in range(first, last + 1):
+                keys[f"#str_{key}"].update(consumers)
     return keys, boxes, choices
 
 
@@ -210,7 +222,9 @@ def audit(language, banks, keys, boxes, choices, measure):
             invalid_list = key in choices and (
                 base.count(";") != text.count(";") or not all(part.strip() for part in text.split(";"))
             )
-            if invalid_list or re.findall(r"%[sd]", base) != re.findall(r"%[sd]", text):
+            # ArenaJoin also accepts Outcast Spanish's explicit plural ending.
+            pattern = text.replace("%es", "%s", 1) if key == "#str_90070981" and language == "spanish" else text
+            if invalid_list or re.findall(r"%[sid]", base) != re.findall(r"%[sid]", pattern):
                 malformed.append(key)
         values[key] = text
 

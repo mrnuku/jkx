@@ -23,6 +23,9 @@ from retained_touch_mp import touch_mp_welcome
 from scrollbar import classic_scrollbar
 from ticks import loading_bar
 
+# Allow two digits and the trailing period in both 196-unit roster rows.
+SLOT_NUMBER_WIDTH = 30
+
 
 @contextmanager
 def _before(doc, binding, timeline=None):
@@ -162,8 +165,8 @@ def quick_bots(doc, visible, box, ink):
         name = f"quick-bot{slot}"
         key = f"create.draft{slot}"
         tint = [.65, .65, 1, 1] if slot % 2 else [1, .2, .2, 1]
-        number_ink = ink(name + "-number", box(0, -4, 20, 20, 196, 20), 14, tint, state=key + ".number")
-        bot = ink(name + "-name", box(20, -4, 176, 20, 196, 20), 14, tint, state=key)
+        number_ink = ink(name + "-number", box(0, -4, SLOT_NUMBER_WIDTH, 20, 196, 20), 14, tint, state=key + ".number")
+        bot = ink(name + "-name", box(SLOT_NUMBER_WIDTH, -4, 196-SLOT_NUMBER_WIDTH, 20, 196, 20), 14, tint, state=key)
         bot["properties"]["text-align"] = keyword("left")
         opened = {"op": ">=", "args": [{"state": "create.maxplayers"}, slot]}
         doc.bind(name + ".color", bot["id"], "color",
@@ -174,8 +177,9 @@ def quick_bots(doc, visible, box, ink):
     # quickbots.menu positions descriptions in screen coordinates (320,380).
     # The retained detail subject follows the pointer or keyboard focus.
     for index in (1, 2):
-        hint = ink(f"quick-hint{index}", box(5, 330, 430, 20), 14, [1, .682, 0, 1],
+        hint = ink(f"quick-hint{index}", box(5, 300, 430, 50), 14, [1, .682, 0, 1],
                    state=f"create.draft.quickHint{index}")
+        hint["properties"]["white-space"] = keyword("normal")
         show_when(doc, hint, {"op": "==", "args": [{"state": "quickBots.detail"}, index]})
         elements.append(hint)
     done = ink("quick-done-label", FULL, 20, [1, .682, 0, 1], key="#str_42926")
@@ -885,7 +889,9 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         key = f"create.draft{slot}"
         button(ident, f"draft{slot}Next", (435, 55+i*20, 196, 20), (207+228*(i//8), 55+20*(i%8), 196, 20),
                _s(key), enabled=_s(key+".enabled"), tint=[1,.25,.25,1] if i%2 else [.65,.65,1,1], prev=f"draft{slot}Prev")
-        nodes[-1]["children"].append(text(ident+"-number", _s(key+".number"), rect(0, 2, 20, 17), 14))
+        children = nodes[-1]["children"]
+        children[-1]["properties"].update(rect(SLOT_NUMBER_WIDTH, 2, 196-SLOT_NUMBER_WIDTH, 18))
+        children.append(text(ident+"-number", _s(key+".number"), rect(0, 2, SLOT_NUMBER_WIDTH, 17), 14))
     button("host-skill", "draft17Next", (435, 385, 196, 20), (435, 215, 175, 24), _s("create.draft.level"),
            enabled=_s("create.draft.skill"), prev="draft17Prev")
     button("host-quick", "quickBotsShow", (207, 215, 196, 24), (207, 215, 196, 24), _s("create.draft.quickOpen"))

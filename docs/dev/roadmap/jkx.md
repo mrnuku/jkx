@@ -344,7 +344,7 @@ cover map loads. Remote download interruption is a separate check.
   cancelled it and returned from Game Options to the invoking button.
   The hidden window ignored Back before and after the explicit test
   opt-in. Repeat on a physical pad with a focused window.
-- `jkx_ui_languages.py` audited 1,933 keys and 18,761 label
+- `jkx_ui_languages.py` audited 2,282 keys and 18,761 label
   references in 15 languages. All IDs resolved with fallback, with no
   malformed entries or missing glyphs. Outcast gained 290 control
   strings per supplemental language, 248 from matching Academy English
@@ -352,15 +352,15 @@ cover map loads. Remote download interruption is a separate check.
   checked 789 required keys per language without fallback.
   The audit now includes loading documents and six native startup phases.
   The Polish audit has no English fallbacks. Chinese, Japanese and
-  Korean still use English for 817 keys each outside Advanced. Each
+  Korean still use English for 448 keys each outside Advanced and the
+  audited MP pages, down from 817 before the arena pass. Each
   gained 157 more entries after the earlier 28 settings, server, profile
   and loading keys and 81 General and storage entries. All 266 Advanced
   keys now resolve locally in all 15 languages, including the storage
   and VR profile messages supplied by the session. The audit checks
   choice separators and format arguments, measures desktop captions
   against their header column and skips placeholder widths for dynamic
-  control values. It
-  includes inactive routes. Check the per-key consumers in
+  control values. It includes inactive routes. Check the per-key consumers in
   `.tmp/jkx/ui-languages.json` before replacing inherited strings.
   At 720p Vulkan, Chinese JK2MP Setup showed the translated saber color,
   team default and Advanced button. The Advanced language check above
@@ -382,6 +382,21 @@ scoreboard request. The eight captures passed checks for the title,
 two player rows and local highlight against the archived server results.
 This covers an unequal score at time limit. Sudden death and rotation
 need separate evidence.
+
+Run `python tools/tests/jkx_ui_arena_cycle.py --q4 <retail-root> --localized japanese`
+and repeat for Chinese and Korean. Both the Classic and extended browser
+and host lists opened and returned to their invoking controls on JK2MP
+desktop and JK3MP touch layout at 720p Vulkan with reduced motion. The
+Academy route also opens Quick Bots. Host slots 10–16 previously showed
+the same truncated number. Both rosters now reserve space for two digits
+and the period. Quick Bots allows three lines for help.
+
+The arena audit requires 853 keys locally in all 15 languages, including
+the native host, mode, browser, Play and connection banks. The document
+keys alone missed English labels in the Chinese Outcast host. The
+retained session fixture checks player-search plural endings, including
+Outcast Spanish's explicit suffix and a literal percent in the query.
+This does not cover every server-supplied string or map name.
 
 Run `python tools/tests/jkx_ui_password.py --q4 <retail-root>` for
 the two distinct password panels. On staged 720p Vulkan, JK2MP and

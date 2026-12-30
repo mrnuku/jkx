@@ -275,6 +275,13 @@ def check_arena_frames():
                 raise ValueError(f"Incorrect Academy Quick Bots {target} {key}")
         if any(props[target + part]["top"]["value"] != -20 for part in ("-name", "-number")):
             raise ValueError("Quick Bots must offset both the number and the bot name by four units")
+        # 10. through 16. were ellipsized to the same prefix at 720p.
+        for prefix, suffix, scale in (("host-slot", "-prompt", 1.5), ("quick-bot", "-name", 100/196)):
+            number = props[f"{prefix}{slot}-number"]["width"]["value"] / scale
+            name = props[f"{prefix}{slot}{suffix}"]
+            start = name["left"]["value"] / scale
+            if number < 29.99 or start < number - .01 or start + name["width"]["value"] / scale > 196.01:
+                raise ValueError(f"{prefix}{slot} must fit a two-digit number and a separate player name")
     if any(key.startswith(("quick-outside-", "advanced-outside-", "outcast-outside-")) for key in controls):
         raise ValueError("Retail host popups suppress outside-click dismissal")
     if page["events"]["quickBotsBack"] != [{"op": "action", "action": "createQuickEscape"},
