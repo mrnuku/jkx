@@ -17,6 +17,12 @@ def row(field="affect", expected="actor", binding="runner_8:12", status="matched
     return ["jk2", "room", 8, "NPC_Test", "", field, expected, owner, binding, status, "info", "test"]
 
 
+def call(field, expected, site, status="matched"):
+    record = row(field, expected, site, status)
+    record[2:5] = [-1, "", ""]
+    return record
+
+
 class CompareTest(unittest.TestCase):
     def setUp(self):
         (ROOT / ".tmp").mkdir(exist_ok=True)
@@ -57,6 +63,39 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(self.check()["unexplained"], 0)
         self.write(self.roots[2], [row("scripted_npc"), row(owner="different_actor", status="builtin")])
         self.assertEqual(self.check()["disagreements"], 2)
+
+    def test_skip_numbering_requires_unique_complete_group(self):
+        def group(i, suffix="_run_1:8"):
+            return [call("affect", "player", f"skip_runner_{i}:310", "builtin"),
+                    call("use", "target", f"skip_runner_{i}{suffix}")]
+
+        self.write(self.roots[0], group(47))
+        for root in self.roots[1:]:
+            self.write(root, group(52)[::-1])
+        result = self.check()
+        self.assertEqual(result["unexplained"], 0)
+        self.assertEqual(result["renumbered"][0]["stems"], {"skip_runner_47": "skip_runner_52"})
+        for altered in [group(52, "_run_2:8"), group(52, "_run_1:9"), group(52) * 2,
+                        group(52) + group(53), group(52)[:1]]:
+            self.write(self.roots[1], altered)
+            self.assertGreater(self.check()["unexplained"], 0)
+
+    def test_shared_program_renumbering_keeps_owner_and_rebind(self):
+        def group(i, program="test/alarm", suffix="1", status="matched"):
+            return [row("angerscript", program, f"icarus_anger_{i}"),
+                    call("use", "alarm", f"anger_{i}:102", status),
+                    call("rebind", f"icarus_anger_{i}_run_{suffix}", "SET_DELAYEDSCRIPT")]
+
+        self.write(self.roots[0], group(8))
+        for root in self.roots[1:]:
+            self.write(root, group(3))
+        self.assertEqual(self.check()["unexplained"], 0)
+        self.write(self.roots[1], group(3, suffix="2"))
+        self.assertEqual(self.check()["unexplained"], 1)
+        self.write(self.roots[1], group(3, status="unresolved"))
+        self.assertEqual(self.check()["unexplained"], 1)
+        self.write(self.roots[1], group(3, program="test/changed"))
+        self.assertEqual(self.check()["unexplained"], 3)
 
     def test_exception_only_covers_reviewed_export_and_count(self):
         self.write(self.roots[1], [row(status="missing")])

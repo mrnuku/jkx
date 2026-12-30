@@ -15,6 +15,8 @@ from mapvalidator import LOGIC_HEADER, MAP_LIST, STATUSES, map_rows
 PROVEN = {"matched", "builtin"}
 FAILURES = {"missing", "unsupported", "external"}
 CALLS = {"affect", "use", "rebind"}
+CALL_SITE = re.compile(r"((?:skip_runner|anger|use)_\d+)((?:_run_\d+)*:\d+)")
+CALLBACK = re.compile(r"((?:jk3::)?icarus_)((?:skip_runner|anger|use)_\d+)((?:_run_\d+)*)")
 
 
 def responsibility(field):
@@ -68,9 +70,58 @@ def records(root, entry):
     return rows
 
 
-def projections(rows):
+def generated_groups(rows):
+    """Match only complete, unambiguous groups of literal calls, never single offsets across unrelated roles."""
+    calls = defaultdict(Counter)
+    anchors = defaultdict(set)
+    for (key, status, _, _, binding, _), count in rows.items():
+        entity, cls, flags, field, expected, _ = key
+        if field in {"use", "affect"} and entity == -1:
+            site = CALL_SITE.fullmatch(binding)
+            if site:
+                calls[site[1]][field, expected, site[2]] += count
+        elif entity >= 0 and field in {"usescript", "angerscript"} and status == "matched":
+            callback = CALLBACK.fullmatch(binding)
+            if callback and not callback[3] and expected:
+                anchors[callback[2]].add((entity, cls, flags, field, expected))
+    signatures = defaultdict(list)
+    for stem, group in calls.items():
+        role = stem.rsplit("_", 1)[0]
+        signatures[role, tuple(sorted(group.items()))].append(stem)
+    return signatures, anchors, calls
+
+
+def renumbered(old, new):
+    # Skip indices are allocated after the map's other receivers. Actor
+    # callbacks are named for the first entity sharing the source program.
+    before, owners, old_calls = generated_groups(old)
+    after, current, new_calls = generated_groups(new)
+    names = {}
+    for signature, sources in before.items():
+        targets = after.get(signature, ())
+        if len(sources) != 1 or len(targets) != 1:
+            continue
+        source, target = sources[0], targets[0]
+        if source in new_calls or target in old_calls:
+            continue
+        if signature[0] != "skip_runner" and (not owners[source] or not owners[source] <= current[target]):
+            continue
+        names[source] = target
+    return names
+
+
+def projections(rows, names=None):
     by_id = defaultdict(Counter)
     for (key, status, *_), count in rows.items():
+        if names and key[0] == -1:
+            if key[3] in {"use", "affect"}:
+                site = CALL_SITE.fullmatch(key[5])
+                if site and site[1] in names:
+                    key = (*key[:5], names[site[1]] + site[2])
+            elif key[3] == "rebind":
+                callback = CALLBACK.fullmatch(key[4])
+                if callback and callback[2] in names:
+                    key = (*key[:4], callback[1] + names[callback[2]] + callback[3], key[5])
         by_id[key][status] += count
     return by_id
 
@@ -120,7 +171,7 @@ def compare(baseline, packs, loose, output, exceptions=None, *, catalog=None):
         raise ValueError("Comparison output must not overwrite an input report")
     indices = {k: read_index(root, None if k == "baseline" else k, catalog) for k, root in roots.items()}
     approvals = load_exceptions(exceptions)
-    problems, differences, groups = [], [], Counter()
+    problems, differences, groups, renames = [], [], Counter(), []
     changes_by_field = Counter()
     output.mkdir(parents=True, exist_ok=True)
     with (output / "findings.tsv").open("w", encoding="utf-8", newline="") as stream:
@@ -132,7 +183,6 @@ def compare(baseline, packs, loose, output, exceptions=None, *, catalog=None):
             if len({(e["parent"], e["member"], e["crc"]) for e in entries.values()}) != 1:
                 raise ValueError(f"{name}: source BSP changed, establish a comparable baseline")
             rows = {k: records(root, entries[k]) for k, root in roots.items()}
-            old = projections(rows["baseline"])
             for mode, other in (("packs", "loose"), ("loose", "packs")):
                 if entries["baseline"]["linked"] and not entries[mode]["linked"]:
                     raise ValueError(f"{name}: {mode} lost its linked map script")
@@ -146,6 +196,10 @@ def compare(baseline, packs, loose, output, exceptions=None, *, catalog=None):
                                        *responsibility(key[3])])
                 for record, count in sorted((rows[mode] - rows[other]).items()):
                     differences.append(dict(map=name, export=mode, record=record, count=count))
+                names = renumbered(rows["baseline"], rows[mode])
+                if names:
+                    renames.append(dict(map=name, export=mode, stems=names))
+                old = projections(rows["baseline"], names)
                 new = projections(rows[mode])
                 for key in sorted(old.keys() | new.keys()):
                     before, after = old.get(key, Counter()), new.get(key, Counter())
@@ -162,11 +216,13 @@ def compare(baseline, packs, loose, output, exceptions=None, *, catalog=None):
     failures = sum(row["count"] for row in problems if not row["exception"])
     mismatches = sum(row["count"] for row in differences)
     result = dict(maps=len(catalog), unexplained=failures, disagreements=mismatches, regressions=problems,
-                  differences=differences)
+                  differences=differences, renumbered=renames)
     (output / "summary.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     lines = ["# ICARUS export comparison", "",
              f"{len(catalog)} maps. {failures} unexplained regression rows across both exports. "
              f"{mismatches} unmatched packed or loose rows.", "",
+             f"{sum(len(x['stems']) for x in renames)} generated callback renumberings across both exports. "
+             "Matching retains the exact call offsets, nested RUN paths, targets and occurrence counts.", "",
              "See [remaining findings](findings.tsv) and [exact differences](summary.json). "
              "A static match does not establish runtime behavior.", "",
              "| Export | Field | Status | Change from baseline |", "|---|---|---|---:|"]
