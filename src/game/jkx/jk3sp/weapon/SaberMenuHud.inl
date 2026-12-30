@@ -7,8 +7,11 @@ namespace {
 void SaberMulti( retainedLabels_t &labels, const idStr &role, const char *label, const char *value, int x, int y,
 				 int width, int face, const idVec4 &color ) {
 	// Item_Multi_Paint leaves eight units after the translated caption.
-	const float offset = Min( SetupLabelWidth( label, face ), width * .62f ) + 8;
-	const int	bottom = y + ( face == 3 ? 24 : 16 );
+	const int	bottom	= y + ( face == 3 ? 24 : 16 );
+	const float advance = labels.type.Advance( label );
+	const float caption = advance > 0 ? ( advance * labels.type.Pixels( bottom - y ) + 2 ) / labels.type.px
+									  : SetupLabelWidth( label, face );
+	const float offset	= Min( caption, width * .62f ) + 8;
 	labels( role, label, x, y, offset - 8, color, face, 1, 0, y, bottom );
 	labels( role + "Value", value, x + offset, y, width - offset, color, face, 1, 0, y, bottom );
 }
@@ -115,6 +118,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 		return;
 	}
 	retainedLabels_t labels( *menu.document );
+	labels.type.FitCanvas( );
 	if ( menu.story == 7 ) {
 		labels( "title", SaberLabel( 54 ), 325, 29, 430, colorWhite, 3, .8f, 1, 26, 50 );
 		SaberMulti( labels, "current", SaberLabel( 55 ), SaberLabel( 33 + menu.currentStyle ), 140, 60, 380, 3, blue );
