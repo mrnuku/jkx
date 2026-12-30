@@ -1,14 +1,12 @@
 # Copyright (C) 2026 JKX
 """Exercise converted Kejim mission callbacks in an existing isolated SP profile."""
 import argparse
+from contextlib import nullcontext
 from pathlib import Path
 import re
-import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools/build"))
-from convert_kejim_campaign import native_run
+from jkx_setup_recipes import CLIENT, ROOT, RUNTIME, native_run, staged_catalog
 
 # Set up only the console pose. Exercise the original actors' callbacks without
 # replaying the opening shuttle encounter or requiring use-button alignment.
@@ -40,10 +38,12 @@ void kcAngle() {
 """
 
 
-def commands(case, unit):
+def commands(case, unit, installed=False):
     level = "kejim_base" if case == "base" else "kejim_post"
     yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
                 "devmap jk2/" + level, "waitMsec 16000", "notarget", "god"]
+    if installed:
+        yield from ["fs_debug 1", f"touchFile maps/jk2/{level}.script", "fs_debug 0"]
     if case == "jan":
         yield from ["trigger q3_runner_338", "waitMsec 300", "testMission call kcPose " + unit,
                     "wait 6", "testMission call kcJan", "testMission q3_jan_347",
@@ -95,12 +95,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
+    parser.add_argument("--installed", action="store_true", help="Require the profile's managed Outcast map bank")
     parser.add_argument("--case", choices=["post", "jan", "radar", "base"], default="post")
     args = parser.parse_args()
     profile = args.profile.resolve(strict=True)
     if not profile.is_dir() or not profile.is_relative_to((ROOT / ".tmp").resolve()):
         parser.error("--profile requires an existing isolated test directory under .tmp")
-    runtime = ROOT / ".install"
+    cache = profile / "setup/content" if args.installed else ROOT / ".tmp/jkx/runtime-cache"
+    if args.installed and not (cache / "jkx/maps_jk2.pk4").is_file():
+        parser.error("--installed requires setup/content/jkx/maps_jk2.pk4 in the selected profile")
+    with staged_catalog() if args.installed else nullcontext():
+        run(args, profile, cache)
+
+
+def run(args, profile, cache):
     configs = profile / "jkx/configs"
     configs.mkdir(parents=True, exist_ok=True)
     for case in (["jan", "radar"] if args.case == "post" else [args.case]):
@@ -111,15 +119,22 @@ def main():
         try:
             if case != "base":
                 unit.write_text(PROBES, encoding="ascii")
-            cfg.write_text("\n".join(commands(case, f'"configs/{unit.name}"')) + "\n", encoding="ascii")
+            cfg.write_text("\n".join(commands(case, f'"configs/{unit.name}"', args.installed)) + "\n", encoding="ascii")
             launch = ["+set", "r_vkHiddenWindowPresent", "0", "+set", "in_nograb", "1",
                       "+set", "s_noSound", "1", "+set", "logFile", "1",
+                      "+set", "in_joystick", "0", "+set", "r_screen", "1",
                       "+set", "in_mouse", "0", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
                       "+set", "r_windowHeight", "720", "+exec", "configs/" + cfg.name]
-            client = runtime / ("jkx.exe" if sys.platform == "win32" else "openQ4-client_x64")
-            log = native_run(client, runtime, args.q4.resolve(strict=True), profile,
-                             ROOT / ".tmp/jkx/runtime-cache", label, launch, 900,
+            if args.installed:
+                launch[:0] = ["+set", "jkx_configured", "1", "+set", "jkx_enhanceModel", "original",
+                              "+set", "win_allowMultipleInstances", "1", "+set", "sys_allowMultipleInstances", "1"]
+            log = native_run(CLIENT, RUNTIME, args.q4.resolve(strict=True), profile, cache, label, launch, 900,
                              visible=False, render_api="vulkan", script_quits=True)
+            if args.installed:
+                level = "kejim_base" if case == "base" else "kejim_post"
+                paths = re.findall(rf"idFileSystem::OpenFileRead: maps/jk2/{level}\.script \(found in '([^']+)'\)", log)
+                if not paths or any(Path(path).resolve() != cache / "jkx/maps_jk2.pk4" for path in paths):
+                    raise RuntimeError(f"Unexpected {level} script origin: {paths}")
             check(case, log)
             print(f"{case} passed")
         finally:
