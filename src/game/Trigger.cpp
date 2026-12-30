@@ -8,6 +8,8 @@
 #include "mp/match/MatchDeadline.h"
 #include "jkx/mp/Player.h"
 #include "jkx/entity/TriggerPolicy.h"
+#include "jkx/script/Association.h"
+#include "jkx/weapon/WeaponFire.h"
 #include "jkx/entity/TargetActions.h"
 #include "jkx/entity/Hazard.h"
 #include "jkx/vehicle/Mount.h"
@@ -358,6 +360,26 @@ so, the basic time between firing is a random time between
 ================
 */
 void idTrigger_Multi::Spawn( void ) {
+	if ( !gameLocal.isMultiplayer && BrushTrigger( ) ) {
+		// InitTrigger consumes the inactive bit once. A later target_activate
+		// must be able to enable the brush without rewriting spawnflags.
+		const int flags = spawnArgs.GetInt( "source_spawnflags" );
+		if ( flags & 128 ) {
+			SetInactive( true );
+		}
+		if ( flags & 2 ) {
+			spawnArgs.SetBool( "facing", true );
+		}
+		if ( flags & 4 ) {
+			spawnArgs.SetBool( "require_use", true );
+		}
+		const char *type = spawnArgs.GetString( "source_classname" );
+		if ( !idStr::Icmp( type, "trigger_once" ) ) {
+			spawnArgs.SetInt( "wait", -1 );
+		} else if ( !idStr::Icmp( type, "trigger_multiple" ) && !spawnArgs.FindKey( "wait" ) ) {
+			spawnArgs.SetInt( "wait", 0 );
+		}
+	}
 	if ( BrushTrigger( ) && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 &&
 		 ( spawnArgs.GetInt( "source_spawnflags" ) & 32 ) && gameLocal.world ) {
 		gameLocal.world->spawnArgs.SetInt( "activePilotCount", 0 );
@@ -409,6 +431,15 @@ void idTrigger_Multi::Spawn( void ) {
 	} else {
 		touchClient = true;
 		touchOther = false;
+	}
+
+	// Raven's default accepts any client, while Q4 defaults to players.
+	// TriggerActorSP applies the campaign restrictions at contact time.
+	if ( !gameLocal.isMultiplayer && BrushTrigger( ) && !touchVehicle && !spawnArgs.GetBool( "noTouch" ) ) {
+		const char *type = spawnArgs.GetString( "source_classname" );
+		if ( !idStr::Icmp( type, "trigger_multiple" ) || !idStr::Icmp( type, "trigger_once" ) ) {
+			touchOther = true;
+		}
 	}
 
 	nextTriggerTime = 0;
@@ -601,31 +632,61 @@ static bool TriggerObjectivesJK3MP( idEntity &trigger, idPlayer *player ) {
 	return !haltTrigger;
 }
 
-bool jkx::TriggerTeamSP( const idEntity &trigger, const idEntity *other ) {
-	const int required = trigger.spawnArgs.GetInt( "trigger_team" );
-	if ( !required ) {
-		return true;
-	}
-	if ( !other || !other->IsType( idActor::Type ) ) {
+bool jkx::TriggerActorSP( const idEntity &trigger, const idEntity &other ) {
+	const bool player = other.IsType( idPlayer::Type );
+	if ( !player && !other.IsType( idAI::Type ) ) {
 		return false;
 	}
-	const idActor &actor = *static_cast<const idActor *>( other );
-	// SetScriptTeamSP puts TEAM_FREE on Q4's neutral list.
-	return TriggerSideSP( required, actor.team == AITEAM_MARINE, actor.team == AITEAM_STROGG,
-						  actor.team == AITEAM_NEUTRAL &&
-							  idStr::Icmp( actor.spawnArgs.GetString( "npc_team" ), "free" ) != 0 );
+	const int required = trigger.spawnArgs.GetInt( "trigger_team" );
+	if ( required ) {
+		const int side = ActorSideSP( static_cast<const idActor &>( other ) );
+		if ( !TriggerSideSP( required, side == AITEAM_MARINE, side == AITEAM_STROGG, side == AITEAM_NEUTRAL ) ) {
+			return false;
+		}
+	}
+	// Touch_Multi gives PLAYERONLY precedence over NPCONLY and NPC_targetname.
+	const int flags = trigger.spawnArgs.GetInt( "source_spawnflags" );
+	if ( flags & 1 ) {
+		return player;
+	}
+	if ( player && ( ( flags & 16 ) || trigger.spawnArgs.GetBool( "npc_touch" ) ) ) {
+		return false;
+	}
+	const char *name = trigger.spawnArgs.GetString( "npc_touch_name" );
+	return !*name || MatchesScriptAlias( other, name );
+}
+
+static bool TriggerFiringSP( const idEntity &other, const idPlayer *player ) {
+	if ( !player ) {
+		const int attack = static_cast<const idAI &>( other ).lastAttackTime;
+		return attack > 0 && attack >= gameLocal.previousTime;
+	}
+	// Touch_Multi excludes weapons beyond MAX_PLAYER_WEAPONS on the
+	// player. The old Bryar is above that limit in Academy only.
+	const jkx::weapon_t weapon	= jkxWeaponFire::Equipped( *player );
+	const bool			academy = player->GetGameTitle( ) == jkx::GAME_JK3;
+	if ( weapon == jkx::weapon_t::WP_NONE ||
+		 ( academy ? weapon == jkx::weapon_t::WP_BRYAR_PISTOL || weapon > jkx::weapon_t::WP_MELEE
+				   : weapon > jkx::weapon_t::WP_STUN_BATON ) ) {
+		return false;
+	}
+	return player->pfl.weaponFired || player->pfl.attackHeld ||
+		   ( ( player->usercmd.buttons & BUTTON_ZOOM ) && player->weapon &&
+			 ( weapon == jkx::weapon_t::WP_SABER || player->weapon->AmmoInClip( ) ||
+			   player->weapon->AmmoAvailable( ) ) );
 }
 
 void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
+	const bool campaignTouch = touch && !gameLocal.isMultiplayer;
 	if ( gameLocal.isClient || spawnArgs.GetBool( "inactive" ) || spawnArgs.GetBool( "trigger_retired" ) ||
-		 spawnArgs.GetBool( "trigger_firing" ) || EventIsPosted( &EV_TriggerAction ) ) {
+		 spawnArgs.GetBool( "trigger_firing" ) || ( !campaignTouch && EventIsPosted( &EV_TriggerAction ) ) ) {
 		return;
 	}
 	const bool outcastMP = gameLocal.isMultiplayer && GetGameTitle( ) == jkx::GAME_JK2;
 	idPlayer  *player = activator && activator->IsType( idPlayer::Type ) ? static_cast<idPlayer *>( activator ) : NULL;
 	const int  flags  = spawnArgs.GetInt( "source_spawnflags" );
 	// Only Touch_Multi checks team membership. Use_Multi can still fire a relay.
-	if ( touch && !gameLocal.isMultiplayer && !jkx::TriggerTeamSP( *this, activator ) ) {
+	if ( campaignTouch && ( !activator || !jkx::TriggerActorSP( *this, *activator ) ) ) {
 		return;
 	}
 	if ( gameLocal.isMultiplayer && !outcastMP && !AllowTriggerJK3MP( spawnArgs, player, touch ) ) {
@@ -641,14 +702,19 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 	}
 	const bool fireRequired = gameLocal.isMultiplayer && !outcastMP && touch && ( flags & 8 ) &&
 							  ( !player || !( player->usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) );
-	if ( ( touch || outcastMP ) && spawnArgs.GetBool( "require_use" ) ) {
+	const bool campaignUse = campaignTouch && spawnArgs.GetBool( "require_use" );
+	if ( campaignUse ) {
+		const bool usingButton =
+			player ? ( player->usercmd.buttons & BUTTON_USE ) != 0 : activator->spawnArgs.GetBool( "controlledUse" );
+		if ( spawnArgs.GetBool( "aim_use_replaced" ) || !usingButton ) {
+			return;
+		}
+	} else if ( gameLocal.isMultiplayer && ( touch || outcastMP ) && spawnArgs.GetBool( "require_use" ) ) {
 		if ( spawnArgs.GetBool( "aim_use_replaced" ) || !player || !( player->usercmd.buttons & BUTTON_USE ) ) {
 			return;
 		}
-		if ( !gameLocal.isMultiplayer ) {
-			player->StartUsePose( );
-		} else if ( !outcastMP && ( player->health <= 0 || !player->IsType( jkxMultiplayerPlayer::Type ) ||
-									!static_cast<jkxMultiplayerPlayer *>( player )->UseButtonReadyJK3MP( ) ) ) {
+		if ( !outcastMP && ( player->health <= 0 || !player->IsType( jkxMultiplayerPlayer::Type ) ||
+							 !static_cast<jkxMultiplayerPlayer *>( player )->UseButtonReadyJK3MP( ) ) ) {
 			return;
 		} else if ( !outcastMP ) {
 			jkxMultiplayerPlayer &arena	   = *static_cast<jkxMultiplayerPlayer *>( player );
@@ -663,7 +729,7 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 			}
 		}
 	}
-	if ( fireRequired ) {
+	if ( fireRequired || ( campaignTouch && ( flags & 8 ) && !TriggerFiringSP( *activator, player ) ) ) {
 		return;
 	}
 
@@ -684,6 +750,22 @@ void idTrigger_Multi::MultiTrigger( idEntity *activator, bool touch ) {
 		}
 	}
 
+	if ( campaignUse ) {
+		if ( player ) {
+			player->StartUsePose( );
+		} else {
+			idAnimator &pose = *activator->GetAnimator( );
+			const int	hold = pose.GetAnim( "BOTH_BUTTON_HOLD" );
+			if ( hold && pose.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != hold ) {
+				pose.PlayAnim( ANIMCHANNEL_TORSO, hold, gameLocal.time, 0 );
+			}
+		}
+	}
+	// Touch_Multi still updates concealment and the button pose while
+	// multi_trigger_run is pending. Only the activation itself is blocked.
+	if ( campaignTouch && EventIsPosted( &EV_TriggerAction ) ) {
+		return;
+	}
 	// Touch_Multi refreshes a clear only after checking every touch condition. Keep
 	// the original activator on the queued event, even if a different NPC remains.
 	const int now = gameLocal.time;
@@ -1098,8 +1180,8 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		return;
 	}
 	const bool npcOnly = spawnArgs.GetBool( "npc_touch" );
-	if ( ( npcOnly || spawnArgs.GetBool( "actor_touch" ) ) && gameLocal.world != NULL &&
-		 GetGameTitle( ) != jkx::TITLE_UNSET ) {
+	if ( ( gameLocal.isMultiplayer || !BrushTrigger( ) ) && ( npcOnly || spawnArgs.GetBool( "actor_touch" ) ) &&
+		 gameLocal.world != NULL && GetGameTitle( ) != jkx::TITLE_UNSET ) {
 		const char *requiredName = spawnArgs.GetString( "npc_touch_name" );
 		const bool	npc			 = other->IsType( idAI::Type );
 		if ( ( !npc && ( npcOnly || !other->IsType( idPlayer::Type ) ) ) ||

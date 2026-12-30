@@ -70,6 +70,10 @@ static const char *ActorScriptAlias( const idEntity &entity ) {
 							 !*alias && *target && HasScriptBehavior( args ) );
 }
 
+bool jkx::MatchesScriptAlias( const idEntity &entity, const char *name ) {
+	return !idStr::Icmp( ActorScriptAlias( entity ), name );
+}
+
 static bool SetScriptCount( idDict &args, const char *value ) {
 	// Preserve the original count for target_counter's bounce reset.
 	const char *key		  = args.FindKey( "counter_remaining" ) ? "counter_remaining" : "count";

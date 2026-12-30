@@ -5,7 +5,7 @@ class idEntity;
 
 namespace jkx {
 
-bool TriggerTeamSP( const idEntity &trigger, const idEntity *other );
+bool TriggerActorSP( const idEntity &trigger, const idEntity &other );
 bool TriggerFacingSP( const idEntity &trigger, const idEntity &other );
 
 constexpr bool TriggerSideSP( int required, bool player, bool enemy, bool neutral ) {

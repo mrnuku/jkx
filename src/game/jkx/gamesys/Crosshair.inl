@@ -91,7 +91,7 @@ static bool TriggerUseHintJK3SP( idPlayer &player ) {
 		const idDict &args = trigger->spawnArgs;
 		if ( !args.GetBool( "require_use" ) || args.GetBool( "aim_use_replaced" ) || args.GetBool( "inactive" ) ||
 			 args.GetBool( "trigger_retired" ) || args.GetBool( "noTouch" ) || args.GetBool( "noClient" ) ||
-			 args.GetBool( "onlyVehicle" ) || !jkx::TriggerTeamSP( *trigger, &player ) ) {
+			 args.GetBool( "onlyVehicle" ) || !jkx::TriggerActorSP( *trigger, player ) ) {
 			continue;
 		}
 		// Native campaign TouchTriggers also admits bounds overlap for

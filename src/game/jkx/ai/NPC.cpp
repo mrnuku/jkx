@@ -26,6 +26,7 @@
 #include "../sp/weapon/ArsenalPickup.h"
 #include "../sp/ItemData.h"
 #include "../entity/PeriodicMover.h"
+#include "../entity/TriggerPolicy.h"
 #include "../sp/Door.h"
 #include "../gamesys/Timer.h"
 #include "../../Projectile.h"
@@ -1514,6 +1515,7 @@ void jkxNPC::EndControl( ) {
 		animator.Clear( ANIMCHANNEL_TORSO, gameLocal.time, 100 );
 	}
 	spawnArgs.Delete( "playerControlled" );
+	spawnArgs.Delete( "controlledUse" );
 	spawnArgs.Delete( "controlledAim" );
 	spawnArgs.Delete( "controlledJumpHeld" );
 	spawnArgs.Delete( "controlledJumpStart" );
@@ -1528,6 +1530,10 @@ static void SetCampaignGaitRate( jkxNPC &actor, idAnimator &rig, const idPhysics
 								 bool walking, bool crouched, int channel = ANIMCHANNEL_LEGS );
 
 void jkxNPC::ControlCommand( const idAngles &angles, const usercmd_t &cmd, bool timed ) {
+	const bool use = ( cmd.buttons & BUTTON_USE ) != 0;
+	if ( use != spawnArgs.GetBool( "controlledUse" ) ) {
+		spawnArgs.SetBool( "controlledUse", use );
+	}
 	move.current_yaw	   = angles.yaw;
 	viewAxis			   = idAngles( 0, angles.yaw, 0 ).ToMat3( );
 	const bool	 academy   = AcademyBehavior( );
@@ -6473,8 +6479,7 @@ static bool DoorHasApproachTrigger( const idAI &actor, const idDoor &door, const
 			   idStr::Icmp( jkx::DoorTriggerTarget2( args ), target ) ) ) {
 			continue;
 		}
-		const char *npcName = args.GetString( "npc_touch_name" );
-		if ( !*npcName || idStr::Icmp( npcName, actor.spawnArgs.GetString( "source_script_targetname" ) ) == 0 ) {
+		if ( jkx::TriggerActorSP( *trigger, actor ) ) {
 			return true;
 		}
 	}

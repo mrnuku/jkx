@@ -40,6 +40,7 @@ struct freezeTarget_t {
 // promotes targetname only once, after the spawn function has run.
 void AssociateScriptAlias( idEntity &entity );
 void ReleaseScriptAlias( const idEntity &entity );
+bool MatchesScriptAlias( const idEntity &entity, const char *name );
 
 // AFFECT can address an alias, while a behavior can run on its own
 // unnamed receiver. A bare targetname alone does not register with ICARUS.

@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""Exercise SP swept trigger contacts, delayed target2 and saved rearm on Pit and Yavin1b."""
+"""Exercise SP touch gates, target fan-out, delayed target2 and saved rearm on Pit and Yavin1b."""
 import argparse
 from pathlib import Path
 import re
@@ -51,6 +51,9 @@ def run(q4, title):
         "notarget", "god", "spawn target_score source_targetname entered count 1",
         "spawn target_score source_targetname cleared count 10",
         "spawn target_score source_targetname crossed count 100",
+        "spawn target_score source_targetname crossed count 200",
+        "spawn target_score source_targetname rejected count 1000",
+        "spawn target_score source_targetname accepted count 20",
     ]
     x, y, z = (294, -4843, 900) if academy else (800, -1220, -30)
     if academy:
@@ -68,9 +71,22 @@ def run(q4, title):
         score, f"loadGame {label}", "waitMsec 1100", score, enter, "waitMsec 800", score,
         "waitMsec 800", enter, "waitMsec 1900", score,
         f'spawn trigger_multiple name once_brush {box} origin "{x + 48} {y} {z + 48}" '
-        'source_target crossed wait -1',
+        'source_target crossed wait -1 exit_target rejected exit_delay 0.1',
+        # The gates see the same swept crossing as once_brush. No input
+        # buttons are held. One rejected use is worth more than both targets.
+        *(f'spawn trigger_multiple name deny_{flag} {box} origin "{x + 48} {y} {z + 48}" '
+          f'source_target {target} wait -1 source_classname trigger_once source_spawnflags {flag} {extra}'
+          for flag, target, extra in (
+              (4, "accepted", "require_use 1 actor_touch 1 anyTouch 1"),
+              (8, "rejected", ""), (128, "rejected", "inactive 1"),
+              (16, "rejected", "npc_touch 1 noClient 1"),
+              (0, "rejected", "npc_touch_name nonmatching_actor"),
+          )),
         "wait 10", "testMission call crossTrigger", "waitMsec 300", score, "testMission call checkOnce",
-        "waitMsec 200", score, "echo REARM_END", "quit",
+        "waitMsec 200", score,
+        # The second pass presses Use on the same volume as the first.
+        "set in_movementProbe _use", "wait 6", "testMission call crossTrigger", "waitMsec 300",
+        'set in_movementProbe ""', score, "echo REARM_END", "quit",
     ])
     script.parent.mkdir(parents=True, exist_ok=True)
     created = []
@@ -80,7 +96,10 @@ def run(q4, title):
                 created.append(path)
                 output.write(data)
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4, profile, ROOT / ".tmp/jkx/runtime-cache",
-                         label, ["+exec", "configs/" + cfg.name], 240, visible=True, render_api="vulkan")
+                         label, ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                                 "+set", "r_screen", "1", "+set", "r_mode", "-1",
+                                 "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
+                                 "+exec", "configs/" + cfg.name], 240, visible=False, render_api="vulkan")
     finally:
         for path in (*created, *saves):
             path.unlink(missing_ok=True)
@@ -90,7 +109,7 @@ def run(q4, title):
     print(game / f"logs/{label}.log", scores, crossed and crossed.group(1))
     if not crossed or float(crossed.group(1)) <= x + 70 or "TRIGGER_RETIRED 1" not in data:
         raise AssertionError("One tick must cross the whole brush and leave its one-shot receiver alive")
-    if scores != [0, 0, 1, 11, 11, 11, 22, 122, 122] or log.count(f"Saved '{label}'") != 1:
+    if scores != [0, 0, 1, 11, 11, 11, 22, 322, 322, 342] or log.count(f"Saved '{label}'") != 1:
         raise AssertionError(scores)
 
 
