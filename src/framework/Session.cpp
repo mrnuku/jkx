@@ -42,6 +42,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "SessionLoading.h"
 #ifndef ID_DEDICATED
 #include "jkx/Home.h"
+#include "jkx/Encounters.h"
 #endif
 #include "../sys/NetworkEndpoint.h"
 #if defined( __has_include )
@@ -6859,6 +6860,9 @@ void idSessionLocal::StartNewGame( const char *mapName, bool devmap, const char 
 	mapSpawnData.serverInfo.Clear();
 	mapSpawnData.serverInfo = *cvarSystem->MoveCVarsToDict( CVAR_SERVERINFO );
 	mapSpawnData.serverInfo.Set( "si_gameType", "singleplayer" );
+	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		jkx::CaptureEncounterSettings( mapSpawnData.serverInfo );
+	}
 	Session_ApplyEntityFilterToServerInfo( mapSpawnData.serverInfo, normalizedEntityFilter.c_str() );
 
 	// set the devmap key so any play testing items will be given at

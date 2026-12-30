@@ -28,15 +28,16 @@ def run(q4):
     cfg.parent.mkdir(parents=True, exist_ok=True)
     commands = ["developer 1", "d_ai 2", "d_weapon 2", "com_skipLoadingContinue 1",
                 "com_loadingContinueAutoAdvance 1", "com_showFPS 1", "com_showLightCount 1",
+                "jkx_enemyDensity 3", "jkx_enemyEquipment 2", "jkx_enemyVariety 2", "jkx_encounterSeed 10",
                 "devmap jk2/pit", "waitMsec 1000", "god", "notarget", "remove tavion",
-                "setviewpos 128 -1080 264 0", "wait 8", "jkx_enemyDensity 2", "jkx_enemyEquipment 2",
-                "jkx_enemyVariety 0", "testMission call inspectExtras configs/" + script.name, "wait 4"]
-    cases = [("jk2", "stormtrooper", 10, "repeater"), ("jk3", "academy_snowtrooper", 223, "flechette")]
-    for title, model, seed, weapon in cases:
+                "setviewpos 128 -1080 264 0", "wait 8",
+                "testMission call inspectExtras configs/" + script.name, "wait 4"]
+    cases = [("jk2", "stormtrooper", 9904, "repeater"), ("jk3", "academy_snowtrooper", 9911, "flechette")]
+    for title, model, source, weapon in cases:
         prefix = "jkxStormtrooper_" + model + "_"
-        commands += [f"echo BEGIN_{title}", f"jkx_encounterSeed {seed}",
+        commands += [f"echo BEGIN_{title}",
                      f'spawn combat_actor_spawner name wave_{title} title {title} def_spawn_actor {model} '
-                     'q3_source_entity 9901 origin "232 -1080 216" source_origin "232 -1080 216" '
+                     f'q3_source_entity {source} origin "232 -1080 216" source_origin "232 -1080 216" '
                      'actor_z_offset "-24" angle 180 reinforcement_count 1 '
                      'reinforcement_1_origin "312 -1080 192" reinforcement_1_density 2',
                      "wait 4", f"trigger wave_{title}", "wait 8", f"remove wave_{title}_actor", "wait 4",
@@ -45,13 +46,12 @@ def run(q4):
                      f"physicsDamage {prefix} damage_force_lightning 100", "waitMsec 800", f"echo END_{title}"]
     # High variety selects an officer on the first roll. The second slot
     # must stay a grunt even if its own roll would allow another specialist.
-    commands += ["jkx_enemyDensity 3", "jkx_enemyVariety 2", "jkx_enemyEquipment 0", "jkx_encounterSeed 342",
-                 'spawn combat_actor_spawner name mix title jk2 def_spawn_actor stormtrooper '
+    commands += ['spawn combat_actor_spawner name mix title jk2 def_spawn_actor stormtrooper '
                  'q3_source_entity 9901 origin "208 -1080 216" source_origin "208 -1080 216" '
                  'actor_z_offset "-24" angle 180 reinforcement_count 2 '
                  'reinforcement_1_origin "208 -1144 192" reinforcement_1_density 2 '
                  'reinforcement_2_origin "208 -1024 192" reinforcement_2_density 3',
-                 "wait 4", "trigger mix", "wait 10", "jkx_enemyDensity 1", "jkx_enemyVariety 0",
+                 "wait 4", "trigger mix", "wait 10", "jkx_enemyDensity 1", "jkx_enemyVariety 0", "jkx_enemyEquipment 0",
                  "jkx_encounterSeed 0", "d_ai 0", "d_weapon 0", "quit"]
     created = []
     try:
@@ -67,7 +67,7 @@ def run(q4):
     finally:
         for path in created:
             path.unlink()
-    for title, model, seed, weapon in cases:
+    for title, model, source, weapon in cases:
         section = log.partition("BEGIN_" + title)[2].partition("END_" + title)[0]
         actor = rf"jkxStormtrooper_{model}_\d+"
         shields = re.findall(rf"EXTRA {actor} shield=(\d+) weapon={weapon}", section)

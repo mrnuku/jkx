@@ -71,8 +71,8 @@ static void ChooseReinforcement( idEntity &source, const jkxNPC &actor, int slot
 	const gameTitle_t title	  = actor.GetGameTitle( );
 	const bool		  academy = title == GAME_JK3;
 	const char		 *kind	  = actor.spawnArgs.GetString( "npc_type" );
-	const int		  gear	  = equipment.GetInteger( );
-	const int		  mix	  = variety.GetInteger( );
+	const int		  gear	  = gameLocal.world->spawnArgs.GetInt( "encounter_equipment" );
+	const int		  mix	  = gameLocal.world->spawnArgs.GetInt( "encounter_variety" );
 	args.Set( "classname", actor.GetEntityDefName( ) );
 	if ( !mix && !gear ) {
 		return;
@@ -81,14 +81,7 @@ static void ChooseReinforcement( idEntity &source, const jkxNPC &actor, int slot
 	const encounterRole_t role	 = EncounterRole( va( "%s%s", prefix, kind ), academy );
 	const int			  index	 = source.spawnArgs.GetInt( "q3_source_entity" );
 	const char			 *map	 = gameLocal.GetMapName( );
-	unsigned			  seed	 = encounterSeed.GetInteger( );
-	if ( !seed ) {
-		idDict &world = gameLocal.world->spawnArgs;
-		if ( !world.FindKey( "encounter_seed" ) ) {
-			world.SetInt( "encounter_seed", Sys_Milliseconds( ) );
-		}
-		seed = world.GetInt( "encounter_seed" );
-	}
+	const unsigned				seed	= gameLocal.world->spawnArgs.GetInt( "encounter_seed" );
 	const bool					limited = SpecialistNearby( feet );
 	const encounterCandidate_t *pool[ sizeof( candidates ) / sizeof( candidates[ 0 ] ) ];
 	int							size  = 0;

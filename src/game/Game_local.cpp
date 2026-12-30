@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "../framework/jkx/Encounters.h"
 #include "gamesys/RetainedScope.h"
 #include "physics/PhysicsTelemetry.h"
 
@@ -1795,6 +1796,9 @@ const idDict &idGameLocal::GetPersistentPlayerInfo( int clientNum ) {
 		player->SavePersistantInfo( );
 		if ( CampaignTitle( ) != jkx::TITLE_UNSET ) {
 			persistentPlayerInfo[ clientNum ].Set( "mission_title", jkx::GameTitleName( gameTitle ) );
+			if ( world && world->spawnArgs.FindKey( "encounter_seed" ) ) {
+				jkx::CopyEncounterSettings( world->spawnArgs, persistentPlayerInfo[ clientNum ] );
+			}
 			// Give the receiving map a destination, not a second outgoing order.
 			// RestorePersistantInfo copies incoming keys into the next player's spawnArgs.
 			const char *destination = player->spawnArgs.GetString( "next_spawntarget" );

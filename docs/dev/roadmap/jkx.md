@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E5 implemented under JKX-R05. E6–E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E6 implemented under JKX-R05. E7–E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -151,8 +151,7 @@ Each available peer has weight 4 and each specialist weight 1. Within
 rifle upgrades. Added rifles use primary repeater or flechette fire.
 No rocket launchers or explosives enter the upgrade pool. Shield grants
 stop at 50 and never reduce existing armor. Type, weapon and armor rolls
-use independent channels. E6 must carry settings and the automatic seed
-beyond the current map and verify save and restart behavior.
+use independent channels.
 
 Release combat policy fixtures passed. In `tools/tests/jkx_encounter_gear.py`
 on Vulkan Pit, both the Outcast stormtrooper and Academy snowtrooper lost
@@ -161,6 +160,27 @@ attack and dropped the corresponding repeater or flechette pickup. The
 3× Outcast wave produced one officer and one ordinary trooper in addition
 to its original. Campaign-wide balance and observed frequencies remain
 for E8.
+
+### E6 campaign persistence
+
+Capture density, variety, equipment and the resolved seed once per new SP
+campaign. Keep initial settings in the session for restarts before a save.
+The world saves the active settings and passes them through persistent
+player data for same-title travel. Console edits apply to the next start.
+Automatic seeds use the system clock without drawing from gameplay RNG.
+The map, source entity, slot and draw channel distinguish rolls. Eligible
+sources activate once, so the source identifies the wave. Saved spawners
+and actors retain consumption and resolved equipment in existing state.
+
+Release Vulkan checks in Pit passed. `jkx_reinforcements.py` retained the
+1× automatic seed on restart and picked a new one on a fresh 2× start.
+`jkx_encounter_restore.py` saved between Outcast and Academy waves. The
+E-11 trooper retained 25 shield points without duplication. The pending
+snowtrooper received a repeater and 50 shield points on both branches.
+After restoring and exiting to Pit2, the new world retained 2×, original
+variety, heavy equipment and seed 10 despite changed defaults. The E5
+gear check also passed with campaign settings fixed before launch.
+E8 still covers authored encounters in both campaigns.
 
 ### Encounter qualification
 

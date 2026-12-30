@@ -9,6 +9,7 @@ Worldspawn class.  Each map has one worldspawn which handles global spawnargs.
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "../framework/jkx/Encounters.h"
 #include "Projectile.h"
 #include "awakening/MissionScripts.h"
 #include "jkx/entity/Teleporter.h"
@@ -124,6 +125,20 @@ void idWorldspawn::Spawn( void ) {
 	jkx::BeginCampaignCvars( gameLocal.CampaignTitle( ) );
 	jkx::InitBreath( spawnArgs );
 	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		// Same-title travel carries the resolved run. A normal save restores
+		// the world dictionary directly and never enters this spawn path.
+		const idDict &arrival  = gameLocal.persistentPlayerInfo[ 0 ];
+		const idDict &settings = arrival.FindKey( "encounter_seed" ) ? arrival : gameLocal.serverInfo;
+		if ( settings.FindKey( "encounter_seed" ) ) {
+			jkx::CopyEncounterSettings( settings, spawnArgs );
+		} else {
+			jkx::CaptureEncounterSettings( spawnArgs );
+		}
+		if ( jkx::LogEnabled( d_ai, 2 ) ) {
+			gameLocal.Printf( "JKX campaign encounters density=%d variety=%d equipment=%d seed=%d\n",
+							  spawnArgs.GetInt( "encounter_density" ), spawnArgs.GetInt( "encounter_variety" ),
+							  spawnArgs.GetInt( "encounter_equipment" ), spawnArgs.GetInt( "encounter_seed" ) );
+		}
 		PostEventMS( &EV_StartMapScore, 0 );
 		StartStorms( );
 	}

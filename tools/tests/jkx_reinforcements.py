@@ -12,8 +12,12 @@ def run(q4):
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     cfg.parent.mkdir(parents=True, exist_ok=True)
     commands = ["developer 1", "d_ai 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
-                "com_showFPS 1", "com_showLightCount 1", "devmap jk2/pit", "waitMsec 1000",
-                "god", "notarget", "remove tavion", "setviewpos 232 -1080 264 180", "wait 8"]
+                "com_showFPS 1", "com_showLightCount 1", "jkx_enemyEquipment 0", "jkx_enemyVariety 0",
+                "jkx_encounterSeed 0", "jkx_enemyDensity 1", "devmap jk2/pit", "waitMsec 1000",
+                "jkx_enemyDensity 2", "restartLevel", "waitMsec 1000"]
+    position = ["god", "notarget", "remove tavion", "setviewpos 232 -1080 264 180", "wait 8"]
+    commands += position
+    active = 1
     expected = []
     # Brush 69 spans x=96..336 and y=-1184..-992. The ledge probe is beyond its east end.
     for name, title, model, level, slot, accepted in [
@@ -25,7 +29,10 @@ def run(q4):
     ]:
         keys = (f'name {name} title {title} q3_source_entity 9901 reinforcement_count 1 '
                 f'reinforcement_1_origin "{slot} 192" reinforcement_1_density 2')
-        commands += [f"jkx_enemyDensity {level}", f"echo BEGIN_{name}"]
+        if level != active:
+            commands += [f"jkx_enemyDensity {level}", "devmap jk2/pit", "waitMsec 1000", *position]
+            active = level
+        commands.append(f"echo BEGIN_{name}")
         if name == "direct":
             commands += [f'spawn {model} {keys} origin "312 -1080 193"', "wait 10"]
         else:
@@ -43,9 +50,14 @@ def run(q4):
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
                          ["+set", "r_mode", "-1", "+set", "r_windowWidth", "1280", "+set", "r_windowHeight", "720",
-                          "+set", "r_screen", "1", "+exec", "configs/" + cfg.name], 180, render_api="vulkan")
+                          "+set", "r_screen", "1", "+exec", "configs/" + cfg.name], 360, render_api="vulkan")
     finally:
         cfg.unlink()
+    runs = re.findall(r"JKX campaign encounters density=(\d) variety=0 equipment=0 seed=(\d+)", log)
+    if ([level for level, seed in runs] != ["1", "1", "2"] or runs[0] != runs[1]
+            or runs[0][1] == runs[2][1] or any(seed == "0" for level, seed in runs)):
+        raise RuntimeError(f"Restart or new campaign settings diverged: {runs}")
+    print("campaign starts", runs)
     for name, actor, accepted in expected:
         section = log.partition("BEGIN_" + name)[2].partition("END_" + name)[0]
         counts = re.findall(rf"JKX encounter {name} .* spawned (\d+)", section)

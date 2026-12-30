@@ -57,7 +57,7 @@ static bool ReinforcementProfile( const jkxNPC &actor ) {
 }
 
 void SpawnReinforcements( idEntity &source, idEntity &original ) {
-	const int level = density.GetInteger( );
+	const int level = gameLocal.world ? gameLocal.world->spawnArgs.GetInt( "encounter_density", "1" ) : 1;
 	const int count = source.spawnArgs.GetInt( "reinforcement_count" );
 	if ( gameLocal.isMultiplayer || level <= 1 || count < 1 || count > 3 || !original.IsType( jkxNPC::Type ) ||
 		 TargetExcludedOnSkill( source.spawnArgs ) || source.spawnArgs.GetBool( "reinforcement_consumed" ) ) {
