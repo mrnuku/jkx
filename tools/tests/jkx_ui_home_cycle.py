@@ -12,7 +12,8 @@ from jkx_classic_runtime import PROFILE, ROOT, RUNTIME, native_run, preserve_pro
 HOMES = ("jk2sp", "jk3sp", "jk3mp", "jk2mp", "jk2sp")
 
 
-def run(q4, width, language, label, commands, home, reduced, *, height=720, interface="desktop", trace_startup=False):
+def run(q4, width, language, label, commands, home, reduced, *, height=720, interface="desktop",
+        trace_startup=False, virtual_pad=False):
     game = PROFILE / "jkx"
     config = game / "configs" / (label + ".cfg")
     config.parent.mkdir(parents=True, exist_ok=True)
@@ -28,6 +29,8 @@ def run(q4, width, language, label, commands, home, reduced, *, height=720, inte
     }
     if trace_startup:
         settings["ui_retainedTrace"] = 1
+    if virtual_pad:
+        settings.update(in_joystick=1, sv_cheats=1, developer=1)
     options = [token for key, value in settings.items() for token in ("+set", key, str(value))]
     commands.append("quit")
     with config.open("x", encoding="ascii") as stream:

@@ -21,6 +21,10 @@ static bool Sys_SDL_IsGameWindowFocused( ) {
 	return focused;
 }
 
+static bool Sys_SDL_VirtualMenuPadActive( ) {
+	return false;
+}
+
 static bool VR_HasInputFocus( ) {
 	return false;
 }

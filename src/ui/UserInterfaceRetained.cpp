@@ -33,6 +33,7 @@
 
 #if defined(USE_SDL3)
 bool Sys_SDL_IsGameWindowFocused(void);
+bool Sys_SDL_VirtualMenuPadActive( );
 int Sys_SDL_GamepadGlyphFamily(int faceLabels[4]);
 #endif
 
@@ -1433,7 +1434,7 @@ struct idUserInterfaceRetained::Impl {
 		bool focus = true;
 #if defined(USE_SDL3)
 		// a headset session's controllers drive menus the desktop window can't see
-		focus = Sys_SDL_IsGameWindowFocused() || VR_HasInputFocus();
+		focus = Sys_SDL_IsGameWindowFocused( ) || VR_HasInputFocus( ) || Sys_SDL_VirtualMenuPadActive( );
 #endif
 		const bool pause = !active || !interactive || !focus || ( console->Active() && !servesConsole );
 		if (pause && !suspended) Quarantine(!focus);

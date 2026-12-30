@@ -47,6 +47,16 @@ struct sdlVirtualController_t {
 
 static const int SDL3_MAX_VIRTUAL_CONTROLLERS = 4;
 static sdlVirtualController_t s_virtualControllers[SDL3_MAX_VIRTUAL_CONTROLLERS];
+static SDL_JoystickID		  s_virtualMenuPad = 0;
+
+// A hidden test window cannot acquire keyboard focus. Let its active
+// process-local pad drive retained menus without changing OS focus.
+bool Sys_SDL_VirtualMenuPadActive( ) {
+	return s_virtualMenuPad && s_virtualMenuPad == s_controllerRoster.Active( ) && !s_sdlAppInBackground &&
+		   s_sdlWindow && cvarSystem->GetCVarBool( "r_hiddenWindow" ) &&
+		   ( SDL_GetWindowFlags( s_sdlWindow ) & SDL_WINDOW_HIDDEN ) != 0;
+}
+
 static bool s_virtualBackgroundEvents = false;
 static idStr s_virtualBackgroundEventsBefore;
 
@@ -184,6 +194,9 @@ static void SDL3_VirtualControllerDetach(int slot) {
 	}
 	if (pad.joystick != NULL) {
 		SDL_CloseJoystick(pad.joystick);
+	}
+	if ( s_virtualMenuPad == pad.id ) {
+		s_virtualMenuPad = 0;
 	}
 	(void)SDL_DetachVirtualJoystick(pad.id);
 	common->Printf("VIRTUAL_CONTROLLER detached slot=%d id=%u\n", slot, static_cast<unsigned int>(pad.id));
@@ -372,6 +385,13 @@ static void SDL3_VirtualControllerFrame(void) {
 
 static void SDL3_VirtualController_f(const idCmdArgs &args) {
 	const char *verb = args.Argv(1);
+	if ( !idStr::Icmp( verb, "menu" ) ) {
+		if ( sdlVirtualController_t *pad = SDL3_VirtualControllerSlot( args, 2 ) ) {
+			s_virtualMenuPad = atoi( args.Argv( 3 ) ) ? pad->id : 0;
+			common->Printf( "VIRTUAL_CONTROLLER menu=%d\n", int( Sys_SDL_VirtualMenuPadActive( ) ) );
+		}
+		return;
+	}
 	if (!idStr::Icmp(verb, "attach")) {
 		SDL3_VirtualControllerAttach(args.Argc() > 2 ? args.Argv(2) : "xbox");
 		return;
@@ -433,6 +453,7 @@ static void SDL3_VirtualController_f(const idCmdArgs &args) {
 			"       virtualController choose <slot|auto>                           (the saved device choice)\n"
 			"       virtualController context <key> [command]                      (a button's context action; a command's prompt)\n"
 			"       virtualController report [slot]\n");
+		common->Printf( "       virtualController menu <slot> <0|1> (hidden retained menu input)\n" );
 		return;
 	}
 	sdlVirtualController_t *pad = SDL3_VirtualControllerSlot(args, 2);
