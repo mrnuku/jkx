@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0, IB1 and IB3–IB8 complete, IB2 in qualification, IB9–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0, IB1 and IB3–IB9 complete, IB2 in qualification, IB10–IB11 open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -50,7 +50,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB6 | IB3, IB4 | Complete. Apply skill exclusions independently of trigger flags. Preserve player, NPC, use-button, facing, inactive and one-shot conditions, delays and target fan-out. Recheck NS Starpad's hangar switch and Cairn Assembly's Kyle conversation. |
 | IB7 | IB4, IB6 | Complete. Bind surviving non-NPC spawn and use callbacks, parameters and target chains on movers, doors, breakables, props and machinery. Preserve temporary navigation entity removal. Recheck conditional receivers at IB10–IB11. |
 | IB8 | IB5, IB7 | Complete. Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
-| IB9 | IB1–IB8 | Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
+| IB9 | IB1–IB8 | Complete. Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
 | IB10 | IB9 | Re-export affected content for both titles, validate the full catalog and compare loose and packed results against IB0. Explain each remaining finding by source, owner and reproducible check. Fail on new unexplained losses. |
 | IB11 | IB10 | Load every scripted map in isolated Vulkan sessions. Exercise representative trigger chains, companion movement, cinematics, combat callbacks, interruption, save/load and cold campaign travel in both games. Record structural, compilation and live evidence separately. |
 
@@ -306,6 +306,48 @@ The final Release restage after the pivot fix also matched the linked DLL
 (SHA-256 `38B46F66E6CCD2C7EC999C1A3DE16CBB31E2A88B05E6AE7DE8831B9DCD0708F4`).
 These live checks used controlled receivers. Recheck authored sequences
 and persistence at IB11.
+
+IB9 adapter review. Campaign version 35, map bank 7 and ICARUS handler 7
+use named behavior slots for both titles, including explicit clears and
+replacement after a delay. A reserved save word preserves the prior layout.
+Old loose exports still need the crystal event and camera marker keys.
+The runtime accepts those inputs until the IB10 refresh. Fresh output uses
+ordinary scale, visibility, named path corners and gaze markers. The
+camera inventory found 322 named Outcast and 112 named Academy SP corners.
+
+Outcast now binds the danger room, crate parts, switches, scripted
+crusher damage, door teams and key cues through ordinary brush and
+callback readers. Invisible shot, navigation and aim receivers use
+the authored fields and collision masks. Keep geometry constraints where
+a rectangular shot volume or a single aim volume is required. The examiner
+still selects its model-specific collision representation. Keep the
+display overlays and hologram materials. Separate guard and ambush
+spawns still carry direct actor names and initial crouch timing. The
+Base miners need `BOTH_FORCEGRIP1` for `place_mines`. Check their clip
+banks and spawn timing before changing those profiles.
+
+The four loose Vulkan exports retained every previously represented source
+ID. Against IB8, Post retained 1,837 IDs and Base went from 1,744 to
+1,745. Base runner 1605 now resolves `gshelf2` on 1608. The former
+Post crate index test had dropped it. All 90 danger movers kept identical
+callback bodies, origins, aliases and three parameters. Post retained
+both crusher cues and damage, 22 hall tracks and all four supply doors.
+Base retained both crystal paths. The early deferred-brush diagnostic for
+Base 252 is followed by a campaign brush with health 1 and material 12.
+
+Against the existing loose install, Yavin1 retained 337 IDs and Yavin1b
+622. The four false spawned aliases on 165–168 disappeared. Five
+troopers now use the cinematic spawner per flag 32. The older declaration
+set leaves six additional profile lookups unresolved on 109–111, 170,
+200 and 201. Recheck `cin_yavin1b_stofficer`, `cin_yavin1b_vkothos`
+and `cin_yavin1b_storm_pair` against the refreshed banks at IB10.
+
+Release RBSP, Raven text, combat policy, logical validation fixtures,
+the include audit and focused clangd diagnostics passed. The staged
+and linked game DLLs matched (SHA-256
+`323DE69A41E687F52F8E74DE640A78ADB7FC5A367D0FEFEB65F4223F78908918`).
+These are conversion and structural checks. Authored playback, camera
+travel and restored callbacks belong to IB11.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
