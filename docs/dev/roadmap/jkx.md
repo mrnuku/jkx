@@ -373,8 +373,8 @@ cover map loads. Remote download interruption is a separate check.
 - The FFA Raven two-client foundations run added Outcast follow, restart,
   free camera and reconnect evidence to Academy's FFA2 checks.
 
-Run `tools/tests/jkx_ui_review.py --q4 <retail-root>` for one-minute
-FFA and Team FFA intermissions on Imperial Labs and FFA2. Both players
+Run `tools/tests/jkx_ui_review.py --q4 <retail-root>` for dedicated match results.
+Use `--mode ffa` or `--mode team` for one-minute intermissions on Imperial Labs and FFA2. Both players
 joined from Welcome. The second player used `kill` to break the tie.
 All four dedicated matches reached review with scores 0 and −1.
 Both 720p Vulkan clients showed the results automatically without a
@@ -382,6 +382,20 @@ scoreboard request. The eight captures passed checks for the title,
 two player rows and local highlight against the archived server results.
 This covers an unequal score at time limit. Sudden death and rotation
 need separate evidence.
+
+- `--mode ctf` used CTF Bespin and CTF1. The developer server moved
+  the runner to each flag. Native touches changed the enemy flag to
+  carried, awarded the 1–0 capture and opened review on both clients.
+- `--mode duel` used Duel Pit and Duel8. Both seated players had zero
+  frags when Player1 conceded. Both clients showed Player0 as winner
+  and retained the tied frag highlight. Check the narrow W/L column
+  independently of player names. Academy reported 1/0 and 0/1.
+  Outcast reported 1/- and 0/- because the score feed lacked losses.
+  Recheck `row.losses` in the MP scoreboard owner if that feed changes.
+  Outcast used warmup to seat both players. With warmup disabled on
+  a cold server, both waited as spectators until review. Reproduce
+  with `si_warmup 0` and inspect `FillLiveDuelMP` before changing the
+  Outcast empty-arena decision. Academy admitted both during live play.
 
 Run `python tools/tests/jkx_ui_arena_cycle.py --q4 <retail-root> --localized japanese`
 and repeat for Chinese and Korean. Both the Classic and extended browser
@@ -635,7 +649,7 @@ The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live checks remain for interrupted transfers and CTF and Duel intermissions.
+Live checks remain for interrupted transfers.
 Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.
