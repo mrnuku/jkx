@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import time
 
+from jkx_installed_gameplay import isolated_saves
 from jkx_setup_recipes import CLIENT, ROOT, RUNTIME, native_run, staged_catalog
 
 # Set up only the console pose. Exercise the original actors' callbacks without
@@ -38,7 +39,7 @@ void kcAngle() {
 """
 
 
-def commands(case, unit, installed=False):
+def commands(case, unit, installed=False, save=None):
     level = "kejim_base" if case == "base" else "kejim_post"
     yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_showFPS 1", "com_showLightCount 1",
                 "devmap jk2/" + level, "waitMsec 16000", "notarget", "god"]
@@ -57,14 +58,23 @@ def commands(case, unit, installed=False):
                     "waitMsec 750", "viewpos", "waitMsec 1700", "viewpos", "testMission call kcAngle",
                     "waitMsec 10000", "viewpos", "testMission q3_mover_352"]
     else:
-        for action in ([], ["trigger q3_runner_1563", "waitMsec 3500", "listThreads"],
-                       ["trigger q3_runner_557", "waitMsec 3000"], ["waitMsec 3200", "listThreads"]):
+        start = ["trigger q3_runner_1563", "waitMsec 4500" if save else "waitMsec 3500", "listThreads"]
+        if save:
+            # The first use is complete. Resume inside the second three-second
+            # wait and require the off edge before another on edge.
+            start += [f"saveGame {save}", "wait 15", f"loadGame {save}", "wait 10",
+                      "echo KC_RESTORED", "listThreads"]
+        # A restarted wait would still be sleeping at 2.2 seconds. A resumed
+        # one has about 1.5 seconds left before the first transition.
+        stop = ["trigger q3_runner_557", "waitMsec 2200", "echo KC_CHECK"] if save else [
+            "trigger q3_runner_557", "waitMsec 3000"]
+        for action in ([], start, stop, ["waitMsec 3200", "listThreads"]):
             yield from action
             yield from ["testMission q3_trigger_133", "testMission q3_fx_545"]
     yield from ["wait 10", "echo KC_FINISHED", "quit"]
 
 
-def check(case, log):
+def check(case, log, restore=False):
     if not re.search(r"(?m)^KC_FINISHED", log):
         raise RuntimeError("Callback sequence did not finish")
     if case == "jan":
@@ -82,6 +92,16 @@ def check(case, log):
         if angles[:2] != [0, 1] or len(positions) != 3 or positions[:2] != [camera, camera] or positions[2] == camera:
             raise RuntimeError(f"Radar angle or camera return failed: {angles[:2]}, {positions}")
     else:
+        if restore:
+            before, marker, after = log.partition("KC_RESTORED")
+            waiting = "jkx:q3_runner_1563:icarus_runner_1563"
+            if not marker or "Game Map Init SaveGame" not in before or waiting not in before:
+                raise RuntimeError("Missing Kejim Base live coolant thread or restored save")
+            early, checkpoint, late = after.partition("KC_CHECK")
+            pattern = r"JKX_SOURCE_USE_EMPTY runner_1563:(\d+): 'coolant'"
+            edges = re.findall(pattern, early), re.findall(pattern, late)
+            if not checkpoint or edges != (["118"], ["50"]) or early.count(waiting) != 1:
+                raise RuntimeError(f"Expected one resumed coolant thread and timed off/on edges, got {edges}")
         for offset in (118, 50):
             if f"JKX_SOURCE_USE_EMPTY runner_1563:{offset}: 'coolant'" not in log:
                 raise RuntimeError(f"Missing live target lookup at cycle offset {offset}")
@@ -97,14 +117,17 @@ def main():
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--installed", action="store_true", help="Require the profile's managed Outcast map bank")
     parser.add_argument("--case", choices=["post", "jan", "radar", "base"], default="post")
+    parser.add_argument("--restore", action="store_true", help="Reload the active Base coolant cycle")
     args = parser.parse_args()
+    if args.restore and args.case != "base":
+        parser.error("--restore requires --case base")
     profile = args.profile.resolve(strict=True)
     if not profile.is_dir() or not profile.is_relative_to((ROOT / ".tmp").resolve()):
         parser.error("--profile requires an existing isolated test directory under .tmp")
     cache = profile / "setup/content" if args.installed else ROOT / ".tmp/jkx/runtime-cache"
     if args.installed and not (cache / "jkx/maps_jk2.pk4").is_file():
         parser.error("--installed requires setup/content/jkx/maps_jk2.pk4 in the selected profile")
-    with staged_catalog() if args.installed else nullcontext():
+    with (staged_catalog() if args.installed else nullcontext()), isolated_saves(profile):
         run(args, profile, cache)
 
 
@@ -119,7 +142,8 @@ def run(args, profile, cache):
         try:
             if case != "base":
                 unit.write_text(PROBES, encoding="ascii")
-            cfg.write_text("\n".join(commands(case, f'"configs/{unit.name}"', args.installed)) + "\n", encoding="ascii")
+            save = label.replace("-", "_") if args.restore else None
+            cfg.write_text("\n".join(commands(case, f'"configs/{unit.name}"', args.installed, save)) + "\n", encoding="ascii")
             launch = ["+set", "r_vkHiddenWindowPresent", "0", "+set", "in_nograb", "1",
                       "+set", "s_noSound", "1", "+set", "logFile", "1",
                       "+set", "in_joystick", "0", "+set", "r_screen", "1",
@@ -135,7 +159,7 @@ def run(args, profile, cache):
                 paths = re.findall(rf"idFileSystem::OpenFileRead: maps/jk2/{level}\.script \(found in '([^']+)'\)", log)
                 if not paths or any(Path(path).resolve() != cache / "jkx/maps_jk2.pk4" for path in paths):
                     raise RuntimeError(f"Unexpected {level} script origin: {paths}")
-            check(case, log)
+            check(case, log, args.restore)
             print(f"{case} passed")
         finally:
             unit.unlink(missing_ok=True)
