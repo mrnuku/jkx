@@ -239,6 +239,26 @@ def scene_bindings(tool, root, title):
     assert broken["0", "spawnscript"] == "unsupported" and broken["1", "spawnscript"] == "missing"
 
 
+def runner_bindings(tool, root, title):
+    world = entity(classname="worldspawn")
+    source = world + entity(classname="target_scriptrunner", targetname="door", usescript="absent")
+    source += entity(classname="target_scriptrunner", spawnflags=128)
+    receiver = dict(classname="script_runner", name="q3_runner_1", source_targetname="door",
+                    q3_source_entity=1, scriptName_SET_USESCRIPT="absent", missing_use_script=1)
+    empty = entity(classname="script_runner", name="q3_runner_2", q3_source_entity=2, inactive=1)
+
+    def statuses(export, bsp=source):
+        return [row["status"] for row in run(tool, root, title, bsp, world + export + empty, "\n")
+                if row["field"] == "runner"]
+
+    assert statuses(entity(**receiver)) == ["external", "excluded"]
+    assert statuses("") == ["unresolved", "excluded"]
+    assert statuses(entity(**(receiver | {"missing_use_script": 0}))) == ["unresolved", "excluded"]
+    assert statuses(entity(**(receiver | {"source_targetname": "other"}))) == ["unresolved", "excluded"]
+    assert statuses(entity(**(receiver | {"scriptName_SET_USESCRIPT": "test"})),
+                    source.replace("absent", "test")) == ["unresolved", "excluded"]
+
+
 def trigger_bindings(tool, root, title):
     world = entity(classname="worldspawn")
     # PLAYER_ONLY wins over NPC_ONLY. Keep fire and MULTIPLE separate from
@@ -306,6 +326,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="map-logic-", dir=scratch) as work:
         for title in ("jk2", "jk3"):
             scene_bindings(tool, Path(work), title)
+            runner_bindings(tool, Path(work), title)
             trigger_bindings(tool, Path(work), title)
             cast_bindings(tool, Path(work), title)
             for direct in (True, False):

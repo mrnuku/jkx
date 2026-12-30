@@ -5164,6 +5164,7 @@ campaignStep_t campaignReader_t::OpenCallback( idStr &path, icarusView_t &script
 		}
 		// SP_target_scriptrunner installs the use handler even with no BSET_USE.
 		// Preserve the receiver for later SET_USESCRIPT and count/wait handling.
+		runner.missingUseScript = !path.IsEmpty( );
 		runner.count		  = int( count );
 		runner.runOnActivator = ( int( flags ) & 1 ) != 0;
 		scene.runners.entries.Append( runner );
@@ -6872,9 +6873,11 @@ static bool ReadAcademyWorldBinding( const academySceneContext_t &source, mapScr
 	// SP_target_scriptrunner reads INACTIVE and scriptrunner_run
 	// reads RUN_ON_ACTIVATOR. The editor's unused bit 4 can coexist
 	// with those flags on Academy campaign runners.
-	const int runnerMask = 1 | 128 | ( !multiplayer && entities.Equal( *type, "target_scriptrunner" ) ? 4 : 0 );
+	const bool campaignRunner = !multiplayer && entities.Equal( *type, "target_scriptrunner" );
+	const int  runnerMask	  = 1 | 128 | ( campaignRunner ? 4 : 0 );
 	if ( !RunnerText( entities, i, "usescript", callback, sizeof( callback ) ) ||
-		 ( !( arenaRunner && !arenaUse ) && !CanonicalIcarusPath( callback, runner.sourceScript ) ) ||
+		 ( !( arenaRunner && !arenaUse ) && ( !campaignRunner || *callback ) &&
+		   !CanonicalIcarusPath( callback, runner.sourceScript ) ) ||
 		 !entities.Scalar( i, "delay", runner.delay, found ) || !entities.Scalar( i, "wait", runner.wait, found ) ||
 		 !entities.Scalar( i, "count", count, found ) || flags < 0 || flags > 65535 || flags != int( flags ) ||
 		 ( !worldTarget && !runner.usableCallback && !runner.siegeTarget && ( int( flags ) & ~runnerMask ) ) ||
@@ -6892,6 +6895,20 @@ static bool ReadAcademyWorldBinding( const academySceneContext_t &source, mapScr
 	if ( arenaRunner && !arenaUse ) {
 		campaign.entries.Append( runner );
 		return true;
+	}
+	if ( campaignRunner ) {
+		// Academy warns about an empty BSET_USE but still installs the
+		// receiver. A missing file also leaves count, delay and USE live.
+		assetReference_t reference;
+		if ( !*callback || !assets.Find( runner.sourceScript, reference ) ) {
+			runner.missingUseScript = *callback != '\0';
+			if ( runner.missingUseScript ) {
+				common->Warning( "jkxQ3Convert: missing source callback '%s' on entity %d", runner.sourceScript, i );
+			}
+			runner.sourceScript[ 0 ] = '\0';
+			campaign.entries.Append( runner );
+			return true;
+		}
 	}
 	campaignRunContext_t context = { assets, work };
 	context.arenaUse			 = multiplayer;

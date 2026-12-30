@@ -200,6 +200,7 @@ struct mapScriptRunner_t {
 	bool				  worldSpawn;
 	bool				  arenaSpawn;
 	bool				  arenaRunner;
+	bool				  missingUseScript;
 	bool				  siegeOnly;
 	bool				 cinematicSkip;
 	int					  skipIndex;

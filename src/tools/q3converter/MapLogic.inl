@@ -547,10 +547,24 @@ class logicAudit_t {
 		if ( *profile && !HasLogicName( index.classes, profile ) )
 			Row( e, "def_spawn_actor", profile, owner, "", "unresolved", "profile absent from provided declarations" );
 		if ( LogicEqual( cls, "target_scriptrunner" ) ) {
-			const char *f	   = Get( id, "function" );
-			bool		linked = index.Linked( f );
-			Row( e, "runner", e.Get( "usescript" ), owner, f, linked ? "matched" : "unresolved",
-				 linked ? "linked entry" : "no verified runner entry" );
+			const char *program = e.Get( "usescript" );
+			const char *f		= Get( id, "function" );
+			const bool	linked	= index.Linked( f );
+			// A missing generated program alone cannot establish a retail
+			// omission. Require a matching receiver and an archive miss.
+			const bool idle = !*f && *owner && LogicEqual( Get( id, "classname" ), "script_runner" ) &&
+							  LogicEqual( Get( id, "source_targetname" ), e.Get( "targetname" ) ) &&
+							  LogicEqual( Get( id, "source_script_targetname" ), e.Get( "script_targetname" ) );
+			if ( idle && !*program ) {
+				Row( e, "runner", program, owner, f, "excluded", "receiver has no authored use script" );
+			} else if ( idle && LogicEqual( Get( id, "missing_use_script" ), "1" ) &&
+						LogicEqual( Get( id, "scriptName_SET_USESCRIPT" ), program ) &&
+						!index.Available( title, program ) ) {
+				Row( e, "runner", program, owner, f, "external", "receiver retained without retail program" );
+			} else {
+				Row( e, "runner", program, owner, f, linked ? "matched" : "unresolved",
+					 linked ? "linked entry" : "no verified runner entry" );
+			}
 		}
 		bool scripted = false, available = false;
 		for ( const logicSlot_t &slot : logicSlots ) {

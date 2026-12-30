@@ -5895,8 +5895,12 @@ static bool WriteRelayOrScriptRunner( mapWriter_t &out, const mapSettings_t &set
 			out.Text( runner.activeState ? "\"\n\"set_active\" \"1" : "\"\n\"set_active\" \"0" );
 		}
 	}
-	const bool emptyUse =
-		( settings.jk2Campaign || ( runner.arenaRunner && runner.arenaSpawn ) ) && !runner.sourceScript[ 0 ];
+	const bool emptyUse = ( settings.jk2Campaign || ( settings.academyScene && !settings.multiplayerArena ) ||
+							( runner.arenaRunner && runner.arenaSpawn ) ) &&
+						  !runner.sourceScript[ 0 ];
+	if ( runner.missingUseScript ) {
+		out.Text( "\"\n\"missing_use_script\" \"1" );
+	}
 	if ( ( !relay && !emptyUse ) || runner.relayCallback ) {
 		out.Text( settings.academyScene ? "\"\n\"function\" \"jk3::icarus_runner_"
 										: "\"\n\"function\" \"icarus_runner_" );
@@ -5933,7 +5937,7 @@ static bool WriteRelayOrScriptRunner( mapWriter_t &out, const mapSettings_t &set
 		return false;
 	}
 	if ( ( settings.academyScene || settings.jk2Campaign ) && !settings.multiplayerArena && settings.entities &&
-		 !runner.worldSpawn && !runner.cinematicSkip && runner.sourceScript[ 0 ] &&
+		 !runner.worldSpawn && !runner.cinematicSkip && ( runner.sourceScript[ 0 ] || !relay ) &&
 		 !WriteScriptParms( out, *settings.entities, runner.sourceEntity, runner.numericParmCount + 1 ) ) {
 		return false;
 	}
