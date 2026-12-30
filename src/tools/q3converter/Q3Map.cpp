@@ -803,9 +803,18 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 		out.Text( "\"\n" );
 	}
 	if ( trigger.triggerCallback ) {
-		out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"call\" \"icarus_runner_" );
+		// BSET_USE belongs to the volume. A later SET_USESCRIPT can
+		// replace or clear the same function before the next activation.
+		out.Text( settings.academyScene ? "\"function\" \"jk3::icarus_runner_" : "\"function\" \"icarus_runner_" );
 		out.Integer( trigger.sourceEntity );
 		out.Text( "\"\n" );
+	}
+	// G_SpawnGEntityFromSpawnVars applies the skill mask before SP_trigger_*.
+	// Preserve the full flags for touch, including MULTIPLE at bit 11.
+	if ( !settings.multiplayerArena && ( settings.jk2Campaign || settings.academyScene ) &&
+		 ( !out.SkillExclusions( trigger.excludedSkills ) ||
+		   ( settings.entities && !WriteScriptParms( out, *settings.entities, trigger.sourceEntity, 1 ) ) ) ) {
+		return false;
 	}
 	return WriteArenaScriptFields( out, settings, trigger ) &&
 		   WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) && out.Text( "}\n" );

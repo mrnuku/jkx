@@ -3107,7 +3107,7 @@ static void TestBaseCoolantHurt( ) {
 		   "Flagless Base trigger must accept players and NPCs and retain one-shot dispatch" );
 
 	const char ambientText[] = "{ classname worldspawn } { classname trigger_once team TEAM_ENEMY soundSet forest "
-							   "radius 96 angles \"0 45 0\" }";
+							   "radius 96 angles \"0 45 0\" parm16 \"gate open\" }";
 	idList<unsigned char> ambientBytes	= EntityFixture( ambientText, sizeof( ambientText ) );
 	bspView_t			  ambientBsp;
 	entityView_t		  ambientEntities;
@@ -3117,13 +3117,24 @@ static void TestBaseCoolantHurt( ) {
 	settings.entities				  = &ambientEntities;
 	actorTrigger.sourceEntity		  = 1;
 	actorTrigger.relayTarget[ 0 ]	  = '\0';
+	actorTrigger.triggerCallback	  = true;
+	actorTrigger.triggerFlags		  = 1537;
+	actorTrigger.excludedSkills		  = 6;
+	actorTrigger.triggerAnyActor	  = false;
+	mapSettings_t outcastTrigger	  = settings;
+	outcastTrigger.jk2Campaign		  = true;
 	testFile_t ambientOutput;
-	Check( WriteMap( bsp, 0, ambientOutput, settings, report ), "ambient trigger map export" );
+	Check( WriteMap( bsp, 0, ambientOutput, outcastTrigger, report ), "ambient trigger map export" );
 	ambientOutput.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) ), "\"source_soundset\" \"forest\"" ) !=
 			   NULL,
 		   "trigger lost global ambient switch" );
 	const char *hiding = reinterpret_cast<const char *>( ambientOutput.bytes.Ptr( ) );
+	Check( strstr( hiding, "\"source_spawnflags\" \"1537\"" ) && !strstr( hiding, "\"not_easy\"" ) &&
+			   strstr( hiding, "\"not_medium\" \"1\"" ) && strstr( hiding, "\"not_hard\" \"1\"" ) &&
+			   strstr( hiding, "\"function\" \"icarus_runner_1\"" ) &&
+			   strstr( hiding, "\"source_parm16\" \"gate open\"" ),
+		   "Outcast trigger lost skill exclusions or script ownership" );
 	Check( strstr( hiding, "\"hide_radius\" \"96\"" ) && strstr( hiding, "\"hide_angles\" \"0 45 0\"" ),
 		   "campaign trigger lost directional concealment" );
 	Check( !strstr( hiding, "\"trigger_team\"" ), "Outcast accepted an Academy enum team alias" );
@@ -3131,14 +3142,24 @@ static void TestBaseCoolantHurt( ) {
 	academyTrigger.jk2Campaign	 = false;
 	academyTrigger.academyScene	 = true;
 	actorTrigger.triggerFacing	 = true;
+	actorTrigger.triggerFlags	 = 259;
+	actorTrigger.excludedSkills	 = 1;
 	testFile_t teamOutput;
 	Check( WriteMap( bsp, 0, teamOutput, academyTrigger, report ), "Academy campaign trigger export" );
 	teamOutput.bytes.Append( 0 );
+	const char *academyGate = reinterpret_cast<const char *>( teamOutput.bytes.Ptr( ) );
+	Check( strstr( academyGate, "\"source_spawnflags\" \"259\"" ) && strstr( academyGate, "\"not_easy\" \"1\"" ) &&
+			   !strstr( academyGate, "\"not_medium\"" ) && !strstr( academyGate, "\"not_hard\"" ) &&
+			   strstr( academyGate, "\"function\" \"jk3::icarus_runner_1\"" ) &&
+			   strstr( academyGate, "\"source_parm16\" \"gate open\"" ),
+		   "Academy trigger lost skill exclusions or script ownership" );
 	Check( strstr( reinterpret_cast<const char *>( teamOutput.bytes.Ptr( ) ), "\"trigger_team\" \"2\"" ),
 		   "Academy campaign trigger lost the enemy team restriction" );
 	Check( strstr( reinterpret_cast<const char *>( teamOutput.bytes.Ptr( ) ), "\"trigger_angles\" \"0 45 0\"" ),
 		   "Academy campaign trigger lost the authored facing angles" );
 	actorTrigger.triggerFacing		  = false;
+	actorTrigger.triggerAnyActor	  = true;
+	actorTrigger.excludedSkills		  = 0;
 	const char arenaText[]			  = "{ classname worldspawn } { classname trigger_once parm16 \"gate open\" "
 										"teamuser 1 alliedTeam 2 team 1 siegetrig 1 idealclass defender teambalance 1 } "
 										"{ classname target_scriptrunner parm1 +3 } "

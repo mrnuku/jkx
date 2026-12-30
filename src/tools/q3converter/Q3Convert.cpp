@@ -5074,73 +5074,83 @@ campaignStep_t campaignReader_t::ReadObstacles( const campaignEntity_t &input ) 
 	return STEP_NEXT;
 }
 
+// Touch_Multi tests FACING, USE_BUTTON and FIRE_BUTTON independently of
+// the player/NPC filter. PLAYERONLY takes precedence when both bits are set.
+static bool ReadBrushTriggerFields( const entityView_t &entities, mapScriptRunner_t &runner, int modelIndex, int flags,
+									bool once, bool multiplayer ) {
+	const int i = runner.sourceEntity;
+	bool	  found;
+	runner.triggerModel	   = modelIndex;
+	runner.triggerFlags	   = flags;
+	runner.triggerAnyActor = !( flags & ( 1 | 16 ) );
+	runner.triggerNPCOnly  = !( flags & 1 ) && ( flags & 16 );
+	runner.triggerFacing   = ( flags & 2 ) != 0;
+	runner.triggerUse	   = ( flags & 4 ) != 0;
+	runner.inactive		   = ( flags & 128 ) != 0;
+	if ( !entities.Scalar( i, "angle", runner.triggerYaw, found ) ||
+		 !entities.Scalar( i, "random", runner.triggerRandom, found ) ||
+		 !RunnerText( entities, i, "NPC_targetname", runner.triggerNPCName, sizeof( runner.triggerNPCName ) ) ||
+		 !RunnerText( entities, i, "target2", runner.triggerExitTarget, sizeof( runner.triggerExitTarget ) ) ||
+		 ( runner.triggerExitTarget[ 0 ] && !entities.Scalar( i, "speed", runner.triggerExitDelay, found ) ) ||
+		 !entities.Scalar( i, "wait", runner.wait, found ) || !entities.Scalar( i, "delay", runner.delay, found ) ||
+		 runner.delay < 0 || runner.delay > 2147483 ) {
+		return false;
+	}
+	// SP parses delay as F_INT. Arena triggers use G_SpawnInt.
+	runner.delay = float( int( runner.delay ) );
+	if ( once ) {
+		runner.wait = -1;
+	}
+	if ( !multiplayer ) {
+		runner.excludedSkills = ( flags >> 8 ) & 7;
+	}
+	return true;
+}
+
+static bool CampaignTriggerEffects( const entityView_t &entities, mapScriptRunner_t &runner,
+									campaignSoundContext_t &sounds, bool &hasEffect ) {
+	const int i		 = runner.sourceEntity;
+	float	  radius = 0;
+	bool	  found;
+	char	  noise[ 512 ];
+	if ( !entities.Scalar( i, "radius", radius, found ) ||
+		 !RunnerText( entities, i, "noise", noise, sizeof( noise ) ) ||
+		 ( noise[ 0 ] && !CollectCampaignSound( noise, 0, ICARUS_SOUND_ATTENUATED, runner.triggerSound, &sounds ) ) ) {
+		return false;
+	}
+	hasEffect = radius || noise[ 0 ] || runner.relayTarget[ 0 ] || runner.triggerExitTarget[ 0 ] ||
+				entities.Find( i, "usescript" ) || HasAmbientSet( entities, i );
+	return true;
+}
+
 campaignStep_t campaignReader_t::ReadTrigger( ) {
 	if ( !trigger ) {
 		return STEP_NEXT;
 	}
-	bool	   found;
-	const int  playerOnly	 = 1;
-	const int  facing		 = 2;
-	const int  useButton	 = 4;
-	const int  npcOnly		 = 16;
-	const int  inactive		 = 128;
-	const int  triggerFlags	 = int( flags );
-	const bool playerTouch	 = ( triggerFlags & playerOnly ) != 0;
-	const bool npcTouch		 = !playerTouch && ( triggerFlags & npcOnly ) != 0;
-	const bool anyActorTouch = !playerTouch && !npcTouch;
 	char	   modelName[ 32 ];
-	char	   noise[ 512 ];
-	float	   hideRadius = 0;
-	if ( !scene.entities.Scalar( index, "radius", hideRadius, found ) ||
-		 !RunnerText( scene.entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
-		 ( triggerFlags & ~( playerOnly | facing | useButton | npcOnly | inactive | 2048 ) ) != 0 ||
-		 ( !playerTouch && ( triggerFlags & ( facing | useButton ) ) != 0 ) ||
-		 !RunnerText( scene.entities, index, "NPC_targetname", runner.triggerNPCName,
-					  sizeof( runner.triggerNPCName ) ) ||
-		 !RunnerText( scene.entities, index, "target2", runner.triggerExitTarget,
-					  sizeof( runner.triggerExitTarget ) ) ||
-		 ( runner.triggerExitTarget[ 0 ] != '\0' &&
-		   ( triggerOnce || runner.wait < 0 ||
-			 !scene.entities.Scalar( index, "speed", runner.triggerExitDelay, found ) || runner.triggerExitDelay < 0 ||
-			 runner.triggerExitDelay > 600 ) ) ||
-		 !RunnerText( scene.entities, index, "noise", noise, sizeof( noise ) ) || runner.origin[ 0 ] != 0 ||
-		 runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ||
-		 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-		 ( !hideRadius && runner.relayTarget[ 0 ] == '\0' && callback[ 0 ] == '\0' && noise[ 0 ] == '\0' &&
-		   !HasAmbientSet( scene.entities, index ) ) ||
-		 !scene.entities.Scalar( index, "random", runner.triggerRandom, found ) || runner.triggerRandom < 0 ||
-		 ( runner.triggerRandom > 0 && runner.triggerRandom >= runner.wait ) ||
-		 !scene.entities.Scalar( index, "angle", runner.triggerYaw, found ) ) {
-		common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (unsupported source fields)", index );
-		return STEP_DONE;
-	}
-	char	  *end;
-	const long modelIndex = strtol( modelName + 1, &end, 10 );
+	int		   modelIndex;
 	bspModel_t model;
-	if ( modelIndex <= 0 || modelIndex >= scene.bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
-		 !scene.bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 ) {
+	if ( !RunnerText( scene.entities, index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+		 !ModelIndex( modelName + 1, scene.bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex <= 0 ||
+		 !scene.bsp.ReadModel( modelIndex, model ) || model.brushCount <= 0 ) {
 		common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (invalid brush model)", index );
 		return STEP_DONE;
 	}
 	campaignSoundContext_t sounds = { scene.assets, scene.sceneStem, scene.runners.sounds };
-	if ( noise[ 0 ] != '\0' &&
-		 !CollectCampaignSound( noise, 0, ICARUS_SOUND_ATTENUATED, runner.triggerSound, &sounds ) ) {
-		common->Warning( "jkxQ3Convert: deferred brush trigger entity %d (unresolved sound)", index );
+	bool				   hasEffect;
+	if ( !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+		 !ReadBrushTriggerFields( scene.entities, runner, modelIndex, int( flags ), triggerOnce, false ) ||
+		 !CampaignTriggerEffects( scene.entities, runner, sounds, hasEffect ) ) {
+		common->Warning( "jkxQ3Convert: invalid brush trigger entity %d", index );
+		return STEP_ERROR;
+	}
+	if ( !hasEffect ) {
 		return STEP_DONE;
 	}
-	runner.triggerModel		   = int( modelIndex );
-	runner.triggerFlags		   = triggerFlags;
-	runner.triggerFacing	   = ( triggerFlags & facing ) != 0;
-	runner.triggerUse		   = ( triggerFlags & useButton ) != 0;
 	runner.aimUseReplacesTouch = scene.firstWalkwayPost && runner.triggerUse &&
 								 strcmp( runner.targetName, "code_panels" ) == 0 &&
 								 IsConsoleDigit( runner.relayTarget );
-	runner.triggerNPCOnly	   = npcTouch;
-	runner.triggerAnyActor	   = anyActorTouch;
 	runner.triggerCallback	   = callback[ 0 ] != '\0';
-	if ( triggerOnce || runner.wait < 0 ) {
-		runner.wait = -1;
-	}
 	if ( !runner.triggerCallback ) {
 		scene.runners.entries.Append( runner );
 		++scene.triggerCount;
@@ -7111,62 +7121,43 @@ static bool ReadAcademyTrigger( const academySceneContext_t &source, mapScriptRu
 	uint64_t		   &work		= source.work;
 	const bool			multiplayer = source.multiplayer;
 	const int			i			= runner.sourceEntity;
-	bool				found;
-	handled			 = true;
-	float hideRadius = 0;
-	if ( !multiplayer && !entities.Scalar( i, "radius", hideRadius, found ) ) {
-		return false;
-	}
+	handled							= true;
 	if ( flags < 0 || flags > 65535 || flags != int( flags ) ||
-		 ( int( flags ) & ~( 1 | 2 | 4 | ( multiplayer ? 8 : 32 ) | 16 | 128 | 2048 ) ) ) {
-		if ( arenaUse || arenaSpawn ) {
+		 ( multiplayer && ( int( flags ) & ~( 1 | 2 | 4 | 8 | 16 | 128 | 2048 ) ) ) ) {
+		if ( !multiplayer || arenaUse || arenaSpawn ) {
 			common->Warning( "jkxQ3Convert: unsupported scripted trigger %d flags %g", i, flags );
 			return false;
 		}
 		return true;
 	}
-	int siegeItem = 0;
-	int balance	  = 0;
 	if ( multiplayer ) {
+		int siegeItem = 0;
+		int balance	  = 0;
 		int useTime;
 		if ( !ArenaBrushInt( entities, i, "siegetrig", siegeItem ) ||
 			 ( entities.Equal( *type, "trigger_multiple" ) && !ArenaBrushInt( entities, i, "teambalance", balance ) ) ||
 			 !ArenaBrushInt( entities, i, "usetime", useTime ) ) {
 			return false;
 		}
+		if ( !siegeItem && !balance && !entities.Find( i, "usescript" ) && !arenaSpawn && !runner.relayTarget[ 0 ] &&
+			 !HasAmbientSet( entities, i ) && !HasShaderRemap( entities, i ) ) {
+			return true;
+		}
 	}
-	if ( !siegeItem && !balance && !hideRadius && !entities.Find( i, "usescript" ) && !arenaSpawn &&
-		 !runner.relayTarget[ 0 ] && !HasAmbientSet( entities, i ) &&
-		 !( multiplayer && HasShaderRemap( entities, i ) ) ) {
-		return true;
-	}
-	runner.triggerModel	   = modelIndex;
-	runner.triggerFlags	   = int( flags );
-	runner.triggerAnyActor = !( runner.triggerFlags & ( 1 | 16 ) );
-	runner.triggerNPCOnly  = !( runner.triggerFlags & 1 ) && ( runner.triggerFlags & 16 );
-	runner.triggerFacing   = ( runner.triggerFlags & 2 ) != 0;
-	runner.triggerUse	   = ( runner.triggerFlags & 4 ) != 0;
-	runner.inactive		   = ( runner.triggerFlags & 128 ) != 0;
-	if ( !entities.Scalar( i, "angle", runner.triggerYaw, found ) ||
-		 !entities.Scalar( i, "random", runner.triggerRandom, found ) ||
-		 !RunnerText( entities, i, "NPC_targetname", runner.triggerNPCName, sizeof( runner.triggerNPCName ) ) ||
-		 !RunnerText( entities, i, "target2", runner.triggerExitTarget, sizeof( runner.triggerExitTarget ) ) ||
-		 ( runner.triggerExitTarget[ 0 ] && !entities.Scalar( i, "speed", runner.triggerExitDelay, found ) ) ) {
+	if ( !ReadBrushTriggerFields( entities, runner, modelIndex, int( flags ), entities.Equal( *type, "trigger_once" ),
+								  multiplayer ) ) {
 		return false;
 	}
-	if ( !entities.Scalar( i, "wait", runner.wait, found ) || !entities.Scalar( i, "delay", runner.delay, found ) ) {
-		return false;
-	}
-	if ( entities.Equal( *type, "trigger_once" ) ) {
-		runner.wait = -1;
-	}
-	if ( multiplayer ) {
-		// Both trigger spawners use G_SpawnInt for delay before
-		// converting seconds to milliseconds. Runners use float.
-		if ( runner.delay < 0 || runner.delay > 2147483 ) {
+	if ( !multiplayer ) {
+		campaignSoundContext_t sounds = { assets, scene, campaign.sounds };
+		bool				   hasEffect;
+		if ( !CampaignTriggerEffects( entities, runner, sounds, hasEffect ) ) {
+			common->Warning( "jkxQ3Convert: invalid Academy brush trigger entity %d", i );
 			return false;
 		}
-		runner.delay = float( int( runner.delay ) );
+		if ( !hasEffect ) {
+			return true;
+		}
 	}
 	if ( entities.Find( i, "usescript" ) ) {
 		char				 callback[ 512 ];
