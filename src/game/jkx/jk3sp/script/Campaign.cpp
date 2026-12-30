@@ -1273,7 +1273,10 @@ static void FailureActionJK3( idPlayer &player, int move, bool accept ) {
 		jkx::MenuFocusSoundSP( player, true );
 		return;
 	}
-	if ( !accept ) {
+	// Keyboard confirmation and a pointer click must agree on the visible row.
+	if ( !accept || ( state.GetBool( "selection_pointer" ) &&
+					  jkx::FailureHitJK3( state.GetInt( "selection_x" ), state.GetInt( "selection_y" ),
+										  state.GetBool( "missionFailedSelect" ) ) != choice ) ) {
 		return;
 	}
 	switch ( choice ) {
@@ -1326,13 +1329,10 @@ static void FailureInputJK3( idPlayer &player, const usercmd_t &cmd ) {
 	const bool pressed = state.GetBool( "selection_pressed", "1" );
 	state.SetBool( "selection_pressed", move || accept );
 	if ( MovePointer( state, cmd, move ) ) {
-		const int x = state.GetInt( "selection_x" );
-		const int y = state.GetInt( "selection_y" );
-		if ( x < 170 || x >= 470 || y < jkx::FailureRowYJK3( 0 ) ||
-			 y >= jkx::FailureRowYJK3( jkx::FailureRowsJK3( select ) ) ) {
+		const int row = jkx::FailureHitJK3( state.GetInt( "selection_x" ), state.GetInt( "selection_y" ), select );
+		if ( row < 0 ) {
 			return;
 		}
-		const int row = ( y - jkx::FailureRowYJK3( 0 ) ) / 20;
 		if ( row != state.GetInt( "missionFailedChoice" ) ) {
 			state.SetInt( "missionFailedChoice", row );
 			jkx::MenuFocusSoundSP( player, true );

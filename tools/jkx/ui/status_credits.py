@@ -31,4 +31,11 @@ def roll(doc):
 
 def document():
     doc = HudDocument("jkx.status_credits")
-    return doc.build(roll(doc))
+    # The scroll and card rows are laid out for the retail 640x480 view.
+    # Keep the two columns together, even across ultrawide displays.
+    box = {**ui.absolute(ui.length(50, "%"), ui.length(50, "%"), u(640), u(480)),
+           "margin-left": ui.length(-u(320)), "margin-top": ui.length(-u(240)),
+           "overflow": ui.keyword("hidden")}
+    canvas = ui.group("credits-canvas", box, [roll(doc)])
+    return doc.build(ui.group("credits-root", ui.FULL, [canvas]),
+                     {"canvas": {"height": u(480), "minWidth": u(640)}})

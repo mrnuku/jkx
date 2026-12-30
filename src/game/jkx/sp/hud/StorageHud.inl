@@ -30,8 +30,9 @@ static void DrawStorage( const jkx::controls_t &controls, int time, controlLabel
 	if ( state.confirm && state.Selected( ) ) {
 		const int x = academy ? 320 : 375;
 		const int y = academy ? 384 : 380;
-		labels( "confirmTitle", common->GetLocalizedString( page.GetString( prefix + "5_text" ) ), x, 210, 300,
-				colorWhite, 3, 1, 1, 210, 240, false );
+		const char *prompt = focus == 6 ? "#str_200252" : page.GetString( prefix + "5_text" );
+		labels( "confirmTitle", common->GetLocalizedString( prompt ), x, 210, 300, colorWhite, 3, 1, 1, 210, 240,
+				false );
 		labels( "confirmSlot", state.slots[ state.selection ].label, x, 248, 300, idle, 2, .8f, 1, 248, 272, false );
 		for ( int i = 0; i < 2; ++i ) {
 			const int left = academy ? ( i ? 434 : 78 ) : ( i ? 375 : 245 );
@@ -40,8 +41,9 @@ static void DrawStorage( const jkx::controls_t &controls, int time, controlLabel
 					int( state.yes ) == i ? active : idle, 3, 1, 1, y, y + 24, false );
 		}
 	}
-	for ( int i = 0; i < page.GetInt( prefix + "_count" ); ++i ) {
-		const idStr slot = va( "%s%d", state.Prefix( ), i );
+	for ( int i = 0; i < Max( 7, page.GetInt( prefix + "_count" ) ); ++i ) {
+		const bool	overwrite = i == 6 && state.page == 1;
+		const idStr slot	  = va( "%s%d", overwrite ? "load" : state.Prefix( ), i );
 		if ( ( state.confirm && i ) || !page.FindKey( slot + "_rect" ) ) {
 			continue;
 		}
@@ -81,7 +83,7 @@ static void DrawStorage( const jkx::controls_t &controls, int time, controlLabel
 			}
 			continue;
 		}
-		const char *label = common->GetLocalizedString( page.GetString( slot + "_text" ) );
+		const char *label = common->GetLocalizedString( overwrite ? "#str_200252" : page.GetString( slot + "_text" ) );
 		if ( i == 1 ) {
 			// Both SP versions pass the pixel width to Item_TextField_Paint.
 			PaintEditField( labels, state.description, state.caret, state.editing && focus == i, state.overstrike, 0, 0,

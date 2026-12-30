@@ -11,7 +11,10 @@ static void PaintEditField( Paint &draw, const char *value, int cursorPos, bool 
 	const arenaFont_t *font		= ArenaTypefaceMP( face, material );
 	const float		   point	= font ? float( font->point ) : 18.f;
 	scale						= Min( scale, ( bottom - y ) / ( point * TextScaleMP( 1 ) ) );
-	const controlTypeface_t type( true );
+	controlTypeface_t type( true );
+	if ( !gameLocal.isMultiplayer ) {
+		type.FitCanvas( );
+	}
 	const float				pixels		 = type.Pixels( TextScaleMP( scale * point ) );
 	const float				labelAdvance = type.Advance( label );
 	const float				labelWidth	 = labelAdvance > 0 ? ( idMath::Ceil( labelAdvance * pixels ) + 2 ) / type.px

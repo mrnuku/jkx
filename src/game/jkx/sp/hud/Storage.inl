@@ -176,6 +176,7 @@ static void StorageAction( const char *action ) {
 		return;
 	}
 	idCmdArgs request;
+	const bool overwrite = MenuEqual( action, "overwrite" );
 	request.AppendArg( "classicSlots" );
 	request.AppendArg( action );
 	if ( MenuEqual( action, "save" ) ) {
@@ -191,9 +192,12 @@ static void StorageAction( const char *action ) {
 		}
 		request.AppendArg( slot.name );
 		request.AppendArg( slot.stamp );
+		if ( overwrite ) {
+			request.AppendArg( state.description.IsEmpty( ) ? slot.label : state.description );
+		}
 	}
 	// SaveGame draws the player view synchronously for its thumbnail.
-	controls.storage.capturing = MenuEqual( action, "save" );
+	controls.storage.capturing = overwrite || MenuEqual( action, "save" );
 	cmdSystem->BufferCommandArgs( CMD_EXEC_NOW, request );
 	controls.storage.capturing = false;
 }
@@ -271,7 +275,7 @@ static void StorageConfirm( const char *op ) {
 	if ( click || MenuEqual( op, "enter" ) ) {
 		state.confirm = false;
 		if ( state.yes ) {
-			StorageAction( "delete" );
+			StorageAction( controls.row == StorageFirst + 6 ? "overwrite" : "delete" );
 		}
 	}
 }
@@ -308,6 +312,20 @@ static bool StorageInput( const char *op ) {
 		StorageConfirm( op );
 		return true;
 	}
+	// Wheel, up/down and paging retain the retail viewport-only behavior.
+	// Left/right on the list select a save without requiring a mouse.
+	if ( controls.row == StorageFirst + 2 && state.slots.Num( ) && !state.editing &&
+		 ( MenuEqual( op, "previous" ) || MenuEqual( op, "next" ) ) ) {
+		const int direction = MenuEqual( op, "previous" ) ? -1 : 1;
+		const int index = state.Selected( ) ? idMath::ClampInt( 0, state.slots.Num( ) - 1, state.selection + direction )
+											: state.first;
+		if ( index != state.selection ) {
+			SelectStorage( index );
+			state.first = idMath::ClampInt( Max( 0, index - StorageRows( controls.academy ) + 1 ), index, state.first );
+			state.lastRow = -1;
+		}
+		return true;
+	}
 	if ( controls.row == StorageFirst + 2 && !state.editing &&
 		 StorageScroll( op, controls.academy, state.slots.Num( ), state.first ) ) {
 		return true;
@@ -334,7 +352,7 @@ static bool StorageInput( const char *op ) {
 			if ( !state.Enabled( i, controls.academy ) ) {
 				continue;
 			}
-			const idVec4 rect = controls.page->GetVec4( va( "%s%d_rect", state.Prefix( ), i ) );
+			const idVec4 rect = controls.page->GetVec4( va( "%s%d_rect", i == 6 ? "load" : state.Prefix( ), i ) );
 			if ( MenuRect( controls.x, controls.y, rect.x, rect.y, rect.z, rect.w ) ) {
 				controls.row = StorageFirst + i;
 				if ( click && i == 2 ) {
@@ -365,12 +383,19 @@ static bool StorageInput( const char *op ) {
 		state.page = 0;
 		return false;
 	}
-	SetupCue( va( "%s%d_sound", state.Prefix( ), controls.row - StorageFirst ) );
+	const int row = controls.row - StorageFirst;
+	if ( !state.Enabled( row, controls.academy ) ) {
+		return true;
+	}
+	SetupCue( va( "%s%d_sound", row == 6 ? "load" : state.Prefix( ), row ) );
 	switch ( controls.row - StorageFirst ) {
 		case 1:
 			StorageEditing( true );
 			break;
 		case 2:
+			if ( !state.Selected( ) && state.slots.Num( ) ) {
+				SelectStorage( state.first );
+			}
 			if ( state.Selected( ) ) {
 				controls.row = StorageFirst + 4;
 			}
@@ -378,12 +403,20 @@ static bool StorageInput( const char *op ) {
 		case 4:
 			StorageAction( state.page == 1 ? "save" : "load" );
 			break;
+		case 6:
+			if ( state.page == 2 ) {
+				StorageAction( "resume" );
+				break;
+			}
+			// A separate command keeps ordinary Save on Raven's fresh-slot path.
+			[[fallthrough]];
 		case 5:
+			state.lastRow = -1;
 			state.confirm = true;
 			state.yes	  = false;
-			break;
-		case 6:
-			StorageAction( "resume" );
+			if ( LogEnabled( d_world, 2 ) ) {
+				common->Printf( "Classic storage: confirm %s\n", row == 6 ? "overwrite" : "delete" );
+			}
 			break;
 		case 8:
 			controls.row = state.page - 1;

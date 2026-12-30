@@ -8,7 +8,9 @@ static_assert( jkx::InitialControlTab( false ) == 2 && jkx::InitialControlTab( t
 static_assert( jkx::StorageEnabled( 4, true, true, false, false ) &&
 			   !jkx::StorageEnabled( 4, true, false, false, true ) );
 static_assert( jkx::StorageEnabled( 6, false, false, false, true ) &&
-			   !jkx::StorageEnabled( 6, true, true, true, true ) );
+			   !jkx::StorageEnabled( 6, true, false, true, false ) );
+static_assert( jkx::StorageEnabled( 6, false, true, true, false ) && jkx::StorageEnabled( 6, true, true, true, true ) &&
+			   !jkx::StorageEnabled( 6, true, true, false, true ) );
 static_assert( !jkx::StorageEnabled( 5, false, true, false, false ) &&
 			   jkx::StorageEnabled( 5, true, false, true, false ) );
 static_assert( !jkx::StorageEnabled( 1, false, false, true, true ) &&

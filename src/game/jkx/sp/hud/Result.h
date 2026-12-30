@@ -30,6 +30,14 @@ constexpr int FailureRowYJK3( int index ) {
 	return 380 + 20 * index;
 }
 
+// missionfailed.menu only exposes the fourth row during a selectable tier.
+// The explanatory caption below the choices is never an action.
+constexpr int FailureHitJK3( int x, int y, bool selection ) {
+	return x >= 170 && x < 470 && y >= FailureRowYJK3( 0 ) && y < FailureRowYJK3( FailureRowsJK3( selection ) )
+			   ? ( y - FailureRowYJK3( 0 ) ) / ( FailureRowYJK3( 1 ) - FailureRowYJK3( 0 ) )
+			   : -1;
+}
+
 constexpr float MissionAccuracyJK2( int shots, int hits ) {
 	return shots > 0 ? 100.f * hits / shots : 0.f;
 }

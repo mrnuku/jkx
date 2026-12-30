@@ -120,7 +120,8 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 	const int	vertical   = !idStr::Icmp( key, "up" ) ? 1 : !idStr::Icmp( key, "down" ) ? -1 : 0;
 	const int	horizontal = !idStr::Icmp( key, "right" ) ? 1 : !idStr::Icmp( key, "left" ) ? -1 : 0;
 	if ( OwnsFailure( *player ) && !player->spawnArgs.GetBool( "missionFailedRetry" ) ) {
-		if ( player->spawnArgs.GetBool( "missionFailedOpen" ) && !gameLocal.inCinematic && !gameLocal.GetCamera( ) ) {
+		if ( player->spawnArgs.GetBool( "missionFailedOpen" ) && !gameLocal.inCinematic && !gameLocal.GetCamera( ) &&
+			 !gameLocal.IsPresentationMenuPaused( ) ) {
 			FailureActionJK3( *player,
 							  tab || !idStr::Icmp( key, "wheeldown" ) ? 1
 							  : !idStr::Icmp( key, "wheelup" )		  ? -1

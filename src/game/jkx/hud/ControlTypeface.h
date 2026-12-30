@@ -21,6 +21,11 @@ struct controlTypeface_t {
 		}
 	}
 
+	// A fitted 640x480 canvas has the same physical scale along both axes.
+	void FitCanvas( ) {
+		px = py = Min( px, py );
+	}
+
 	// Retained glyph advances scale linearly. Measure at one cache size
 	// rather than allocating another atlas for every trial point size.
 	float Advance( const char *text ) const {

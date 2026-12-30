@@ -48,6 +48,14 @@ void ReleaseMenuArt( ) {
 	}
 }
 
+// Item rectangles and mouse coordinates stay in the authored 640x480
+// space. Fit both to the same centered region of the full-screen HUD.
+static idVec2 MenuCanvasScale( ) {
+	const float ratio =
+		( 640.f * Max( 1, renderSystem->GetScreenHeight( ) ) ) / ( 480.f * Max( 1, renderSystem->GetScreenWidth( ) ) );
+	return idVec2( Min( 1.f, ratio ), Min( 1.f, 1.f / ratio ) );
+}
+
 void DrawMenuCursor( bool academy, bool multiplayer, float x, float y, bool centered ) {
 	if ( !menuPointer ) {
 		menuPointer = uiManager->FindGui( "guis/hud/classic_cursor.rui", true, true );
@@ -57,18 +65,11 @@ void DrawMenuCursor( bool academy, bool multiplayer, float x, float y, bool cent
 	}
 	const int	now	 = multiplayer ? gameLocal.realClientTime : Sys_Milliseconds( );
 	const float size = CursorExtent( academy, multiplayer );
-	float		sx	 = 1.f;
-	float		sy	 = 1.f;
-	if ( centered ) {
-		const float ratio = ( 640.f * Max( 1, renderSystem->GetScreenHeight( ) ) ) /
-							( 480.f * Max( 1, renderSystem->GetScreenWidth( ) ) );
-		sx				  = Min( 1.f, ratio );
-		sy				  = Min( 1.f, 1.f / ratio );
-	}
-	menuPointer->SetStateFloat( "x", 320 + ( x - 320 ) * sx );
-	menuPointer->SetStateFloat( "y", 240 + ( y - 240 ) * sy );
-	menuPointer->SetStateFloat( "w", size * sx );
-	menuPointer->SetStateFloat( "h", size * sy );
+	const idVec2 scale = centered ? MenuCanvasScale( ) : idVec2( 1.f, 1.f );
+	menuPointer->SetStateFloat( "x", 320 + ( x - 320 ) * scale.x );
+	menuPointer->SetStateFloat( "y", 240 + ( y - 240 ) * scale.y );
+	menuPointer->SetStateFloat( "w", size * scale.x );
+	menuPointer->SetStateFloat( "h", size * scale.y );
 	menuPointer->SetStateBool( "academy", academy );
 	if ( academy ) {
 		menuPointer->SetStateFloat( "light", .5f + .35f * idMath::Sin( ( now % 5000 ) * .0006f * idMath::TWO_PI ) );

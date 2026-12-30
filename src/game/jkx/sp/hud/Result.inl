@@ -9,8 +9,11 @@ static void FailureLineJK2( idUserInterface &panels, const char *name, const fai
 }
 
 static void FailureMenuJK3( idUserInterface &panels, const idDict &state ) {
-	const int  count   = FailureRowsJK3( state.GetBool( "missionFailedSelect" ) );
-	const int  focus   = state.GetInt( "missionFailedChoice" );
+	const bool select  = state.GetBool( "missionFailedSelect" );
+	const int  count   = FailureRowsJK3( select );
+	const int  focus   = state.GetBool( "selection_pointer" )
+							 ? FailureHitJK3( state.GetInt( "selection_x" ), state.GetInt( "selection_y" ), select )
+							 : state.GetInt( "missionFailedChoice" );
 	const bool focused = focus >= 0 && focus < count;
 	panels.SetStateInt( "choice", focused ? focus : -1 );
 	panels.SetStateInt( "rows", count );

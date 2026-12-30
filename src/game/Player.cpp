@@ -14742,6 +14742,19 @@ void idPlayer::HandleObjectiveInput() {
 #endif
 }
 
+// Outcast ClientThink_real waits for fire even after the normal Q4
+// respawn timeout. Its load *respawn belongs to the current session.
+static bool Player_HandleOutcastRetry( int deadline, int buttons ) {
+	if ( gameLocal.isMultiplayer || gameLocal.CampaignTitle( ) != jkx::GAME_JK2 ||
+		 !jkxClassicHud::ClassicHudActive( ) ) {
+		return false;
+	}
+	if ( !g_testDeath.GetBool( ) && gameLocal.time > deadline && ( buttons & BUTTON_ATTACK ) ) {
+		gameLocal.sessionCommand = "missionCheckpoint";
+	}
+	return true;
+}
+
 /*
 ==============
 idPlayer::EvaluateControls
@@ -14749,7 +14762,9 @@ idPlayer::EvaluateControls
 */
 void idPlayer::EvaluateControls( int campaignLimit ) {
 	// check for respawning
-	if ( ( pfl.dead || pfl.objectiveFailed ) && !jkxCampaign::OwnsFailure( *this ) &&
+	const bool failed		= pfl.dead || pfl.objectiveFailed;
+	const bool outcastRetry = failed && Player_HandleOutcastRetry( minRespawnTime, usercmd.buttons );
+	if ( failed && !outcastRetry && !jkxCampaign::OwnsFailure( *this ) &&
 		 !( gameLocal.isMultiplayer && jkx::CapturedJK3( *this ) ) ) {
 		// RITUAL BEGIN
 		// squirrel: added DeadZone multiplayer mode
@@ -14771,7 +14786,7 @@ void idPlayer::EvaluateControls( int campaignLimit ) {
 	}
 
 	// in MP, idMultiplayerGame decides spawns
-	if ( forceRespawn && !gameLocal.isMultiplayer && !g_testDeath.GetBool() ) {
+	if ( forceRespawn && !outcastRetry && !gameLocal.isMultiplayer && !g_testDeath.GetBool( ) ) {
 		// in single player, we let the session handle restarting the level or loading a game
 		gameLocal.sessionCommand = "died";
 	}
@@ -16948,7 +16963,8 @@ void idPlayer::Think( void ) {
 		//	ejected from the vehicle (and I don't think we'd want that even though we do have the option of forcing it..)
 		//	and since you are still in the vehicle, EvaluateControls (which covers the logic below for player usercmds)
 		//	will never get called.
-		if ( pfl.objectiveFailed && !jkxCampaign::OwnsFailure( *this ) ) {
+		if ( pfl.objectiveFailed && !Player_HandleOutcastRetry( minRespawnTime, usercmd.buttons ) &&
+			 !jkxCampaign::OwnsFailure( *this ) ) {
 			if ( (	gameLocal.time > minRespawnTime && (usercmd.buttons & BUTTON_ATTACK)) ||
 				gameLocal.time > maxRespawnTime )
 			{

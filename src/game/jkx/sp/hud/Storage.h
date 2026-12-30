@@ -90,7 +90,7 @@ constexpr bool StorageNotify( bool academy, int selected, int clicked ) {
 }
 
 // ReadSaveDirectory keeps auto out of the list. Only Resume Mission
-// can select it. Saving always allocates a fresh slot.
+// can select it. The save page uses that row for explicit replacement.
 constexpr bool StorageEnabled( int row, bool academy, bool saving, bool selected, bool resume ) {
 	switch ( row ) {
 		case 1:
@@ -102,7 +102,7 @@ constexpr bool StorageEnabled( int row, bool academy, bool saving, bool selected
 		case 5:
 			return selected;
 		case 6:
-			return !saving && resume;
+			return saving ? selected : resume;
 		case 8:
 			return academy;
 		default:

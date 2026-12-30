@@ -59,6 +59,11 @@ bool PauseAvailable( int row ) {
 		return PauseArenaAvailable( row );
 	}
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
+	// Outcast offers Escape on death so the player can load a different save.
+	if ( row == 1 && !controls.academy && player && player->health <= 0 && !gameLocal.inCinematic &&
+		 !gameLocal.GetCamera( ) ) {
+		return true;
+	}
 	return row > 1 || ( player && player->CanChangeCampaignMap( ) );
 }
 

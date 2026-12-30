@@ -98,22 +98,16 @@ static bool Session_ClassicSlotCurrent( const idStr &slot, const idDict &stamps 
 	return expected == Session_ClassicSlotStamp( slot, stamp );
 }
 
-static void Session_ClassicNewSave( const char *description ) {
+static void Session_ClassicWriteSave( const char *description, const idStr &slot ) {
 	idStr label = description;
 	label.StripTrailingWhitespace( );
-	if ( label.Length( ) > 255 || !classicSlotLabel.IsEmpty( ) || !sessLocal.FinishPendingSave( true ) ) {
+	if ( slot.IsEmpty( ) || label.Length( ) > 255 || !classicSlotLabel.IsEmpty( ) ) {
 		return;
 	}
 	for ( int i = 0; i < label.Length( ); ++i ) {
 		if ( static_cast<unsigned char>( label[ i ] ) < 32 || label[ i ] == 127 ) {
 			return;
 		}
-	}
-	// CreateNextSaveName always takes the first free campaign number.
-	// Never let an editable label choose a filename or overwrite a save.
-	const idStr slot = Session_CampaignSaveSuggestion( sessLocal.GetCurrentMapName( ) );
-	if ( slot.IsEmpty( ) ) {
-		return;
 	}
 	bool saved;
 	{
@@ -148,13 +142,24 @@ void Session_ClassicSlots( const idCmdArgs &args ) {
 	}
 	const char *action = args.Argv( 1 );
 	if ( !idStr::Icmp( action, "save" ) && args.Argc( ) == 3 ) {
-		Session_ClassicNewSave( args.Argv( 2 ) );
+		// CreateNextSaveName always takes the first free campaign number.
+		// A repeated description never implicitly overwrites another save.
+		if ( sessLocal.FinishPendingSave( true ) ) {
+			Session_ClassicWriteSave( args.Argv( 2 ),
+									  Session_CampaignSaveSuggestion( sessLocal.GetCurrentMapName( ) ) );
+		}
 		return;
 	}
+	const bool overwrite = !idStr::Icmp( action, "overwrite" );
 	const bool list	  = !idStr::Icmp( action, "list" );
 	const bool remove = !idStr::Icmp( action, "delete" );
 	const bool resume = !idStr::Icmp( action, "resume" );
-	if ( list ? args.Argc( ) != 2 : args.Argc( ) != 4 || ( !resume && !remove && idStr::Icmp( action, "load" ) ) ) {
+	if ( overwrite ) {
+		if ( args.Argc( ) != 5 || !sessLocal.FinishPendingSave( true ) ) {
+			return;
+		}
+	} else if ( list ? args.Argc( ) != 2
+					 : args.Argc( ) != 4 || ( !resume && !remove && idStr::Icmp( action, "load" ) ) ) {
 		return;
 	}
 
@@ -189,6 +194,17 @@ void Session_ClassicSlots( const idCmdArgs &args ) {
 		if ( !list ) {
 			if ( stamp.Cmp( args.Argv( 3 ) ) || automatic != resume ) {
 				break;
+			}
+			if ( overwrite ) {
+				// SaveGame scrubs its filename. Reject an imported name that
+				// would resolve to a different file than the one confirmed.
+				idStr target = slot;
+				sessLocal.ScrubSaveGameFileName( target );
+				if ( !described || target.Cmp( slot ) ) {
+					break;
+				}
+				Session_ClassicWriteSave( args.Argv( 4 ), slot );
+				return;
 			}
 			if ( remove ) {
 				if ( described && sessLocal.DeleteGameLocal( slot, true ) ) {

@@ -10,6 +10,9 @@ struct controlLabels_t {
 	bool				   refresh = false;
 
 	explicit controlLabels_t( const jkx::controls_t &controls ) : state( controls ), type( true ) {
+		if ( !controls.multiplayer ) {
+			type.FitCanvas( );
+		}
 		const int	group	 = state.rules.page ? -2 - state.rules.section
 							   : state.pause	? jkx::ControlGroups + state.storage.page
 												: state.group;
@@ -59,7 +62,7 @@ struct controlLabels_t {
 static void FinishControls( const jkx::controls_t &state, bool viewport ) {
 	renderSystem->SetColor( colorWhite );
 	if ( state.pointer ) {
-		jkx::DrawMenuCursor( state.academy, state.multiplayer, state.x, state.y );
+		jkx::DrawMenuCursor( state.academy, state.multiplayer, state.x, state.y, !state.multiplayer );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }
@@ -73,6 +76,9 @@ void jkx::DrawControls( ) {
 	renderSystem->SetUseUIViewportFor2D( false );
 	const idDict &page = *state->page;
 	const int	  menuTime = state->multiplayer ? gameLocal.realClientTime : Sys_Milliseconds( );
+	const idVec2  scale	   = state->multiplayer ? idVec2( 1.f, 1.f ) : MenuCanvasScale( );
+	state->document->SetStateFloat( "canvasWidth", 100.f * scale.x );
+	state->document->SetStateFloat( "canvasHeight", 100.f * scale.y );
 	state->document->SetStateFloat( "focusPulse", MenuFocusPulse( menuTime ) );
 	// Both Outcast Item_Model_Paint paths ignore model_rotation and use a 7.2 second turn.
 	if ( !state->academy ) {

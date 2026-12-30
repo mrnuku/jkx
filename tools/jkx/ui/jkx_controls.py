@@ -366,8 +366,10 @@ def controls_document() -> dict:
     pause_root = AND(pause, op("==", quit_phase, 0), op("==", storage, 0), op("==", setup, 0))
     saber = sel(pause_root, 1, .8)
     doc.bind("saber.tint", "saber", "image-color", [saber, saber, saber, 1])
-    section("outcast-art", outcast_sp, [
+    section("outcast-backdrop", outcast_sp, [
         picture("frame", "menu1", 0, 0, 640, 480),
+    ])
+    section("outcast-art", outcast_sp, [
         picture("saber", "menu3", 30, 0, 90, 480, additive=True, tint=(.8, .8, .8, 1)),
         picture("outcast", "menu4", 143, 12, 470, 93),
         halo("sweep", "menu2", -425, -185, 1000, sel(pause_root, .7, .5)),
@@ -375,7 +377,8 @@ def controls_document() -> dict:
         halo("flare", "menu2b", -225, 15, 600, sel(pause_root, .3, .25)),
         picture("header", "menu_line", 125, 136, 500, 4),
     ])
-    section("academy-art", AND(academy, OR(NOT(multiplayer), rules)), [
+    academy_art = AND(academy, OR(NOT(multiplayer), rules))
+    section("academy-backdrop", academy_art, [
         picture("center", "main_centerblue", 156, 154, 320, 240),
         # Both menu_side_text shaders put the static backing below the
         # scrolling alpha layer, including all six jamp Rules screens.
@@ -384,6 +387,8 @@ def controls_document() -> dict:
         picture("right-strip", "menu_side_text_b", 480, 0, 160, 480),
         picture("right-text", "menu_side_text_right", 480, 0, 160, 480),
         picture("background", "main_background", 0, 0, 640, 480),
+    ])
+    section("academy-art", academy_art, [
         picture("academy-logo", "jediacademy", 107, 8, 428, 112, show=NOT(moves)),
         picture("left-frame", "menu_boxes_left", 0, 50, 320, 160, show=NOT(moves)),
         picture("right-frame", "menu_boxes_right", 320, 50, 320, 160, show=NOT(moves)),
@@ -450,14 +455,14 @@ def controls_document() -> dict:
             hot = op("==", storage_focus, 4 + i)
             layers.append(picture(f"{name}-action-{i}", "menu_blendbox2", 440, (360 if ja else 350) + i * 25,
                                   190 if ja else 175, 20 if ja else 25, additive=True,
-                                  show=AND(hot, op("==", storage, 2)) if i == 2 else hot))
+                                  show=hot))
         if ja:
             layers.append(picture(name + "-mods-tab", "menu_blendbox2", 80, 281, 180, 24,
                                   additive=True, show=op("==", setup_focus, 63)))
             layers.append(picture(name + "-back", "menu_buttonback", 59, 444, 130, 24, additive=True,
                                   show=op("==", storage_focus, 8)))
         section(name + "-browser", AND(visible, NOT(storage_confirm)), layers)
-        # JKX asks before deleting. Use the campaign Quit answer positions.
+        # Delete and overwrite share the campaign Quit answer positions.
         section(name + "-delete", AND(visible, storage_confirm), [
             picture(name + "-no", "menu_buttonback", 78 if ja else 245, 384 if ja else 380,
                     130, 24, additive=True, show=NOT(storage_yes)),
@@ -766,6 +771,18 @@ def controls_document() -> dict:
             _campaign_labels(doc, (f"pause{i}" for i in range(4)), shadow=True))
     groups.append(ui.group("control-labels", ui.FULL,
                            _campaign_labels(doc, (f"pause{i}" for i in range(4, 12)), shadow=True) + labels))
+    # Keep the animated backgrounds edge to edge. Controls, lettering and
+    # the cursor all use the same fitted campaign canvas. Arena uses 100%.
+    width = S(doc.number("canvasWidth", 100))
+    height = S(doc.number("canvasHeight", 100))
+    for layer in groups:
+        ident = layer["id"]
+        if ident in ("outcast-backdrop", "academy-backdrop"):
+            continue
+        layer["properties"] = {**layer["properties"], "left": ui.length(0, "%"), "top": ui.length(0, "%")}
+        for prop, value in (("left", op("-", 50, op("*", .5, width))), ("width", width),
+                            ("top", op("-", 50, op("*", .5, height))), ("height", height)):
+            doc.bind(ident + ".canvas." + prop, ident, prop, value)
     doc.on("onInit", *doc.joins)
     return doc.build(ui.group("controls-root", ui.FULL, groups))
 
