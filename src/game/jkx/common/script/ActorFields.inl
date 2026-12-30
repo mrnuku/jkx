@@ -37,7 +37,12 @@ static bool ScriptWaitMilliseconds( const idEntity &owner ) {
 }
 
 static bool BrushFrameReceiver( const idEntity &owner ) {
-	return owner.spawnArgs.GetBool( "shader_frames" ) && owner.spawnArgs.GetInt( "model_frames" ) <= 0 &&
+	// Both SP games let SET_ENDFRAME supply a range after the brush
+	// spawned. Do not opt the brush into USE-driven frame changes.
+	const idDict &args	   = owner.spawnArgs;
+	const bool	  scripted = !gameLocal.isMultiplayer && owner.GetGameTitle( ) != jkx::TITLE_UNSET &&
+							 args.GetBool( "bmodel" ) && args.GetInt( "root_frames" ) <= 0;
+	return ( args.GetBool( "shader_frames" ) || scripted ) && args.GetInt( "model_frames" ) <= 0 &&
 		   !owner.IsType( idBeam::Type ) && !owner.IsType( idActor::Type );
 }
 
@@ -122,7 +127,7 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 		} else if ( args.GetInt( "model_frames" ) > 0 ) {
 			value = owner.GetRenderEntity( )->shaderParms[ SHADERPARM_MD3_FRAME ];
 		} else {
-			value = args.GetBool( "shader_frames" ) ? owner.GetRenderEntity( )->shaderParms[ 9 ] : 0.0f;
+			value = BrushFrameReceiver( owner ) ? owner.GetRenderEntity( )->shaderParms[ 9 ] : 0.0f;
 		}
 	} else if ( !idStr::Icmp( name, "SET_LOOP_ANIM" ) ) {
 		value = args.GetBool( "loopAnim" ) ? 1.0f : 0.0f;

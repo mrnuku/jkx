@@ -562,7 +562,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 		return;
 	}
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 IsType( idActor::Type ) || IsType( idBeam::Type ) || ( !model && !spawnArgs.GetBool( "shader_frames" ) ) ||
+		 IsType( idActor::Type ) || IsType( idBeam::Type ) || ( !model && !BrushFrameReceiver( *this ) ) ||
 		 !( value >= 0 && value <= 65535 ) || endFrame < 0 || endFrame > 65535 || setMode < 0 || setMode > 3 ||
 		 ( frames > 0 && !jkx::ModelFrameValidSP( setMode, value, frames, root ) ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
