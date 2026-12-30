@@ -40,6 +40,7 @@
 #include "awakening/SquadPatches.h"
 #include "awakening/ContentRepairs.h"
 #include "jkx/sp/entity/BreakableBrush.h"
+#include "jkx/sp/entity/BreakableModel.h"
 // RAVEN END
 
 static void CorrectAwakeningMissionWaypoint( idEntity *ent ) {

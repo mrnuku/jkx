@@ -41,6 +41,13 @@ static bool BrushFrameReceiver( const idEntity &owner ) {
 		   !owner.IsType( idBeam::Type ) && !owner.IsType( idActor::Type );
 }
 
+// Q3_SetEndFrame and G_Animate keep s.frame even on a single-sample MD3.
+// Its static export has no vertex frame to select on the renderer.
+static bool StaticModelFrameReceiver( const idEntity &owner ) {
+	return owner.IsType( jkxBreakableModel::Type ) && owner.spawnArgs.GetInt( "model_frames" ) <= 0 &&
+		   !owner.spawnArgs.GetBool( "shader_frames" );
+}
+
 static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 	const idDict &args	 = owner.spawnArgs;
 	const bool	  npc	 = owner.IsType( jkxNPC::Type );
@@ -110,7 +117,7 @@ static bool ReadActorFloat( idEntity &owner, const char *name, float &value ) {
 	} else if ( !idStr::Icmp( name, "SET_ANIMFRAME" ) ) {
 		// Q3_GetFloat reads s.frame, even when EF_ANIM_ALLFAST displays
 		// an independent clock or EF_SHADER_ANIM selects a brush frame.
-		if ( args.GetBool( "autoanimate" ) || args.GetInt( "root_frames" ) > 0 ) {
+		if ( args.GetBool( "autoanimate" ) || args.GetInt( "root_frames" ) > 0 || StaticModelFrameReceiver( owner ) ) {
 			value = args.GetFloat( "anim_script_frame" );
 		} else if ( args.GetInt( "model_frames" ) > 0 ) {
 			value = owner.GetRenderEntity( )->shaderParms[ SHADERPARM_MD3_FRAME ];

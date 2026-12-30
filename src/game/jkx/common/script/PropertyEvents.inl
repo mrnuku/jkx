@@ -462,7 +462,8 @@ void idEntity::Event_AdvanceModelFrame( ) {
 	// G_Animate runs on nonclients, including brushes. MD3 uses parm 8
 	// for the frame itself, while a brush uses it for EF_SHADER_ANIM.
 	const int  channel = brush ? 9 : SHADERPARM_MD3_FRAME;
-	const int  frame   = int( renderEntity.shaderParms[ channel ] );
+	const bool scriptOnly = StaticModelFrameReceiver( *this );
+	const int frame = scriptOnly ? spawnArgs.GetInt( "anim_script_frame" ) : int( renderEntity.shaderParms[ channel ] );
 	const bool shader  = brush ? renderEntity.shaderParms[ 8 ] != 0 : spawnArgs.GetBool( "script_shader_anim" );
 	const jkx::modelFrameTickSP_t tick =
 		jkx::ModelFrameTickSP( frame, spawnArgs.GetInt( "anim_start" ), spawnArgs.GetInt( "anim_end" ),
@@ -477,7 +478,11 @@ void idEntity::Event_AdvanceModelFrame( ) {
 	if ( frame == tick.frame ) {
 		return;
 	}
-	SetShaderParm( channel, tick.frame );
+	if ( scriptOnly ) {
+		spawnArgs.SetInt( "anim_script_frame", tick.frame );
+	} else {
+		SetShaderParm( channel, tick.frame );
+	}
 	// G_Animate tests loopAnim on the tick *after* reaching the end.
 	// Leave that interval available to script changes even on a one-shot.
 	PostEventMS( &EV_AdvanceModelFrame, 50 );
@@ -503,7 +508,8 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	const int  endFrame = spawnArgs.GetInt( "anim_end" );
 	const bool root		= spawnArgs.GetInt( "root_frames" ) > 0;
 	const int  frames	= spawnArgs.GetInt( root ? "root_frames" : "model_frames" );
-	const bool model	= frames > 0;
+	const bool scriptOnly = StaticModelFrameReceiver( *this );
+	const bool model	  = frames > 0 || scriptOnly;
 	// Q3_SetStartFrame rejects client models, but the synchronous SET
 	// still completes. Only SET_ENDFRAME owns an animation task here.
 	if ( setMode == 3 && gameLocal.world && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
@@ -556,7 +562,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
 		 IsType( idActor::Type ) || IsType( idBeam::Type ) || ( !model && !spawnArgs.GetBool( "shader_frames" ) ) ||
 		 !( value >= 0 && value <= 65535 ) || endFrame < 0 || endFrame > 65535 || setMode < 0 || setMode > 3 ||
-		 ( model && !jkx::ModelFrameValidSP( setMode, value, frames, root ) ) ) {
+		 ( frames > 0 && !jkx::ModelFrameValidSP( setMode, value, frames, root ) ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
 		idThread::ReturnInt( 0 );
 		return;
@@ -564,7 +570,7 @@ void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	// EF_ANIM_ALLFAST bypasses G_Animate. SET still edits s.frame, but
 	// CG_General displays the global clock rather than that field.
 	const bool automatic = model && !root && spawnArgs.GetBool( "autoanimate" );
-	const bool separate	 = automatic || root;
+	const bool separate	 = automatic || root || scriptOnly;
 	const int channel = model ? SHADERPARM_MD3_FRAME : 9;
 	if ( setMode == 2 ) {
 		spawnArgs.SetInt( "anim_end", int( value ) );
