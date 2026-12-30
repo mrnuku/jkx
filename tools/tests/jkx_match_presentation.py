@@ -53,14 +53,15 @@ def check_dials(captures):
             raise RuntimeError(f"{leaf}: expected Classic meters visible={visible}, {red=} {blue=}")
 
 
-def graph_columns(path):
-    """DrawLagometerMP paints the last 48 snapshot samples at x=592..639, bottom y=384."""
+def graph_columns(path, academy=False):
+    """At unit scale Academy's taller dial lifts the snapshot band by 25 units."""
     width, height, _, pixels = read_png(path.read_bytes())
+    bottom = 359 if academy else 384
     latency = loss = 0
     for column in range(592, 640):
         x = int((column + 0.5) * width / 640)
         red = green = 0
-        for y in range(360 * height // 480, 384 * height // 480):
+        for y in range((bottom - 24) * height // 480, bottom * height // 480):
             start = 4 * (y * width + x)
             r, g, b = pixels[start:start + 3]
             red += r > 200 and max(g, b) < 60
@@ -72,7 +73,7 @@ def graph_columns(path):
     return latency, loss
 
 
-def verify_impairment(sample, captures):
+def verify_impairment(sample, captures, academy=False):
     if not re.search(r"NET_IMPAIR_SETTINGS latency=100 jitter=20 drop=5 .*?active=1\b", sample):
         raise RuntimeError("Missing active latency, jitter and packet loss report")
     # idAsyncClient opens PORT_ANY independently of the server's net_port.
@@ -81,7 +82,7 @@ def verify_impairment(sample, captures):
     if not receive:
         raise RuntimeError("No impaired receive traffic with actual packet loss on client3")
     print(receive[0], flush=True)
-    graphs = [graph_columns(captures[key]) for key in ("hud", *LAG_CAPTURES, "follow", "returned")]
+    graphs = [graph_columns(captures[key], academy) for key in ("hud", *LAG_CAPTURES, "follow", "returned")]
     if max(latency for latency, _ in graphs) < 12 or not any(loss for _, loss in graphs):
         raise RuntimeError("Expected visible latency bars and at least one full-height red gap")
 
@@ -138,7 +139,8 @@ def verify(name, data, host, arena, folder, captures, *, unbaked=False):
     if "lag1" in captures:
         # Impairment remains active through follow and return. A quiet
         # arena can receive fewer than 50 packets before the scoreboard.
-        verify_impairment(data.partition("H26_BEGIN")[2].partition("H26_NET_END")[0], captures)
+        verify_impairment(data.partition("H26_BEGIN")[2].partition("H26_NET_END")[0], captures,
+                          arena == ARENAS["jk3"])
     if "defender" in captures:
         verify_presets(data)
     if "setup" in captures:
