@@ -59,7 +59,8 @@ def ambush_script():
     for source, alias in AMBUSH.items():
         task, binding = ("go_ambush6", "2161_248") if alias == 6 else ("go1", "145_247")
         rows += [f'    guard = sys.getEntity("q3_combat_actor_spawner_{source}_actor");',
-                 f'    if (guard && guard.jkxTaskBound("{task}", "icarus_group_spawn_{binding}")) {{',
+                 '    if (!guard) { return; }',
+                 f'    if (guard.jkxTaskBound("{task}", "icarus_group_spawn_{binding}")) {{',
                  f'        sys.println("IB_GUARD {source} " + guard.getKey("source_script_targetname"));',
                  '    }']
     return "\n".join(rows + ["}", ""])
@@ -102,7 +103,7 @@ def check_actor(scene, log):
     if scene == "kejim_base":
         require(f"testMission: missing={OFFICER}\\b")
         require(f"testMission: name={OFFICER} health=0\\b")
-        require(rf"testMissionAnim: name={OFFICER} .*legsClip=BOTH_DEAD9\b")
+        require(rf"testMissionAnim: name={OFFICER} .*allClip=BOTH_DEAD9\b")
         require(r"IB_DROP key4 1\b")
         if re.findall(r"^IB_PANEL ([01])\b", log, re.M) != ["0", "1"]:
             raise RuntimeError("Panel did not change from denied to accepted on recovery of key4")
@@ -133,10 +134,10 @@ void ibProbe() {
     entity cue = sys.getEntity("q3_runner_170");
     if (!gate || !door || !cue || !gate.getFloatKey("require_use") ||
         gate.getFloatKey("trigger_retired") || cue.getFloatKey("count") != 1) { return; }
-    vector start = door.getOrigin();
+    vector ibStartOrigin = door.getOrigin();
     gate.activate($player1);
     sys.wait(1.5);
-    vector delta = door.getOrigin() - start;
+    vector delta = door.getOrigin() - ibStartOrigin;
     sys.println("IB_HANGAR " + delta + " cue " + cue.getFloatKey("count"));
     if (gate.getFloatKey("trigger_retired") && delta_x < -1 && cue.getFloatKey("count") == 0) {
         sys.println("IB_PASS ns_starpad");
@@ -165,13 +166,13 @@ void ibProbe() {
 float ibCart(entity cart, string destination, string variable, float expected) {
     entity tag = sys.getEntity(destination);
     if (!cart || !tag || cart.jkxGetFloatVar(variable) == expected) { return 0; }
-    vector start = cart.getOrigin();
+    vector ibStartOrigin = cart.getOrigin();
     cart.activate($player1);
     sys.wait(1.5);
     float state = cart.jkxGetFloatVar(variable);
     sys.println("IB_CART " + destination + " " + cart.getOrigin() + " state " + state);
     if (state != expected || cart.getKey("script_move_task") != "" ||
-        sys.vecLength(start - cart.getOrigin()) < 1 ||
+        sys.vecLength(ibStartOrigin - cart.getOrigin()) < 1 ||
         sys.vecLength(tag.getOrigin() - cart.getOrigin()) > 0.1) { return 0; }
     return 1;
 }
@@ -210,12 +211,14 @@ void ibProbe() {
 HOTH = """scriptEvent entity jkxAffectReceiver(string target);
 void ibReady() {
     entity gate = sys.getEntity("q3_vehicle_436");
-    if (!gate || $player1.jkxAffectReceiver("atst")) { return; }
+    if (!gate) { return; }
+    if ($player1.jkxAffectReceiver("atst")) { return; }
     if (gate.getKey("count") == "1") { sys.println("IB_READY"); }
 }
 void ibGuard() {
     entity walker = $player1.jkxAffectReceiver("atst");
-    if (!walker || sys.getEntity("q3_vehicle_436")) { return; }
+    if (!walker) { return; }
+    if (sys.getEntity("q3_vehicle_436")) { return; }
     sys.println("IB_GUARD " + walker.getHealth() + " chase=" + walker.getKey("chaseEnemies"));
     if (walker.getHealth() != 2000 || walker.getKey("chaseEnemies") != "0") { return; }
     if (walker.getKey("walkerGoalName") == "") { sys.println("IB_SPAWN"); }
