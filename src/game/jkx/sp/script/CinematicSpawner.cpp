@@ -12,6 +12,7 @@
 #include "../../ai/NPC.h"
 #include "../../movement/HullClearance.inl"
 #include "../Spawn.h"
+#include "../ai/Reinforcements.h"
 
 const idEventDef EV_NPCSpawnAttempt( "<jkxNPCSpawnAttempt>", "s" );
 
@@ -80,7 +81,7 @@ void jkxCinematicSpawner::Restore( idRestoreGame *savefile ) {
 	savefile->ReadBool( spawned );
 }
 
-static bool ShySpawnVisible( const idVec3 &source ) {
+bool jkx::ShySpawnVisible( const idVec3 &source ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !player ) {
 		return false;
@@ -203,7 +204,7 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	feet.z += spawnArgs.GetFloat( "actor_z_offset" );
 	if ( !*selected && ( shy || safe ) ) {
 		const idVec3 origin = feet + idVec3( 0, 0, 24 );
-		if ( ( shy && ShySpawnVisible( origin ) ) || ( safe && jkx::SafeSpawnBlockedJK3( *this, origin ) ) ) {
+		if ( ( shy && jkx::ShySpawnVisible( origin ) ) || ( safe && jkx::SafeSpawnBlockedJK3( *this, origin ) ) ) {
 			// Only SHY leaves a periodic think scheduled. An unsafe ordinary
 			// Academy use declines without consuming the spawner.
 			if ( shy ) {
@@ -362,6 +363,12 @@ void jkxCinematicSpawner::Event_SpawnAttempt( const char *selected ) {
 	}
 	spawned = last;
 	if ( spawned ) {
+		// Commit the original spawn first. Retries and restored events share
+		// this latch. A repeatable spawner retains spawn_count on its last use.
+		if ( combatSpawn && spawnArgs.GetInt( "reinforcement_count" ) > 0 && !spawnArgs.FindKey( "spawn_count" ) &&
+			 !function && !*alias && !( flags & ( 32 | 64 | 128 ) ) && actor->IsType( jkxNPC::Type ) ) {
+			jkx::SpawnReinforcements( *this, *actor );
+		}
 		spawnArgs.Delete( "source_targetname" );
 		const char *target = spawnArgs.GetString( "source_spawn_target" );
 		if ( *target ) {

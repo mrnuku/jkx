@@ -20,6 +20,7 @@
 #include "../sp/NPCInventory.h"
 #include "../sp/Look.h"
 #include "../sp/ai/Perception.h"
+#include "../sp/ai/Reinforcements.h"
 #include "../sp/ai/Sight.h"
 #include "../entity/HealthPickup.h"
 #include "../sp/weapon/ArsenalPickup.h"
@@ -930,6 +931,12 @@ void jkxNPC::Event_PostSpawn( ) {
 	}
 	idAI::Event_PostSpawn( );
 	InitAllyBehavior( );
+	// Direct map actors reach this event after the map has spawned all
+	// original hulls. Triggered actors leave the slots on their spawner.
+	if ( !gameLocal.isMultiplayer && health > 0 && !IsHidden( ) && spawnArgs.GetInt( "reinforcement_count" ) > 0 &&
+		 spawnArgs.GetInt( "q3_source_entity" ) > 0 && !spawnArgs.GetBool( "reinforcement_extra" ) ) {
+		jkx::SpawnReinforcements( *this, *this );
+	}
 }
 
 void jkxNPC::InitAllyBehavior( ) {

@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E3 complete under JKX-R05. E4–E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E4 implemented under JKX-R05. E5–E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -108,6 +108,28 @@ flood comparison on Kejim Post and Yavin1b was a static at zero with
 `noFlood 1`. Hoth 2 matched throughout. Clean Kejim packaging also verified
 the fix for unquoted shader paths in the Heavy Repeater effect. These are
 candidate counts before live checks. No playable maps or bakes were replaced.
+
+### E4 live admission
+
+On maps exported with E3, `jkx_enemyDensity` selects 1 through 4 and defaults
+to 1. Direct actors check slots after native post-spawn initialization. One-shot
+combat spawners check them after the successful original spawn, including
+delayed attempts. The source consumes its slots before nested spawning.
+Reinforcements receive the resolved hostile definition, title, placement and
+group restriction. They receive no source identity, callbacks, keys or targets.
+
+Each optional site needs a standing hull, live floor, safe approach and a
+navigation route to the original. Apply SHY and SAFE restrictions per site.
+Leave capacity for authored spawners and 128 transient entities. Use
+`d_ai 2` for rejection reasons and wave counts.
+
+The Release RBSP fixtures and `tools/tests/jkx_reinforcements.py` passed.
+On Vulkan Pit, the 1× original remained alone. At 2× a direct Outcast
+stormtrooper and a triggered Academy snowtrooper each gained one extra.
+A second activation awarded none. The player blocked one position and a
+ledge failed support. These were controlled placements in a mixed-title
+scene. E8 still needs real campaign waves, cleanup and objective progression,
+capacity exhaustion and higher densities. E6 owns reload checks.
 
 ### Encounter qualification
 

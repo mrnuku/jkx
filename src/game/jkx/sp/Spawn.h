@@ -23,6 +23,7 @@ template<typename Draw, typename Excluded> constexpr int SpawnVariantSP( Draw dr
 
 bool SpotWouldTelefrag2( idEntity &mover, const idVec3 &dest, int contents );
 bool SpawnOccupied( const idEntity &spot, const idBounds &bounds, const idEntity *ignore );
+bool ShySpawnVisible( const idVec3 &source );
 bool SafeSpawnBlockedJK3( const idEntity &spot, const idVec3 &source );
 
 constexpr bool ShySpawn( int flags, bool onStart ) {
