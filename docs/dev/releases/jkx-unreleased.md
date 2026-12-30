@@ -1,5 +1,9 @@
 # JKX unreleased changes
 
+## Windows installation
+
+- Setup checks write access before conversion. Converted PK4s go in `content\jkx` beside the game executable and generated PBR textures in `content\jkx\upscale`. If the game folder is read-only, JKX uses `%APPDATA%\JKX\content`. Saves and settings stay in `%APPDATA%\JKX`. Setup skips its redundant texture cache.
+
 ## Classic main menus
 
 - Multiplayer warmup messages move below the Add Bot panel while it is open.

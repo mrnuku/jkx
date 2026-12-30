@@ -18,6 +18,7 @@ namespace jkxSetup {
 namespace {
 Settings settings;
 idStr	 root;
+idStr	 installRoot;
 bool	 managed = false;
 
 idStr Join( const idStr &parent, const char *leaf ) {
@@ -27,6 +28,14 @@ idStr Join( const idStr &parent, const char *leaf ) {
 }
 
 #include "Verification.inl"
+
+bool ProbeDirectory( const idStr &directory ) {
+	if ( !SDL_CreateDirectory( directory ) ) {
+		return false;
+	}
+	const idStr probe = Join( directory, va( ".jkx-write-%llu", static_cast<unsigned long long>( SDL_GetTicksNS( ) ) ) );
+	return openq4::DurableCreateExact( probe, "1", 1 ) && openq4::DurableRemoveExact( probe );
+}
 
 void VerificationLog( const idStr &installer, const Verification &check, bool passed ) {
 	idStr result;
@@ -225,6 +234,10 @@ const char *Root( ) {
 	return root.c_str( );
 }
 
+const char *InstallRoot( ) {
+	return installRoot.c_str( );
+}
+
 bool Repair( const char *title ) {
 	if ( !managed || !title || ( idStr::Icmp( title, "jk2" ) && idStr::Icmp( title, "jk3" ) ) ) {
 		return false;
@@ -264,6 +277,8 @@ void Startup( ) {
 		root.AppendPath( "setup/" );
 		root.StripTrailing( '/' );
 		root += "/";
+		// Isolated automation must never publish to the interactive installation.
+		installRoot = root;
 	} else {
 		char *directory = SDL_GetPrefPath( "", "JKX" );
 		if ( !directory ) {
@@ -273,13 +288,25 @@ void Startup( ) {
 		}
 		root = directory;
 		SDL_free( directory );
+		idStr( Sys_EXEPath( ) ).ExtractFilePath( installRoot );
+		installRoot.BackSlashesToSlashes( );
 	}
 	root.BackSlashesToSlashes( );
+	// Choose the destination before conversion. A busy publication lock below
+	// must never redirect a second installer to a different copy.
+	if ( !unattended && ( !openq4::folder_policy::IsSafeAbsoluteOSPath( installRoot ) ||
+						  !ProbeDirectory( Join( installRoot, "installer" ) ) ||
+						  !ProbeDirectory( Join( installRoot, "content/jkx" ) ) ) ) {
+		common->Printf( "JKX installation directory is not writable, using %s for generated content\n", root.c_str( ) );
+		installRoot = root;
+	}
+	// InstallWorker publishes to the content directory beside its working
+	// directory. Keep both on the same volume for transactional replacement.
 	// Serialize the entire selection, including setup.cfg. Each title also
 	// holds the converter's publication lease during its own transaction.
-	const idStr				 installer = Join( root, "installer" );
+	const idStr				 installer = Join( installRoot, "installer" );
 	const idStr				 intent	   = Join( installer, "selection.pending" );
-	const idStr				 products  = Join( root, "content/jkx" );
+	const idStr				 products  = Join( installRoot, "content/jkx" );
 	openq4::DurableFileLease selection;
 	openq4::DurableFileLease publication;
 	if ( !SDL_CreateDirectory( installer ) || !SDL_CreateDirectory( products ) ||
@@ -388,12 +415,15 @@ void Startup( ) {
 	}
 	cvarSystem->SetCVarBool( "jkx_configured", true );
 	const idStr profile = Join( root, "player" );
-	const idStr content = Join( root, "content" );
+	const idStr content = Join( installRoot, "content" );
 	cvarSystem->SetCVarString( "fs_basepath", settings.quake4.c_str( ) );
 	cvarSystem->SetCVarString( "fs_homepath", profile.c_str( ) );
 	cvarSystem->SetCVarString( "fs_savepath", profile.c_str( ) );
 	cvarSystem->SetCVarString( "fs_devpath", profile.c_str( ) );
 	cvarSystem->SetCVarString( "fs_cachepath", content.c_str( ) );
+	if ( !Common_HasStartupVariable( "jkx_upscalePath" ) ) {
+		cvarSystem->SetCVarString( "jkx_upscalePath", content.c_str( ) );
+	}
 	cvarSystem->SetCVarString( "fs_game", "jkx" );
 	managed = true;
 }

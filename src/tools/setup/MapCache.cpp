@@ -521,7 +521,7 @@ bool Launch( const Recipe &r, const idStr &dir, int phase, const Settings *insta
 	idStr		map		= r.name;
 	const char	   *command	 = install ? "+jkxInstallTitle" : "+jkxBuildPhase";
 	const Settings *settings = install ? install : Active( );
-	const idStr		cache	 = install ? dir : idStr( Root( ) ) + "content";
+	const idStr		cache	 = install ? dir : idStr( InstallRoot( ) ) + "content";
 	const char	   *args[]	 = { Sys_EXEPath( ),
 								 "+set",
 								 "fs_game",
@@ -629,6 +629,12 @@ bool Launch( const Recipe &r, const idStr &dir, int phase, const Settings *insta
 	}
 	int	  suffix = argc;
 	idStr limit;
+	if ( install ) {
+		// The game never reads the setup worker's private texture cache.
+		launch[ argc++ ] = "+set";
+		launch[ argc++ ] = "image_writeGeneratedImages";
+		launch[ argc++ ] = "0";
+	}
 	if ( phase == -1 ) {
 		size_t size;
 		char  *data = static_cast<char *>( SDL_LoadFile( dir + "/jkx/maps/" + map + ".proc", &size ) );
@@ -834,7 +840,7 @@ void InstallProgress( int step, int total, const char *item, uint64_t bytes ) {
 
 bool InstallSelection( const Settings &settings, bool &cancelled, int installMask ) {
 	cancelled = false;
-	idStr dir = Root( );
+	idStr dir = InstallRoot( );
 	dir.AppendPath( "installer" );
 	// Finish requested installs before retiring a deselected title.
 	for ( int phase = 0; phase <= 1; ++phase ) {
@@ -842,7 +848,7 @@ bool InstallSelection( const Settings &settings, bool &cancelled, int installMas
 			const idStr &source = i ? settings.academy : settings.outcast;
 			// A cancelled selection can have committed a title that is
 			// absent from the last saved setup.cfg. Consult its actual pack.
-			const idStr pack = idStr( Root( ) ) + ( i ? "content/jkx/assets_jk33.pk4" : "content/jkx/assets_jk23.pk4" );
+			const idStr pack = idStr( InstallRoot( ) ) + ( i ? "content/jkx/assets_jk33.pk4" : "content/jkx/assets_jk23.pk4" );
 			if ( phase ? !source.IsEmpty( ) || !Regular( pack ) : source.IsEmpty( ) || !( installMask & ( 1 << i ) ) ) {
 				continue;
 			}
