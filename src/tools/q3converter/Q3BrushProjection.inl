@@ -473,7 +473,7 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			for ( int j = 0; j < terrain->sides.Num( ); ++j ) {
 				const bspPlane_t &bound = terrain->sides[ j ].plane;
 				const idVec3	  outward( bound.normal[ 0 ], bound.normal[ 1 ], bound.normal[ 2 ] );
-				if ( &terrain->sides[ j ] != &side &&
+				if ( !terrain->sides[ j ].compilerBevel && &terrain->sides[ j ] != &side &&
 					 !footprint.ClipInPlace( idPlane( -outward, -bound.distance ), 0.0f ) ) {
 					break;
 				}
@@ -529,7 +529,9 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			for ( int j = 0; j < terrain->sides.Num( ); ++j ) {
 				const bspPlane_t &bound = terrain->sides[ j ].plane;
 				const idVec3	  outward( bound.normal[ 0 ], bound.normal[ 1 ], bound.normal[ 2 ] );
-				if ( outward * center - bound.distance > planeTolerance ) {
+				// Raven's swept-box bevels are absent from the editable
+				// hull and can cut across its authored render triangles.
+				if ( !terrain->sides[ j ].compilerBevel && outward * center - bound.distance > planeTolerance ) {
 					matches = false;
 					break;
 				}
