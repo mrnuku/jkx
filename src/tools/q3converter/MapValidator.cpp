@@ -3,6 +3,7 @@
 #include "MapCoverage.h"
 #include "MapOwnership.h"
 #include "Q3Entities.h"
+#include "Q3MapList.h"
 #include "RavenFlags.h"
 #include <ctype.h>
 #include <errno.h>

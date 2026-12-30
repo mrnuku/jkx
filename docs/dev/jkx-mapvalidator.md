@@ -57,6 +57,21 @@ These checks use the source classname, NPC type and flags independently of
 the converter. They cannot establish which pose played, whether a hand prop
 appeared on the correct frame or which player appearance the runtime selected.
 
+For single-player brush triggers, compare the original `trigger_once` or
+`trigger_multiple` with the exported volume bearing the same source ID.
+Check the full flag word and the three difficulty exclusions independently.
+The audit checks actor and team restrictions, Use, facing direction,
+inactive state, timing, repeatable exit actions, callback identity and
+local effects. A sound set, noise or concealment volume can act without
+a target. Missing local effects still produce findings.
+
+`target_fanout` and `exit_fanout` count distinct authored receivers that
+retain the requested name. A second helper for an already counted source
+cannot replace an omitted receiver. Check unresolved edges against the
+loaded profile inventory, skill and dynamic script assignments. Use
+`tools/tests/jkx_trigger_rearm.py` for actual contact, timing and save
+checks on Pit and Yavin1b.
+
 The behavior audit follows all 15 SP slots on direct actors and generated
 spawners. It checks the linked entry or native `bs_*` value on the owning
 entity. A separate `scriptName_SET_*` issue records a lost or changed

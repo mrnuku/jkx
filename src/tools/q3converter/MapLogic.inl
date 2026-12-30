@@ -386,6 +386,156 @@ class logicAudit_t {
 			Row( source, key, program, actor.Get( "name" ), value, "missing", "ICARUS GET name absent or changed" );
 	}
 
+	bool Campaign( ) const {
+		// Native validation also runs over the MP inventory. Its identically
+		// named triggers have different flags and activation contracts.
+		static const mapEntry_t catalog[] = {
+#include "Q3MapList.inc"
+		};
+		for ( const mapEntry_t &entry : catalog )
+			if ( LogicPrefix( entry.id, title ) && entry.id[ strlen( title ) ] == '/' &&
+				 LogicEqual( entry.id + strlen( title ) + 1, map ) )
+				return LogicEqual( entry.modes, "sp" );
+		return true;
+	}
+
+	void TriggerFanout( const idList<logicEntity_t> &sources, const logicEntity_t &source, const logicEntity_t &trigger,
+						const char *target, const char *field ) const {
+		if ( !*target )
+			return;
+		// G_UseTargets2 walks every matching targetname. Several helpers for
+		// one BSP entity cannot cover a second receiver of the same name.
+		int expected = 0, actual = 0;
+		for ( int i = 0; i < sources.Num( ); ++i ) {
+			if ( i == source.id || !LogicEqual( sources[ i ].Get( "targetname" ), target ) )
+				continue;
+			++expected;
+			for ( int j = first[ i ]; j >= 0; j = next[ j ] )
+				if ( LogicEqual( out[ j ].Get( "source_targetname" ), target ) ) {
+					++actual;
+					break;
+				}
+		}
+		if ( expected > 1 && actual != expected ) {
+			char counts[ 48 ];
+			snprintf( counts, sizeof( counts ), "%d/%d", actual, expected );
+			Row( source, field, target, trigger.Get( "name" ), counts, "unresolved", "incomplete target fan-out" );
+		}
+	}
+
+	void TriggerText( const logicEntity_t &source, const logicEntity_t &owner, const char *key,
+					  const char *expected ) const {
+		const char *actual = owner.Get( key );
+		if ( !LogicEqual( expected, actual ) )
+			Row( source, key, expected, owner.Get( "name" ), actual, "missing",
+				 "trigger identity or activation changed" );
+	}
+
+	void TriggerNumber( const logicEntity_t &source, const logicEntity_t &owner, const char *key, double expected,
+						bool required = false ) const {
+		const char	*actual = owner.Get( key );
+		char		*end;
+		const double value = strtod( actual, &end );
+		if ( ( *actual ? !*end : !required ) && fabs( expected - value ) <= 0.00001 )
+			return;
+		char wanted[ 48 ];
+		snprintf( wanted, sizeof( wanted ), "%.9g", expected );
+		Row( source, key, wanted, owner.Get( "name" ), actual, "missing", "trigger flag or timing changed" );
+	}
+
+	void Trigger( const idList<logicEntity_t> &sources, const logicEntity_t &source ) const {
+		const char *cls	 = source.Get( "classname" );
+		const bool	once = LogicEqual( cls, "trigger_once" );
+		if ( ( !once && !LogicEqual( cls, "trigger_multiple" ) ) || *source.Get( "model" ) != '*' )
+			return;
+		const logicEntity_t *owner = nullptr;
+		for ( int i = first[ source.id ]; i >= 0; i = next[ i ] ) {
+			if ( !LogicEqual( out[ i ].Get( "classname" ), "trigger_multiple" ) ||
+				 !LogicEqual( out[ i ].Get( "brush_trigger" ), "1" ) )
+				continue;
+			if ( owner )
+				Row( source, "trigger", cls, owner->Get( "name" ), out[ i ].Get( "name" ), "missing",
+					 "multiple brush triggers for one source" );
+			owner = &out[ i ];
+		}
+		if ( !owner ) {
+			Row( source, "trigger", cls, Get( source.id, "name" ), "", "unresolved", "no exported brush trigger" );
+			return;
+		}
+		const char *name = owner->Get( "name" );
+		TriggerText( source, *owner, "source_classname", cls );
+		TriggerText( source, *owner, "source_targetname", source.Get( "targetname" ) );
+		TriggerText( source, *owner, "source_target", source.Get( "target" ) );
+		TriggerText( source, *owner, "source_soundset", source.Get( "soundSet" ) );
+		if ( *source.Get( "noise" ) && !*owner->Get( "snd_trigger" ) )
+			Row( source, "snd_trigger", source.Get( "noise" ), name, "", "missing", "trigger sound absent" );
+		if ( atof( source.Get( "radius" ) ) )
+			TriggerNumber( source, *owner, "hide_radius", atof( source.Get( "radius" ) ) );
+		TriggerFanout( sources, source, *owner, source.Get( "target" ), "target_fanout" );
+		if ( ScriptValue( source.Get( "usescript" ) ) && index.Available( title, source.Get( "usescript" ) ) ) {
+			char function[ 64 ];
+			snprintf( function, sizeof( function ), "%sicarus_runner_%d", LogicEqual( title, "jk3" ) ? "jk3::" : "",
+					  source.id );
+			TriggerText( source, *owner, "function", function );
+		}
+
+		// G_SpawnGEntityFromSpawnVars applies skill exclusions before
+		// Touch_Multi. PLAYER_ONLY takes precedence over NPC_ONLY.
+		const int flags = int( strtol( source.Get( "spawnflags" ), nullptr, 10 ) );
+		TriggerNumber( source, *owner, "source_spawnflags", flags );
+		TriggerNumber( source, *owner, "not_easy", ( flags & 256 ) != 0 );
+		TriggerNumber( source, *owner, "not_medium", ( flags & 512 ) != 0 );
+		TriggerNumber( source, *owner, "not_hard", ( flags & 1024 ) != 0 );
+		const bool npc = !( flags & 1 ) && ( flags & 16 );
+		const bool any = !( flags & ( 1 | 16 ) );
+		TriggerNumber( source, *owner, "noClient", npc );
+		TriggerNumber( source, *owner, "npc_touch", npc );
+		TriggerNumber( source, *owner, "anyTouch", any );
+		TriggerNumber( source, *owner, "actor_touch", any );
+		if ( !( flags & 1 ) )
+			TriggerText( source, *owner, "npc_touch_name", source.Get( "NPC_targetname" ) );
+		TriggerNumber( source, *owner, "inactive", ( flags & 128 ) != 0 );
+		TriggerNumber( source, *owner, "require_use", ( flags & 4 ) != 0 );
+		TriggerNumber( source, *owner, "facing", ( flags & 2 ) != 0 );
+		if ( flags & 2 ) {
+			double pitch = 0, yaw = atof( source.Get( "angle" ) ), roll = 0;
+			sscanf( source.Get( "angles" ), "%lf %lf %lf", &pitch, &yaw, &roll );
+			const char *angles = owner->Get( "trigger_angles" );
+			double		p, y, r;
+			if ( sscanf( angles, "%lf %lf %lf", &p, &y, &r ) != 3 || fabs( p - pitch ) > 0.00001 ||
+				 fabs( y - yaw ) > 0.00001 || fabs( r - roll ) > 0.00001 )
+				Row( source, "trigger_angles", *source.Get( "angles" ) ? source.Get( "angles" ) : source.Get( "angle" ),
+					 name, angles, "missing", "facing direction changed" );
+		}
+		const char				*team	 = source.Get( "team" );
+		const bool				 academy = LogicEqual( title, "jk3" );
+		int						 id		 = *team && academy ? -1 : 0;
+		static const char *const teams[] = { "TEAM_FREE", "TEAM_PLAYER", "TEAM_ENEMY", "TEAM_NEUTRAL" };
+		for ( int i = 0; i < 4; ++i )
+			if ( LogicEqual( team, teams[ i ] + 5 ) || ( academy && LogicEqual( team, teams[ i ] ) ) )
+				id = i;
+		TriggerNumber( source, *owner, "trigger_team", id );
+		if ( academy && ( flags & 32 ) && *source.Get( "max_pilots" ) )
+			TriggerText( source, *owner, "max_pilots", source.Get( "max_pilots" ) );
+		// Both SP field tables use F_INT for delay. Only repeatable
+		// triggers can schedule the separate target2 clear event.
+		TriggerNumber( source, *owner, "delay", strtol( source.Get( "delay" ), nullptr, 10 ) );
+		const double wait = once ? -1 : atof( source.Get( "wait" ) );
+		TriggerNumber( source, *owner, "wait", wait, true );
+		if ( wait >= 0 ) {
+			// Preserve the authored value. idTrigger_Multi::Spawn applies
+			// the retail FRAMETIME correction once when the brush spawns.
+			TriggerNumber( source, *owner, "random", atof( source.Get( "random" ) ) );
+			const char *exit = source.Get( "target2" );
+			TriggerText( source, *owner, "exit_target", exit );
+			if ( *exit ) {
+				const double speed = atof( source.Get( "speed" ) );
+				TriggerNumber( source, *owner, "exit_delay", speed ? speed : 1 );
+				TriggerFanout( sources, source, *owner, exit, "exit_fanout" );
+			}
+		}
+	}
+
 	void Entity( const logicEntity_t &e ) const {
 		const int	id		= e.id;
 		const char *cls		= e.Get( "classname" );
@@ -591,7 +741,10 @@ class logicAudit_t {
 				continue;
 			const char *target = e.Get( "target" );
 			if ( !*target ) {
-				if ( trigger && !*e.Get( "usescript" ) &&
+				// A volume can switch ambient sets, emit sound or conceal
+				// its occupant without activating another entity.
+				if ( trigger && !*e.Get( "usescript" ) && !*e.Get( "soundSet" ) && !*e.Get( "noise" ) &&
+					 !atof( e.Get( "radius" ) ) && !( LogicEqual( cls, "trigger_multiple" ) && *e.Get( "target2" ) ) &&
 					 ( LogicEqual( cls, "trigger_once" ) || LogicEqual( cls, "trigger_multiple" ) ) )
 					Row( e, "target", "", Get( i, "name" ), "", "unresolved", "trigger without target or use script" );
 				continue;
@@ -635,7 +788,10 @@ public:
 		}
 		fputs( "title\tmap\tentity\tclass\tflags\tfield\texpected\towner\tbinding\tstatus\tseverity\treason\n",
 			   report );
+		const bool campaign = Campaign( );
 		for ( int i = 0; i < sources.Num( ); ++i ) {
+			if ( campaign )
+				Trigger( sources, sources[ i ] );
 			Entity( sources[ i ] );
 			const char *alias = sources[ i ].Get( "NPC_targetname" );
 			if ( first[ i ] >= 0 || !*alias || !LogicPrefix( sources[ i ].Get( "classname" ), "NPC_" ) )

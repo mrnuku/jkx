@@ -205,6 +205,64 @@ def cast_bindings(tool, root, title):
                               for field in ("cast_owner", "cast_profile")}
 
 
+def trigger_bindings(tool, root, title):
+    world = entity(classname="worldspawn")
+    # PLAYER_ONLY wins over NPC_ONLY. Keep fire and MULTIPLE separate from
+    # the three skill exclusions, NPC name, use button and facing direction.
+    flags = 1 | 2 | 4 | 8 | 16 | 128 | 256 | 1024 | 2048
+    source = (
+        world
+        + entity(classname="trigger_once", model="*1", spawnflags=flags, target="pulse", angle=90,
+                 wait=2, delay=1.75, usescript="test", parm12="hello")
+        + entity(classname="trigger_multiple", model="*2", spawnflags=512 | 16, target="pulse", target2="pulse",
+                 team="TEAM_ENEMY", speed=0.25, wait=2, random=2, NPC_targetname="ally")
+        + entity(classname="target_relay", targetname="pulse") * 2
+        + entity(classname="trigger_multiple", model="*3", spawnflags=4, target="pulse", target2="pulse")
+        + entity(classname="trigger_multiple", model="*4", soundSet="forest", noise="switch", radius=72)
+    )
+    common = dict(classname="trigger_multiple", brush_trigger=1, source_target="pulse")
+    once = dict(common, q3_source_entity=1, name="switch", source_classname="trigger_once", source_spawnflags=flags,
+                not_easy=1, not_hard=1, inactive=1, require_use=1, facing=1, trigger_angles="0 90 0",
+                wait=-1, delay=1, source_parm12="hello", function=("jk3::" if title == "jk3" else "") + "icarus_runner_1")
+    npc = dict(common, q3_source_entity=2, name="vol", source_classname="trigger_multiple", source_spawnflags=528,
+               not_medium=1, npc_touch=1, noClient=1, npc_touch_name="ally", trigger_team=2 if title == "jk3" else 0,
+               exit_target="pulse", exit_delay=0.25, wait=2, random=2)
+    either = dict(common, q3_source_entity=5, name="any", source_classname="trigger_multiple", source_spawnflags=4,
+                  require_use=1, actor_touch=1, anyTouch=1, wait=0, exit_target="pulse", exit_delay=1)
+
+    local = dict(classname="trigger_multiple", brush_trigger=1, q3_source_entity=6, name="local",
+                 source_classname="trigger_multiple", actor_touch=1, anyTouch=1, wait=0,
+                 source_soundset="forest", snd_trigger="switch_shader", hide_radius=72)
+
+    def findings(last=4):
+        export = ("Version 3\n" + world + entity(**once) + entity(**npc) + entity(**either)
+                  + entity(**local)
+                  + entity(classname="target_relay", q3_source_entity=3, source_targetname="pulse")
+                  + entity(classname="target_relay", q3_source_entity=last, source_targetname="pulse")
+                  + entity(classname="helper", q3_source_entity=1, not_easy=1, function="icarus_runner_1"))
+        rows = run(tool, root, title, source, export, "void icarus_runner_1( entity owner ) {}\n")
+        return {(r["owner"], r["field"]) for r in rows if r["severity"] != "info"}
+
+    assert not findings()
+    # A duplicate target for source 3 cannot replace omitted source 4.
+    assert findings(3) == {(name, "target_fanout") for name in ("switch", "vol", "any")} | {
+        ("vol", "exit_fanout"), ("any", "exit_fanout")}
+    once.pop("not_easy")
+    once.pop("source_parm12")
+    once.update(source_spawnflags=flags ^ 8, not_medium=1, inactive=0, require_use=0, trigger_angles="0 0 0",
+                delay=1.75, wait=2, npc_touch=1, function="")
+    npc.update(npc_touch_name="player", trigger_team=1, exit_delay=1, random=-98)
+    either.pop("actor_touch")
+    local.update(source_soundset="cave", snd_trigger="", hide_radius=70)
+    assert findings() == {
+        *(("switch", key) for key in ("not_easy", "source_spawnflags", "not_medium", "inactive", "require_use",
+                                      "trigger_angles", "delay", "wait", "npc_touch", "function", "parm12")),
+        *(("vol", key) for key in ("npc_touch_name", "trigger_team", "exit_delay", "random")),
+        ("any", "actor_touch"),
+        *(("local", key) for key in ("source_soundset", "snd_trigger", "hide_radius")),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mapvalidator", type=Path)
@@ -213,6 +271,7 @@ def main():
     scratch.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="map-logic-", dir=scratch) as work:
         for title in ("jk2", "jk3"):
+            trigger_bindings(tool, Path(work), title)
             cast_bindings(tool, Path(work), title)
             for direct in (True, False):
                 behavior_slots(tool, Path(work), title, direct)

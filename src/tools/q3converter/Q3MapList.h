@@ -1,6 +1,8 @@
 // Copyright (C) 2026 JKX
 #pragma once
 
+class idStr;
+
 namespace q3converter {
 struct mapEntry_t {
 	const char *id;
