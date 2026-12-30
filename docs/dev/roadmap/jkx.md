@@ -291,6 +291,14 @@ and General on the touch layout. On all four homes Back now restores
 Advanced, then the invoking Settings control. Previously the first Back
 focused the adjacent Classic Game Options tab, which has a different action.
 
+Repeat with `--languages` for JK2MP desktop and JK3SP touch at 720p
+Vulkan. Advanced originally used the engine's twelve-language list.
+JKX now uses the same fifteen choices as the four Classic setup panels.
+The widget and `sys_lang` agreed on Chinese (14), cancellation (14),
+Japanese (13) and Korean (12). Both reloads restored language focus.
+The touch run opens General first. `jkx_ui_access.py` compares the
+order, values and label keys across both layouts and all four variants.
+
 Run `tools/tests/jkx_ui_loading.py --q4 <retail-root>` for the seven
 720p Vulkan loading pairs. The four SP processes presented 59–61 startup
 frames each. Retained traces showed geometry and draw calls for steps

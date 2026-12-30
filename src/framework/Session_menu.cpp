@@ -3234,9 +3234,11 @@ void idSessionLocal::PublishRetainedGame( idUserInterface *gui ) {
 	}
 	gui->SetStateInt( "game.corpseTime", corpseTime );
 	int language = 0;
-	for ( int i = 0; i < RETAINED_GAME_LANGUAGE_COUNT; i++ ) {
-		if ( !idStr::Icmp( cvarSystem->GetCVarString( "sys_lang" ), RETAINED_GAME_LANGUAGES[ i ] ) ) {
+	const char *currentLanguage = cvarSystem->GetCVarString( "sys_lang" );
+	for ( int i = 0; const char *name = Session_GameLanguage( i ); i++ ) {
+		if ( !idStr::Icmp( currentLanguage, name ) ) {
 			language = i;
+			break;
 		}
 	}
 	gui->SetStateInt( "game.language", language );
@@ -3309,18 +3311,25 @@ void idSessionLocal::HandleRetainedGameRequest( idUserInterface *gui, const char
 			guiMainMenu->SetStateInt( "corpse_time_choice", value );
 			ApplyMainMenuCorpseTimeChoice( guiMainMenu );
 			break;
-		case 3:
-			if ( value < 0 || value >= RETAINED_GAME_LANGUAGE_COUNT ) {
+		case 3: {
+			const char *language = Session_GameLanguage( value );
+			if ( !language ) {
 				return;
 			}
-			if ( idStr::Icmp( cvarSystem->GetCVarString( "sys_lang" ), RETAINED_GAME_LANGUAGES[ value ] ) ) {
-				cvarSystem->SetCVarString( "sys_lang", RETAINED_GAME_LANGUAGES[ value ] );
-				guiMainMenu->SetStateInt( "curr_lang", value );
+			if ( idStr::Icmp( cvarSystem->GetCVarString( "sys_lang" ), language ) ) {
+				cvarSystem->SetCVarString( "sys_lang", language );
+				for ( int i = 0; i < RETAINED_GAME_LANGUAGE_COUNT; i++ ) {
+					if ( !idStr::Icmp( language, RETAINED_GAME_LANGUAGES[ i ] ) ) {
+						guiMainMenu->SetStateInt( "curr_lang", i );
+						break;
+					}
+				}
 				// The reload re-activates the page; it returns to Language.
 				gui->SetStateBool( "game.languageReloaded", true );
 				HandleMainMenuCommands( "reloadLanguage ; reloadGuis" );
 			}
 			break;
+		}
 		default:
 			return;
 	}

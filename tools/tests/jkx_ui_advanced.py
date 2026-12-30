@@ -36,9 +36,34 @@ def check(q4, interface):
     print(f"Passed {path}", flush=True)
 
 
+def languages(q4, interface):
+    tag = f"ui7lang-{interface}-{time.time_ns()}"
+    home = "jk2mp" if interface == "desktop" else "jk3sp"
+    report = ["sys_lang", "openq4_retainedGui widget game_language", "openq4_retainedGui report"]
+    general = [*activate("touch-tab-general"), "waitMsec 600"] if interface == "touch" else []
+    commands = ["disconnect", "waitMsec 1600", *activate(home + "-front-settings"), "waitMsec 1400",
+                *activate(home[:3] + "-setup-native"), "waitMsec 1000", *general, *report,
+                f'screenshot "screenshots/{tag}-chinese.png"', "wait 4",
+                *activate("game_language"), *press("up"), *press("back"), *report]
+    for language in ("japanese", "korean"):
+        commands.extend([*activate("game_language"), *press("up"), *press("accept"), "waitMsec 1500",
+                         *report, f'screenshot "screenshots/{tag}-{language}.png"', "wait 4"])
+    with preserve_profile():
+        path, log = run(q4, 1280, "chinese", tag, commands, home, True, interface=interface)
+    names = re.findall(r'"sys_lang" is:"([^"]+)"', log)
+    values = re.findall(r"RETAINED_GUI_WIDGET id=game_language .*?accepted=(\d+) ", log)
+    focus = re.findall(r"RETAINED_GUI path=guis/menu/settings/game.rui focus=(\S+)", log)
+    if (names != ["chinese", "chinese", "japanese", "korean"] or values != ["14", "14", "13", "12"]
+            or focus != ["game_autoreload"] + ["game_language"] * 3
+            or re.search(r"RETAINED_GUI_OPERATION \S+ failed", log)):
+        raise ValueError(f"{path}: language mismatch {names} {values} {focus}")
+    print(f"Passed {path}", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--languages", action="store_true")
     args = parser.parse_args()
     for interface in ("desktop", "touch"):
-        check(args.q4.resolve(strict=True), interface)
+        (languages if args.languages else check)(args.q4.resolve(strict=True), interface)

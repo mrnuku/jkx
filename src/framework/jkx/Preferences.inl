@@ -1,4 +1,15 @@
 // Copyright (C) 2026 JKX
+#ifndef ID_DEDICATED
+// The JKX package overrides Game Options for both HUD styles. Its desktop
+// and touch language choices use the same IDs as the Classic setup page.
+static const char *Session_GameLanguage( int index ) {
+	if ( !idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		return index >= 0 && index < jkx::SetupLanguageCount ? jkx::setupLanguages[ index ] : NULL;
+	}
+	return index >= 0 && index < RETAINED_GAME_LANGUAGE_COUNT ? RETAINED_GAME_LANGUAGES[ index ] : NULL;
+}
+#endif
+
 static const char *MainMenuCrosshairPrefix( const idDict &dict ) {
 	return dict.FindKey( "crosshair_0" ) ? "crosshair_" : "mtr_crosshair";
 }

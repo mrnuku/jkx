@@ -6,6 +6,7 @@ from composition import extend
 from retained_controls import controls_document
 from retained_game import CROSSHAIRS, game_document
 from retained_jedi import campaign_bindings, setup_pages, video_warning
+from retained_mp_menus import choice_popup
 from retained_settings_page import settings_page_document
 from retained_settings_rows import scale_tall
 from retained_system import (APPLY_EXIT, DISCARD_LIVE, LIVE, both, choice, gate, listed,
@@ -55,6 +56,16 @@ def _game(touch=False):
     row = next(node for node in walk_nodes(page["root"]) if node["id"] == "game_crosshair")
     row["control"]["maximumValue"] = st("game.crosshairCount")
     _after(row["control"], "parts", "maximumValue")
+    # Keep the fitted frame and navigation. Use the same autonyms and
+    # indices as Classic setup, including Korean, Japanese and Chinese.
+    nodes = {node["id"]: node for node in walk_nodes(page["root"])}
+    entries = [(f"#str_{989910 + i}", i) for i in range(15)]
+    popup, options = choice_popup("game_language", entries, nodes["game_language-popup"]["properties"]["width"]["value"])
+    nodes["game_language"]["control"]["options"] = options
+    content = nodes["game_language-content"]
+    content["children"] = next(n["children"] for n in walk_nodes(popup) if n["id"] == content["id"])
+    if not touch:
+        scale_tall(extend(page), content)
     return page
 
 

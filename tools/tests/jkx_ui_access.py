@@ -31,6 +31,19 @@ def reachable(points, first):
 
 
 class ClassicAccess(unittest.TestCase):
+    def test_advanced_languages(self):
+        setup = {node["id"]: node for node in walk(document("settings")["root"])}
+        for path in ("settings/game", "touch/game"):
+            nodes = {node["id"]: node for node in walk(document(path)["root"])}
+            options = nodes["game_language"]["control"]["options"]
+            self.assertEqual(len(options), 15)
+            for option in options:
+                self.assertEqual(prop(nodes[option["parts"]["label"]], "text"), option["label"])
+            for title, mode in product(("jk2", "jk3"), ("", "arena-")):
+                classic = setup[f"{title}-setup-{mode}options-51"]["control"]["options"]
+                self.assertEqual([(o["value"], o["label"]) for o in options],
+                                 [(o["value"], o["label"]) for o in classic])
+
     def test_home(self):
         page = document("jedi")
         nodes = {n["id"]: n for n in walk(page["root"])}
