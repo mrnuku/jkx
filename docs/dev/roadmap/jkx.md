@@ -448,12 +448,28 @@ and the multiplayer Force page number together. The check covers
 navigation and the key sequence automatically. Inspect the group
 captures for localization, including ellipses on long binding lists.
 
+Run `tools/tests/jkx_ui_rewards.py --q4 <retail-root>` for the Academy
+style reward. A temporary Yavin1b exit opened the mandatory choice.
+At 1280×720 Vulkan, Current Style and New Style fit the panel after
+measuring the retained typeface on its fitted canvas. Changing Fast to
+Strong and confirming added only the Strong bit (132 to 140 in this
+profile). The active style and hilt stayed unchanged. The reward closed
+and Mission Complete opened. This checks the exit handoff independently
+of reaching it through campaign progression.
+
+Run `tools/tests/jkx_ui_walkers.py --q4 <retail-root>` for both SP titles.
+Pit showed the Outcast walker meter and Yavin1b showed the Academy
+walker panel. Each 720p Vulkan run recorded vehicle states 0 → 1 → 0
+with mounted aim between boarding and voluntary release. The captures
+showed the normal dials restored and the exit prompt gone after 3.2 s.
+Both walkers were temporary spawns on unchanged maps.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live checks remain for interrupted transfers, Siege results, mounted
-optics and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
+Live checks remain for interrupted transfers, Siege results, stationary
+emplacements and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.
 

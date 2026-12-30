@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 73 · **Fixture** 10 · **Unverified** 9 · **Separate** 2
+**Live** 75 · **Fixture** 10 · **Unverified** 7 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -65,7 +65,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | SP | Mission failure and retry | `hud/mission_failed` | `reason` | [Result](../../src/game/jkx/sp/hud/Result.inl) | Live UI3 — Restart Pit and Yavin1b once. Mid-level checkpoint remains unverified. |
 | JK3SP | Tier → briefing and mission | `hud/mission_select` | `foreground` | [Campaign](../../src/game/jkx/jk3sp/script/Campaign.cpp) | Live UI5 — Reject a missing map and reselect Yavin1b. |
 | JK3SP | Mission → Force and weapons | `hud/mission_loadout` | `foreground` | [Campaign](../../src/game/jkx/jk3sp/script/Campaign.cpp) | Live UI5 — Back through allocation and verify equipment on travel. |
-| JK3SP | Saber reward or style selection | `hud/saber_campaign` | `styleOnly` | [SaberMenuHud](../../src/game/jkx/jk3sp/weapon/SaberMenuHud.inl) | Unverified — Enter the style reward, change stance and confirm. |
+| JK3SP | Saber reward or style selection | `hud/saber_campaign` | `styleOnly` | [SaberMenuHud](../../src/game/jkx/jk3sp/weapon/SaberMenuHud.inl) | Live UI7 — Yavin1b reward changed Fast to Strong, unlocked it once and returned to the summary with the same active style. |
 | MP | Force allocation and presets | `hud/force_allocation` | `templates` | [ForceMenu](../../src/game/jkx/mp/ForceMenu.inl) | Live UI5 — Cancel and confirm, then verify the acknowledged level after respawn. |
 | MP | In-match player editor | `hud/player_setup` | `art.background_pic` | [PlayerSetup](../../src/game/jkx/common/hud/PlayerSetup.inl) | Live UI7 — Both clients selected a portrait from Pause → Player. Imperial Worker and Alora 2 persisted through respawn. |
 | JK3MP | In-match saber editor | `hud/saber_setup` | `focusCategory` | [SaberMenuHud](../../src/game/jkx/jk3mp/SaberMenuHud.inl) | Live UI7 — Cancel retained single_5. Dual and staff previews changed colors during play. The final staff bound both blades on respawn. |
@@ -88,7 +88,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | SP | Pickups and campaign warnings | `hud/status_campaign` | `chargeAlpha` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Both titles showed the battery bolt and disruptor pickup, cleared both, then removed the empty-ammo warning after refill. |
 | All | Weapon, Force or inventory selection | `hud/status_selector` | `jk.inventory` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Cycle inventory in SP. Verify MP selector expiry separately. |
 | JK3SP | Datapad artwork and Moves | `hud/pad_academy` | `page` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI6 — Open Moves and inspect saber clearance. |
-| SP | Mount and emplacement indicators | `hud/status_vehicle` | `page` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Mount a vehicle and compare optics before and after dismount. |
+| SP | Mount and emplacement indicators | `hud/status_vehicle` | `page` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Pit and Yavin1b walkers showed distinct meters and mounted aim. Dismount restored both on-foot HUDs. Check emplacements separately. |
 | All | Rocket lock | `hud/status_lock` | `count` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Lock geometry. Verify a moving target and release. |
 | All | Damage overlay | `hud/status_blob` | `blob` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Impact layout. Take damage and wait for fade. |
 | All | Power tint | `hud/status_tint` | `rage` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Academy SP first-person Rage reddened the view and faded into recovery. Arena tints retain UI6 fixture coverage. |
