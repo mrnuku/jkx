@@ -22,7 +22,7 @@ FRONT = (
     ("SP", "singleplayer", "jk.rank", "CampaignRoutes", "New Game → difficulty"),
     ("SP", "singleplayer", "jk.modifiers", "CampaignRoutes", "Difficulty → density, variety, equipment and seed"),
     ("JK3SP", "singleplayer", "jk.stage", "CampaignRoutes", "Creation → character (1) and saber (2)"),
-    ("SP", "loadgame", "jk.load", "CampaignSlots", "Load Game or in-session save browser"),
+    ("SP", "loadgame", "jk.load", "CampaignSlots", "Load Game → select a manual save and preview"),
     ("All", "settings", "jk.setup", "Settings", "Setup → Outcast (2) or Academy (3)"),
     ("All", "settings", "jk.video", "Settings", "Video → graphics choices"),
     ("All", "settings", "jk.paused", "Settings", "Pause → Setup → return to current session"),
@@ -50,8 +50,10 @@ FRONT = (
 
 GAMEPLAY = (
     ("All", "classic_controls", "pause", "hud/Controls.inl", "Escape → pause, controls, quit"),
+    ("SP", "classic_controls", "storage", "sp/hud/Storage.inl", "Pause → New Save or Load"),
+    ("SP", "classic_controls", "storageConfirm", "sp/hud/StorageHud.inl", "Selected save → overwrite or delete confirmation"),
     ("All", "classic_cursor", "stretch", "hud/MenuCursor.inl", "In-game pointer"),
-    ("SP", "mission_failed", "reason", "hud/MenuCursor.inl", "Mission failure"),
+    ("SP", "mission_failed", "reason", "sp/hud/Result.inl", "Mission failure and retry"),
     ("JK3SP", "mission_select", "foreground", "jk3sp/script/Campaign.cpp", "Tier → briefing and mission"),
     ("JK3SP", "mission_loadout", "foreground", "jk3sp/script/Campaign.cpp", "Mission → Force and weapons"),
     ("JK3SP", "saber_campaign", "styleOnly", "jk3sp/weapon/SaberMenuHud.inl", "Saber reward or style selection"),

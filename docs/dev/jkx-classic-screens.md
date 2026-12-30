@@ -16,7 +16,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 | SP | New Game → difficulty | `menu/singleplayer` | `jk.rank` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
 | SP | Difficulty → density, variety, equipment and seed | `menu/singleplayer` | `jk.modifiers` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
 | JK3SP | Creation → character (1) and saber (2) | `menu/singleplayer` | `jk.stage` | [CampaignRoutes](../../src/framework/jkx/CampaignRoutes.inl) |
-| SP | Load Game or in-session save browser | `menu/loadgame` † | `jk.load` | [CampaignSlots](../../src/framework/jkx/CampaignSlots.inl) |
+| SP | Load Game → select a manual save and preview | `menu/loadgame` † | `jk.load` | [CampaignSlots](../../src/framework/jkx/CampaignSlots.inl) |
 | All | Setup → Outcast (2) or Academy (3) | `menu/settings` | `jk.setup` | [Settings](../../src/framework/jkx/Settings.inl) |
 | All | Video → graphics choices | `menu/settings` | `jk.video` | [Settings](../../src/framework/jkx/Settings.inl) |
 | All | Pause → Setup → return to current session | `menu/settings` | `jk.paused` | [Settings](../../src/framework/jkx/Settings.inl) |
@@ -41,8 +41,10 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 | JK3SP | Academy campaign map load | `menu/academy_loading` | `jk.briefing` | [Loading](../../src/framework/jkx/Loading.inl) |
 | MP | Arena map load including Siege | `menu/arena_loading` | `jk.academy` | [Loading](../../src/framework/jkx/Loading.inl) |
 | All | Escape → pause, controls, quit | `hud/classic_controls` | `pause` | [Controls](../../src/game/jkx/hud/Controls.inl) |
+| SP | Pause → New Save or Load | `hud/classic_controls` | `storage` | [Storage](../../src/game/jkx/sp/hud/Storage.inl) |
+| SP | Selected save → overwrite or delete confirmation | `hud/classic_controls` | `storageConfirm` | [StorageHud](../../src/game/jkx/sp/hud/StorageHud.inl) |
 | All | In-game pointer | `hud/classic_cursor` | `stretch` | [MenuCursor](../../src/game/jkx/hud/MenuCursor.inl) |
-| SP | Mission failure | `hud/mission_failed` | `reason` | [MenuCursor](../../src/game/jkx/hud/MenuCursor.inl) |
+| SP | Mission failure and retry | `hud/mission_failed` | `reason` | [Result](../../src/game/jkx/sp/hud/Result.inl) |
 | JK3SP | Tier → briefing and mission | `hud/mission_select` | `foreground` | [Campaign](../../src/game/jkx/jk3sp/script/Campaign.cpp) |
 | JK3SP | Mission → Force and weapons | `hud/mission_loadout` | `foreground` | [Campaign](../../src/game/jkx/jk3sp/script/Campaign.cpp) |
 | JK3SP | Saber reward or style selection | `hud/saber_campaign` | `styleOnly` | [SaberMenuHud](../../src/game/jkx/jk3sp/weapon/SaberMenuHud.inl) |

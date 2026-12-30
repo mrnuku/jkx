@@ -3,6 +3,8 @@
 ## Classic main menus
 
 - Both games now offer the same graphics presets and editable Custom settings from the main menu and pause. Settings supplied by the launcher stay in effect.
+- Campaign pause and load screens now fit widescreen displays. You can replace a selected manual save after confirmation or keep using Save Game to create a new slot.
+- After a failed Outcast mission, press Fire to retry or Escape to choose a save.
 
 - Jedi Outcast’s starfield now fills widescreen displays in single-player and multiplayer. The emblems turn at their original speed. Reduced motion keeps them still.
 - Switching games or modes and returning from credits now brings the selected menu back into view.

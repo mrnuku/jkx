@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI2 complete under JKX-R05. UI3–UI7 planned.** Bring Outcast up to the widescreen
+**UI0–UI3 complete under JKX-R05. UI4–UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -148,6 +148,36 @@ also verified pause input ownership after both exits. Outcast SP
 confirmation and rollback with window widths 1280 → 1024 → 1280.
 Live MP pause, physical device changes and controller input remain
 integrated checks for UI7.
+
+### UI3 campaign screens
+
+Outcast uses one animated emblem and full-width starfield across
+difficulty and quit. Both titles frame their load browser, pause controls,
+pointer, text and credit roll around the original 640×480 layout.
+Loading backgrounds cover the viewport independently of the progress bar.
+New Save keeps Raven's free-slot behavior. A separate overwrite action
+requires a selected manual slot, defaults to No and rechecks file identity
+after pending writes. Outcast Fire now requests the session checkpoint
+instead of opening the Q4 restart screen. Academy's visible failure rows
+and pointer input share the same bounds.
+
+The staged LLVM 23.1.7 Release build passed the native combat policy and
+retained UI gates, document regeneration, pack checks, interaction, band
+and loading tick fixtures. The isolated 720p Vulkan runs of
+`tools/tests/jkx_ui_campaign_cycle.py` covered both SP titles.
+
+| Source | Observed result |
+|---|---|
+| `home` | Selected Jedi Master, cancelled the modifier dropdown and returned home. Academy rendered two distinct head choices, the purple blade and Back through character creation. |
+| `pause` | Pit and Yavin1b opened save and load, cancelled Classic and session overwrite prompts, resumed, disconnected, selected the saved thumbnail and restored gameplay from the home browser. |
+| `retry` | Fatal damage displayed both failure pages. Fire on Pit and keyboard checkpoint selection on Yavin1b each reloaded the current development map exactly once. |
+
+UI7 should check physical pointer alignment, a full campaign credits roll,
+and transitions at higher resolutions. Academy logged two Vulkan vertex
+ring overflow warnings during menu entry, also present in UI2. Captured
+previews were intact. Inspect the skipped draws during transition checks.
+The retry runs exercised fresh level restarts under devmap. They do not
+qualify restoring a mid-level checkpoint or confirming a destructive save.
 
 ## Enhanced Encounters campaign
 
