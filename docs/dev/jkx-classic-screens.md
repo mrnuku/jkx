@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 64 · **Fixture** 11 · **Unverified** 17 · **Separate** 2
+**Live** 66 · **Fixture** 11 · **Unverified** 15 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -41,7 +41,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | Join → server browser and filters | `menu/joingame` † | `join.classic` | [ArenaBrowser](../../src/framework/jkx/ArenaBrowser.inl) | Live UI4 — Refresh while selected. Server reorder has fixture coverage. |
 | MP | Server lookup | `menu/joingame` † | `join.lookup.open` | [ArenaJoin](../../src/framework/jkx/ArenaJoin.inl) | Live UI4 — Open lookup and back out. |
 | MP | New favorite | `menu/joingame` † | `join.newFavorite.open` | [ArenaJoin](../../src/framework/jkx/ArenaJoin.inl) | Live UI4 — Focus the address and return to the browser. |
-| MP | Password challenge | `menu/joingame` † | `join.password.open` | [ArenaJoin](../../src/framework/jkx/ArenaJoin.inl) | Unverified — Join a protected server and retry with a corrected password. |
+| MP | Password challenge | `menu/joingame` † | `join.password.open` | [ArenaJoin](../../src/framework/jkx/ArenaJoin.inl) | Live UI7 — Both browsers selected a protected favorite and submitted an incorrect password through password-entry. |
 | MP | Host → mode, map and bot slots | `menu/createserver` † | `create.draft` | [ArenaHost](../../src/framework/jkx/ArenaHost.inl) | Live UI7 — Begin started FFA Raven and FFA2 with a local player and one selected bot. Disconnect restored Play. |
 | MP | Host → mode picker | `menu/createserver` † | `create.jkModeIndex` | [ArenaHost](../../src/framework/jkx/ArenaHost.inl) | Live UI4 — Cancel and retain the original mode. |
 | MP | Host → Advanced | `menu/createserver` † | `advanced.visible` | [Host](../../src/framework/jkx/Host.inl) | Live UI4 — Enter from a campaign and return without changing its mode. |
@@ -49,7 +49,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | JK3MP | Quick Bots | `menu/createserver` † | `quickBots.visible` | [Host](../../src/framework/jkx/Host.inl) | Live UI7 — Changed Alora to Cultist, returned to the calling slot and then to Quick Bots. Cultist joined as client 1. |
 | JK3MP | Solo | `menu/createserver` † | `create.solo` | [SettingsArena](../../src/framework/jkx/SettingsArena.inl) | Live UI4 — Open Solo and exit back to Play. |
 | MP | Connect, transfer and retry | `menu/connect` | `connect.phase` | [Connection](../../src/framework/jkx/Connection.inl) | Live UI4 — Cancel an unanswered connection. Interrupt a transfer separately. |
-| MP | Connection notice or password prompt | `menu/msgbox` † | `jk.notice` | [CampaignMessages](../../src/framework/jkx/CampaignMessages.inl) | Unverified — Check the actual dialog on rejection and retry from the notice. |
+| MP | Rejected connection password prompt | `menu/msgbox` † | `jk.retry` | [CampaignMessages](../../src/framework/jkx/CampaignMessages.inl) | Live UI7 — Correcting the password in each title’s retry field admitted the client and loaded FFA Raven or FFA2. |
 | JK2SP | Outcast campaign map load | `menu/outcast_loading` | `jk.shot` | [Loading](../../src/framework/jkx/Loading.inl) | Fixture UI3 — Loading ticks. Check artwork through an actual transition. |
 | JK3SP | Academy campaign map load | `menu/academy_loading` | `jk.briefing` | [Loading](../../src/framework/jkx/Loading.inl) | Fixture UI3 — Loading ticks. Verify briefing at the final progress tick. |
 | MP | Arena map load including Siege | `menu/arena_loading` | `jk.academy` | [Loading](../../src/framework/jkx/Loading.inl) | Fixture UI3 — Loading ticks. Check both arena backgrounds and Siege. |

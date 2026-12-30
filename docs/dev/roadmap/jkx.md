@@ -314,8 +314,17 @@ Run `python tools/tests/jkx_classic_screens.py` to check the register.
   replacing them. Width estimates precede fitting and wrapping. See the
   Spanish controls check below. Inspect French arena options at 4:3.
 - The FFA Raven two-client foundations run added Outcast follow, restart,
-  free camera and reconnect evidence to Academy's FFA2 checks. Network
-  password rejection and retry do not certify the password dialog.
+  free camera and reconnect evidence to Academy's FFA2 checks.
+
+Run `python tools/tests/jkx_ui_password.py --q4 <retail-root>` for
+the two distinct password panels. On staged 720p Vulkan, JK2MP and
+JK3MP opened Play → Join → Favorites, selected the loopback server and
+submitted an incorrect password through the browser editor. The server
+rejected it even with a valid default configured. The blocking dialog
+focused `jk2-retry-field` or `jk3-retry-field`. Committing the correction
+through the retained editor admitted the client and loaded FFA Raven or
+FFA2 respectively. The fixture restores the isolated favorites file.
+Physical typing, retry cancellation and interrupted transfers remain open.
 
 Run `tools/tests/jkx_ui_listen.py` with `--q4 <retail-root>` and
 `--home jk2mp`, then with `--home jk3mp --touch`. Both staged 720p
