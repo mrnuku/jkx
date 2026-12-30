@@ -403,7 +403,7 @@ static bool RecoverTerrainCorner( const bspView_t &bsp, const bspSurface_t &surf
 // Use the map reader's own tangent basis, including its convention at axial poles.
 static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
 								float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report,
-								const collisionHull_t *terrain = NULL, float *blendPlane = NULL ) {
+								const collisionHull_t *terrain = NULL, float *blendPlane = NULL, bool welded = false ) {
 	idVec3		   rows[ 2 ];
 	const idVec3   normal( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] );
 	idMapBrushSide basis;
@@ -443,6 +443,27 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			xy[ j ].Set( axes[ 0 ].ToVec3( ) * position, axes[ 1 ].ToVec3( ) * position );
 		}
 		float coverage = 0.0f;
+		// Prefer a normal grid fit. On directly linked draws only, Raven
+		// can weld a corner beyond the grid rounding error. Require an
+		// anchored vertex and the original winding to face this side.
+		if ( welded ) {
+			const idVec3 a		= TerrainVertex( points[ 0 ] ).xyz;
+			const idVec3 b		= TerrainVertex( points[ 1 ] ).xyz;
+			const idVec3 c		= TerrainVertex( points[ 2 ] ).xyz;
+			const idVec3 cross	= ( c - a ).Cross( b - a );
+			const float	 facing = cross * normal;
+			if ( facing <= 0 || facing * facing < 0.999f * 0.999f * cross.LengthSqr( ) )
+				continue;
+			bool  anchored = false;
+			float furthest = 0;
+			for ( int j = 0; j < 3; ++j ) {
+				const float offset = idMath::Fabs( normal * TerrainVertex( points[ j ] ).xyz - side.plane.distance );
+				anchored |= offset <= planeTolerance;
+				furthest = Max( furthest, offset );
+			}
+			if ( !anchored || furthest > 0.25f )
+				continue;
+		}
 		if ( terrain != NULL && surface.type == MST_PLANAR ) {
 			// RBSP batches coplanar faces with separate UV islands. Only the
 			// portion inside this source hull can establish this side's basis.
@@ -455,7 +476,7 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			idWinding footprint;
 			for ( int j = 0; j < 3; ++j ) {
 				const idVec3 point( points[ j ].xyz[ 0 ], points[ j ].xyz[ 1 ], points[ j ].xyz[ 2 ] );
-				if ( idMath::Fabs( normal * point - side.plane.distance ) > planeTolerance ) {
+				if ( !welded && idMath::Fabs( normal * point - side.plane.distance ) > planeTolerance ) {
 					break;
 				}
 				footprint.AddPoint( point );
@@ -501,10 +522,10 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			center /= 3.0f;
 			// A welded corner may drift off the original plane. Require a matching
 			// edge and the triangle centroid on the side, not just a shared edge.
-			if ( onPlane < 2 ) {
+			if ( !welded && onPlane < 2 ) {
 				continue;
 			}
-			if ( idMath::Fabs( normal * center - side.plane.distance ) > planeTolerance ) {
+			if ( !welded && idMath::Fabs( normal * center - side.plane.distance ) > planeTolerance ) {
 				if ( split < 0 || !side.source.surface || surface.type != MST_TRIANGLE_SOUP ||
 					 !RecoverTerrainCorner( bsp, surface, normal, side.plane.distance, planeTolerance, indices, points,
 											split, blendPlane != NULL, settings, report ) ) {
@@ -531,7 +552,8 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 				const idVec3	  outward( bound.normal[ 0 ], bound.normal[ 1 ], bound.normal[ 2 ] );
 				// Raven's swept-box bevels are absent from the editable
 				// hull and can cut across its authored render triangles.
-				if ( !terrain->sides[ j ].compilerBevel && outward * center - bound.distance > planeTolerance ) {
+				if ( !terrain->sides[ j ].compilerBevel && !( welded && &terrain->sides[ j ] == &side ) &&
+					 outward * center - bound.distance > planeTolerance ) {
 					matches = false;
 					break;
 				}
@@ -563,6 +585,9 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 		}
 	}
 	if ( largest == 0 ) {
+		if ( terrain && !welded && side.source.surface > 0 && report.error == MAP_OK ) {
+			return BrushTextureMatrix( bsp, side, surface, matrix, settings, report, terrain, blendPlane, true );
+		}
 		return false;
 	}
 	// Only planar draw surfaces share one UV basis across the whole vertex array.
