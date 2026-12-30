@@ -14,7 +14,7 @@ def run(q4):
     cfg.parent.mkdir(parents=True, exist_ok=True)
     commands = ["developer 1", "d_ai 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1", "jkx_enemyEquipment 0", "jkx_enemyVariety 0",
-                "jkx_encounterSeed 0", "jkx_enemyDensity 1", "devmap jk2/pit", "waitMsec 1000",
+                "g_skill 1", "jkx_encounterSeed 0", "jkx_enemyDensity 1", "devmap jk2/pit", "waitMsec 1000",
                 "jkx_enemyDensity 2", "restartLevel", "waitMsec 1000"]
     position = ["god", "notarget", "remove tavion", "setviewpos 232 -1080 264 180", "wait 8"]
     commands += position
@@ -51,7 +51,17 @@ def run(q4):
         if name == "reserved":
             commands += ["remove reserve", "wait 6"]
         expected.append((name, actor, accepted))
-    commands += ["jkx_enemyDensity 1", "d_ai 0", "quit"]
+    # Use the authored boss and the same clear platform as the admitted wave.
+    # Masked sources must disappear before trigger dispatch can award a slot.
+    commands += ["jkx_enemyDensity 4", "devmap jk2/pit", "waitMsec 1600", "god", "echo BEGIN_protected",
+                 "setviewpos 232 -1080 264 180", "wait 8"]
+    for title, model in (("jk2", "stormtrooper"), ("jk3", "academy_snowtrooper")):
+        commands += [f'spawn combat_actor_spawner name masked_{title} title {title} def_spawn_actor {model} '
+                     'spawn_excluded_skills 2 q3_source_entity 9901 reinforcement_count 1 '
+                     'reinforcement_1_origin "312 -1144 192" reinforcement_1_density 2 '
+                     'source_origin "312 -1080 217" origin "312 -1080 217" actor_z_offset "-24"',
+                     "wait 4", f"trigger masked_{title}", "wait 8"]
+    commands += ["listEntities", "echo END_protected", "jkx_enemyDensity 1", "d_ai 0", "quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -64,10 +74,16 @@ def run(q4):
     finally:
         cfg.unlink()
     runs = re.findall(r"JKX campaign encounters density=(\d) variety=0 equipment=0 seed=(\d+)", log)
-    if ([level for level, seed in runs] != ["1", "1", "2"] or runs[0] != runs[1]
+    if ([level for level, seed in runs] != ["1", "1", "2", "4"] or runs[0] != runs[1]
             or runs[0][1] == runs[2][1] or any(seed == "0" for level, seed in runs)):
         raise RuntimeError(f"Restart or new campaign settings diverged: {runs}")
     print("campaign starts", runs)
+    protected = log.partition("BEGIN_protected")[2].partition("END_protected")[0]
+    if (any(f"spawned entity 'masked_{title}'" not in protected for title in ("jk2", "jk3"))
+            or re.findall(r"^\s*\d+:\s+tavion\s+\S+\s+(\S+)", protected, re.M) != ["tavion"]
+            or re.search(r"^\s*\d+:.*\smasked_jk[23]", protected, re.M)
+            or "JKX reinforcement source=" in log.partition("density=4 variety=0")[2]):
+        raise RuntimeError("The boss or difficulty mask changed the protected encounter")
     for name, actor, accepted in expected:
         section = log.partition("BEGIN_" + name)[2].partition("END_" + name)[0]
         counts = re.findall(rf"JKX encounter {name} .* spawned (\d+)", section)

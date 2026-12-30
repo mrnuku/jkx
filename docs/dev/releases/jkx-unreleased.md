@@ -4,6 +4,7 @@
 
 - Both games now offer **Campaign modifiers** on the Classic New Game difficulty screen. Keep the original encounters or request up to 2×, 3× or 4× enemy numbers where space permits. Variety and equipment affect only reinforcements. Bosses and friendly characters stay unchanged.
 - Enter a seed to repeat your rolls or leave it at 0 for an automatic seed. Back saves your choices for the next campaign. Loading a save keeps that campaign’s settings.
+- Re-export older loose maps with the updated converter to add reinforcement positions. Once exported, the same map supports every density setting.
 
 ## Classic HUD
 

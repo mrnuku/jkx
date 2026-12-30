@@ -355,7 +355,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-[Enhanced Encounters E0–E8](roadmap/jkx.md#enhanced-encounters-campaign) is planned for JK2SP and JK3SP under JKX-R05. Original encounters remain the default.
+[Enhanced Encounters E0–E8](roadmap/jkx.md#enhanced-encounters-campaign) is complete for JK2SP and JK3SP under JKX-R05. Original encounters remain the default.
 
 The [retail map export campaign](roadmap/jkx.md#retail-map-export-campaign) passed strict conversion and sealing on all 102 BSPs. Gameplay qualification remains separate.
 The [ICARUS campaign](roadmap/jkx.md#icarus-campaign) verified 61 scripted map loads on Vulkan. Missing inputs and deferred callback owners remain documented separately.

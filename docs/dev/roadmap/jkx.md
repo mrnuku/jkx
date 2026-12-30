@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E7 implemented under JKX-R05. E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E8 complete under JKX-R05.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -128,8 +128,8 @@ On Vulkan Pit, the 1× original remained alone. At 2× a direct Outcast
 stormtrooper and a triggered Academy snowtrooper each gained one extra.
 A second activation awarded none. The player blocked one position and a
 ledge failed support. These were controlled placements in a mixed-title
-scene. E8 still needs real campaign waves, cleanup and objective progression,
-capacity exhaustion and higher densities. E6 owns reload checks.
+scene. E8 records campaign waves, cleanup, progression, capacity exhaustion
+and higher densities. E6 owns reload checks.
 
 ### E5 reinforcement variety and equipment
 
@@ -158,8 +158,7 @@ on Vulkan Pit, both the Outcast stormtrooper and Academy snowtrooper lost
 10 of 50 shield points to an E-11 hit. Each fired its assigned primary
 attack and dropped the corresponding repeater or flechette pickup. The
 3× Outcast wave produced one officer and one ordinary trooper in addition
-to its original. Campaign-wide balance and observed frequencies remain
-for E8.
+to its original. E8 records observed equipment frequencies for one seed.
 
 ### E6 campaign persistence
 
@@ -180,7 +179,7 @@ snowtrooper received a repeater and 50 shield points on both branches.
 After restoring and exiting to Pit2, the new world retained 2×, original
 variety, heavy equipment and seed 10 despite changed defaults. The E5
 gear check also passed with campaign settings fixed before launch.
-E8 still covers authored encounters in both campaigns.
+E8 covers authored encounters in both campaigns.
 
 ### E7 campaign modifiers
 
@@ -244,19 +243,55 @@ largest squad, current block flags and actors in movement recovery.
 instrumented game frame. A recovery sample alone cannot prove a lasting
 navigation stall. The counters are off by default.
 
-Capture an unmodified baseline before changing spawn behavior. Use Kejim Post
-and Artus Detention for triggered squads, keys, Jan and crowded interiors.
-Use Hoth 2, Yavin1b and Taspir1 for snowtroopers, creatures, Rosh, cinematic
-transitions and saber encounters. Include a boss encounter and a map with no
-eligible enemies. Verify original actor counts and activation order at 1×,
-then exercise each higher tier with fixed seeds and mixed difficulty masks.
-Check both immediate and delayed spawns, including a save between waves.
+#### Authored wave samples
 
-Run grouped Vulkan checks in the staged runtime. Record actual reinforcements,
-peak live entities, squad sizes, AI and frame times, navigation stalls and
-objective completion. Verify that exhausted capacity skips extras first.
-Keep placement examples and test coordinates in fixtures. Do not introduce
-map-specific spawn tables or bake random NPC choices into map geometry.
+`tools/tests/jkx_encounter_campaign.py` used Release Vulkan at 1280×720,
+medium skill, seed 42891, high variety and heavy equipment. At each
+density the fixture activated up to eight existing combat spawners by
+name and counted automatic waves too. Each column lists 1×/2×/3×/4×
+in order unless marked otherwise. The game and NPC medians measure
+instrumented simulation work in milliseconds over 144–145 frames per run.
+They exclude rendering and loading. Background conversion overlapped
+some samples, so use these numbers for sizing only.
+
+| Scene | Living originals | Extras | Peak entities at 4× | Median game ms | Median NPC ms |
+|---|---:|---|---:|---|---|
+| Kejim Post | 14 | 0/7/14/22 | 2947 | 1.0/0.8/0.9/0.9 | 0.66/0.59/0.72/0.71 |
+| Artus Detention | 14 | 0/8/16/23 | 2449 | 0.6/0.6/0.8/0.6 | 0.37/0.39/0.46/0.37 |
+| Hoth 2 | 11 | 0/8/15/22 | 1516 | 0.7/1.0/1.0/1.5 | 0.29/0.54/0.60/0.91 |
+| Yavin1b | 6 | 0/0/0/0 | 736 | 0.7/0.7/0.7/0.6 | 0.27/0.26/0.27/0.24 |
+| Taspir1 | 11 | 0/10/20/30 | 1577 | 0.6/0.8/1.3/1.4 | 0.30/0.54/0.95/1.13 |
+
+Original wave identity, order and living totals held at all four settings.
+Jan and Rosh stayed unique. Both opening objectives remained active on
+Post and Hoth's first objective succeeded. Two Post positions were
+occupied at 4×. The 97 extras at 4× carried 78 E-11s, 12 repeaters and
+7 flechettes. Armor counts were 23 unarmored, 41 with 25 and 33 with 50.
+All 22 Hoth extras retained snowtrooper profiles. Pit retained one Tavion
+at 4× and both titles' medium-excluded test spawners disappeared before
+activation. E6 covers saving between waves.
+
+The initial Post survey had an exit trigger without a destination. Its
+pre-campaign baseline also lacked that link. With a verified Base export
+installed, the native Outcast survey accepts `jk2-runners brush-world
+jk2-next-base kejim_base`. The linked export added only the exit entity
+and retained all 93 sites. Repeating 1× and 4× with `--travel` reproduced
+the same living totals, with one more entity. The authored trigger loaded
+Base, returned control to Kyle and retired all eight sampled Post actors
+and their 22 extras. Base retained 4×, high variety, heavy equipment
+and seed 42891 after the fixture reset the menu defaults.
+
+The live sample used matching infantry navigation. Older auxiliary
+navigation files on Post and Hoth 2 were stale. No large-hull or vehicle
+navigation claims follow from these infantry checks. Existing loose maps
+need a new native export to gain formation fields. Only Post, Artus
+Detention, Hoth 2 and Taspir1 were refreshed for the live wave checks.
+
+No sample recorded blocked or recovering actors. Artus showed one squad
+of up to four at 2× and 3×. Other scenes reported no active squads in
+the sample window. These short probes establish admission and resource
+use. Full mission playthroughs, sustained pursuit, squad tactics and
+balance across seeds remain playtesting work. Keep coordinates in fixtures.
 
 ## ICARUS campaign
 
