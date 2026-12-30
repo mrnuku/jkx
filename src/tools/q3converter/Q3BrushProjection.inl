@@ -139,8 +139,8 @@ static bool BrushRingCorners( const bspView_t &bsp, const bspSurface_t &surface,
 // RBSP triangle order need not follow the perimeter. Recover a snapped
 // T-junction only when the two boundary edges lead to on-plane endpoints
 // and the source ST agrees with interpolation. Never move a brush plane.
-static bool RecoverBrushEdge( const bspView_t &bsp, const bspSurface_t &surface, axialBrushVertex_t *v,
-							  const bool *onPlane, int index, const mapSettings_t &settings, mapReport_t &report ) {
+static bool BoundaryNeighbours( const bspView_t &bsp, const bspSurface_t &surface, int index, int ends[ 2 ],
+								const mapSettings_t &settings, mapReport_t &report ) {
 	const uint64_t work = uint64_t( surface.indexCount ) + surface.vertexCount;
 	if ( work > settings.geometry.limits.maximumReferences - report.references ) {
 		report.error		  = MAP_GEOMETRY_ERROR;
@@ -164,22 +164,48 @@ static bool RecoverBrushEdge( const bspView_t &bsp, const bspSurface_t &surface,
 			}
 		}
 	}
-	int ends[ 2 ], count = 0;
+	int count = 0;
 	for ( int i = 0; i < surface.vertexCount; ++i ) {
 		if ( edges[ i ] > 2 ) {
 			return false;
 		}
 		if ( edges[ i ] == 1 ) {
-			if ( count == 2 || !onPlane[ i ] ) {
+			if ( count == 2 ) {
 				return false;
 			}
 			ends[ count++ ] = i;
 		}
 	}
-	float fraction;
-	if ( count != 2 || !BrushEdgeFraction( v[ ends[ 0 ] ], v[ ends[ 1 ] ], v[ index ], fraction ) ) {
+	return count == 2;
+}
+
+static bool RecoverBrushEdge( const bspView_t &bsp, const bspSurface_t &surface, axialBrushVertex_t *v,
+							  const bool *onPlane, int index, const idVec3 &normal, float distance,
+							  const mapSettings_t &settings, mapReport_t &report ) {
+	int ends[ 2 ];
+	if ( !BoundaryNeighbours( bsp, surface, index, ends, settings, report ) )
 		return false;
+	// Several consecutive junctions may have been welded to the same
+	// neighbouring edge. Follow the perimeter, never an interior diagonal.
+	for ( int i = 0; i < 2; ++i ) {
+		int previous = index;
+		for ( int steps = 0; !onPlane[ ends[ i ] ]; ++steps ) {
+			int next[ 2 ];
+			if ( steps >= surface.vertexCount || ends[ i ] == index ||
+				 !BoundaryNeighbours( bsp, surface, ends[ i ], next, settings, report ) )
+				return false;
+			const int forward = next[ 0 ] == previous ? 1 : 0;
+			if ( next[ 1 - forward ] != previous )
+				return false;
+			previous  = ends[ i ];
+			ends[ i ] = next[ forward ];
+		}
 	}
+	float			   fraction;
+	axialBrushVertex_t sample = v[ index ];
+	sample.xyz -= normal * ( normal * sample.xyz - distance );
+	if ( !BrushEdgeFraction( v[ ends[ 0 ] ], v[ ends[ 1 ] ], sample, fraction ) )
+		return false;
 	v[ index ].xyz.Lerp( v[ ends[ 0 ] ].xyz, v[ ends[ 1 ] ].xyz, fraction );
 	return true;
 }
@@ -229,7 +255,8 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 		corner[ i ] = true;
 	}
 	for ( int i = 0; i < count; ++i ) {
-		if ( onPlane[ i ] || RecoverBrushEdge( bsp, surface, v, onPlane, i, settings, report ) ) {
+		if ( onPlane[ i ] ||
+			 RecoverBrushEdge( bsp, surface, v, onPlane, i, normal, side.plane.distance, settings, report ) ) {
 			continue;
 		}
 		// Raven can weld a corner shared by multiple faces, not just a
