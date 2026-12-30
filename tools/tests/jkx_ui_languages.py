@@ -131,6 +131,8 @@ def inventory(files):
         raise ValueError("Missing staged JKX menu, HUD or loading labels")
     # Common.cpp supplies the phase names after initialization.rui loads.
     # RetainedUI_DrawInitialization maps these six messages to steps 1–6.
+    # KeysFromBindingForMenu supplies unbound rows outside the document.
+    keys["#str_07133"].update(("guis/menu/settings/controls.rui", "guis/menu/touch/controls.rui"))
     for phase in range(104346, 104352):
         keys[f"#str_{phase}"].add("guis/loading/initialization.rui")
     # Session_PublishRetainedStorage supplies storage and VR profile modes.
@@ -215,7 +217,7 @@ def audit(language, banks, keys, boxes, choices, measure):
                 arena_fallback.append(key)
         if "\ufffd" in text or KEY.search(text):
             malformed.append(key)
-        elif ADVANCED.intersection(keys[key]) or ARENA.intersection(keys[key]):
+        else:
             # One missing separator silently changes every subsequent
             # choice index. Result notices also carry printf arguments.
             base = lookup(english, key)
@@ -280,7 +282,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", type=Path, default=ROOT / ".install")
     parser.add_argument("--report", type=Path, default=ROOT / ".tmp/jkx/ui-languages.json")
-    parser.add_argument("--strict", action="store_true", help="also fail English fallback")
+    parser.add_argument("--strict", action=argparse.BooleanOptionalAction, default=True,
+                        help="fail English fallback across all documents (default)")
     args = parser.parse_args()
     languages = sorted(p.name.removesuffix("_jkx.lang") for p in (ROOT / "content/jkx/strings").glob("*_jkx.lang"))
     failed = False

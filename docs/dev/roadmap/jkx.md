@@ -344,24 +344,30 @@ cover map loads. Remote download interruption is a separate check.
   cancelled it and returned from Game Options to the invoking button.
   The hidden window ignored Back before and after the explicit test
   opt-in. Repeat on a physical pad with a focused window.
-- `jkx_ui_languages.py` audited 2,282 keys and 18,761 label
-  references in 15 languages. All IDs resolved with fallback, with no
+- `jkx_ui_languages.py` audited 2,283 keys and 18,761 label
+  references in 15 languages. All IDs resolved locally, with no
   malformed entries or missing glyphs. Outcast gained 290 control
   strings per supplemental language, 248 from matching Academy English
   prompts and 42 separately translated. The Classic asset fixture
   checked 789 required keys per language without fallback.
   The audit now includes loading documents and six native startup phases.
-  The Polish audit has no English fallbacks. Chinese, Japanese and
-  Korean still use English for 448 keys each outside Advanced and the
-  audited MP pages, down from 817 before the arena pass. Each
-  gained 157 more entries after the earlier 28 settings, server, profile
-  and loading keys and 81 General and storage entries. All 266 Advanced
-  keys now resolve locally in all 15 languages, including the storage
-  and VR profile messages supplied by the session. The audit checks
-  choice separators and format arguments, measures desktop captions
-  against their header column and skips placeholder widths for dynamic
-  control values. It includes inactive routes. Check the per-key consumers in
-  `.tmp/jkx/ui-languages.json` before replacing inherited strings.
+  Chinese, Japanese and Korean each gained the final 448 local
+  entries. Rebuild the three font subsets with `build_classic_fonts.py`.
+  English fallback now fails the default audit. Choice separators and
+  format argument order are checked across all audited documents.
+  Include the engine's unbound-key label in the local language banks.
+  The static report includes inactive routes and omits dynamic placeholder
+  widths. Widening Outcast SP binding captions reduced width warnings
+  from 446 to 392 across languages and layouts. These are candidates
+  for inspection before wrapping, fitting or scrolling. Check per-key
+  consumers in `.tmp/jkx/ui-languages.json`.
+- At 720p Vulkan, `jkx_ui_bindings.py --language japanese` exercised
+  Outcast SP desktop and touch and Academy MP touch. The Outcast weapon
+  group now fits both the baton/saber and bowcaster captions and displays
+  the localized unbound label. `jkx_ui_settings_cycle.py --language`
+  opened Graphics, Screen, Image, Effects and Experimental on Chinese
+  Outcast MP desktop and Korean Academy SP touch. These runs verified
+  focus and capture on each tab without applying device changes.
   At 720p Vulkan, Chinese JK2MP Setup showed the translated saber color,
   team default and Advanced button. The Advanced language check above
   covers the corrected selector. Width estimates precede fitting and wrapping. See the

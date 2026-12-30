@@ -1415,7 +1415,8 @@ def campaign_bindings(doc, root):
             for row, line in enumerate(lines):
                 index = 15 * section + row
                 name = f"jk-bind-{index}-{game}{suffix}"
-                width = 174 if ja else 151
+                # Give localized weapon names the same space in both campaigns.
+                width = 174 if ja or not mp else 151
                 key = f"#str_{base + (heading if mp else first + row * 2)}"
                 caption = text(name + "-label", key, rect(0, 0, width, pitch), idle, "right", 16)
                 if mp:

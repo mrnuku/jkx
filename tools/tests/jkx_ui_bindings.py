@@ -8,9 +8,9 @@ import time
 from jkx_ui_settings_cycle import HOMES, PROFILE, REPORT, ROOT, activate, press, preserve_profile, run
 
 
-def check(q4, home, touch, spanish):
+def check(q4, home, touch, spanish, language=None):
     interface = "touch" if touch else "desktop"
-    width, language = (960, "spanish") if spanish else (1280, "english")
+    width, language = (960, "spanish") if spanish else (1280, language or "english")
     label = f"bindings-{home}-{interface}-{language}-{time.time_ns()}"
     print(label, flush=True)
     tag = home[2] + ("mp" if home.endswith("mp") else "")
@@ -19,10 +19,11 @@ def check(q4, home, touch, spanish):
     devices = f"jk{tag[0]}-bindings-devices{tag[1:]}"
     tab = home[:3] + "-bindings-" + ("arena-" if home.endswith("mp") else "")
     row = "jk-bind-0-" + tag
-    commands = ["disconnect", "waitMsec 2000", "bind F10 _back", *activate(front), "waitMsec 1300", REPORT,
-                *activate(devices), "waitMsec 500", REPORT, *press("back"), "waitMsec 500", REPORT]
-    shots = ["capture", "bound"]
-    if spanish:
+    commands = ["disconnect", "waitMsec 2000", "bind F10 _back", "sys_lang", *activate(front), "waitMsec 1300", REPORT,
+                *activate(devices), "waitMsec 500", REPORT,
+                f'screenshot "screenshots/{label}-devices.png"', "wait 6", *press("back"), "waitMsec 500", REPORT]
+    shots = ["devices", "capture", "bound"]
+    if language != "english":
         for group in range(1, 8):
             if group == 4 and home.startswith("jk3"):
                 continue  # Academy has no separate Inventory group.
@@ -44,7 +45,8 @@ def check(q4, home, touch, spanish):
     # override supplies the actual markup. Check the loaded file separately.
     controls = "settings/controls.rui"
     loaded = "touch/controls.rui" if touch else controls
-    if (f"Vulkan: created swapchain {width}x720" not in log or re.search(r"RETAINED_GUI_OPERATION \S+ failed", log)
+    if (f'"sys_lang" is:"{language}"' not in log or f"Vulkan: created swapchain {width}x720" not in log
+            or re.search(r"RETAINED_GUI_OPERATION \S+ failed", log)
             or f"RETAINED_GUI_LOADED guis/menu/{loaded}" not in log
             or focus != [("jedi.rui" if key == front else controls, key)
                          for key in (first, "tab-mouse", devices, row, front, first, row, front)]):
@@ -69,9 +71,11 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--home", choices=HOMES, action="append")
     parser.add_argument("--touch", action="store_true", help="Exercise touch layout with reduced motion")
-    parser.add_argument("--spanish", action="store_true", help="Capture every Spanish group at 4:3")
+    locales = parser.add_mutually_exclusive_group()
+    locales.add_argument("--spanish", action="store_true", help="Capture every Spanish group at 4:3")
+    locales.add_argument("--language", help="Capture localized groups at 16:9")
     args = parser.parse_args()
     if not PROFILE.resolve(strict=True).is_relative_to((ROOT / ".tmp").resolve()):
         parser.error("Use an isolated test profile")
     for home in args.home or dict.fromkeys(HOMES):
-        check(args.q4.resolve(strict=True), home, args.touch, args.spanish)
+        check(args.q4.resolve(strict=True), home, args.touch, args.spanish, args.language)

@@ -13,6 +13,35 @@ MAPS = {"jk2sp": "jk2/pit", "jk3sp": "jk3/yavin1b"}
 REPORT = "openq4_retainedGui report"
 
 
+def localized(q4, home, language, touch):
+    """Inspect every native display tab without applying a device change."""
+    interface = "touch" if touch else "desktop"
+    label = f"display-{home}-{language}-{interface}-{time.time_ns()}"
+    setup = home[:3] + "-setup-"
+    commands = ["disconnect", "waitMsec 2000", "sys_lang", "ui_interfaceVariantActive",
+                *activate(home + "-front-settings"), "waitMsec 1400", *activate(setup + "video"),
+                "waitMsec 450", *activate(setup + "display"), "waitMsec 1500"]
+    tabs = ("graphics", "screen", "image", "effects", "experimental")
+    for tab in tabs:
+        commands.extend(activate("touch-tab-" + tab) if touch else ["openq4_retainedGui event tab_" + tab])
+        commands += ["waitMsec 600", REPORT, f'screenshot "screenshots/{label}-{tab}.png"', "wait 6"]
+        if touch:
+            commands += [*press("back"), "waitMsec 400"]
+    path, log = run(q4, 1280, language, label, commands, home, touch, interface=interface)
+    focus = re.findall(r"RETAINED_GUI path=guis/menu/settings/system.rui focus=(\S+)", log)
+    if (f'"sys_lang" is:"{language}"' not in log or f'"ui_interfaceVariantActive" is:"{interface}"' not in log
+            or "Vulkan: created swapchain 1280x720" not in log or re.search(r"RETAINED_GUI_OPERATION \S+ failed", log)
+            or len(focus) != len(tabs) or focus[0] != "settings_preset"
+            or focus[1] not in ("settings_display_device", "settings_multiscreen", "settings_window_mode")
+            or focus[2:] != ["settings_brightness", "settings_shadows", "settings_volumetrics"]):
+        raise ValueError(f"{path}: unexpected display tabs {focus}")
+    for tab in tabs:
+        shot = f"screenshots/{label}-{tab}.png"
+        if "Wrote " + shot not in log or not (PROFILE / "jkx" / shot).is_file():
+            raise ValueError(f"Missing {shot}")
+    print(f"Passed {path}", flush=True)
+
+
 def cycle(q4, home, source):
     label = f"settings-{home}-{source}-{time.time_ns()}"
     setup = home[:3] + "-setup-"
@@ -105,7 +134,11 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--home", choices=HOMES[:-1], action="append")
     parser.add_argument("--source", choices=("home", "pause", "display", "pause-display"), default="home")
+    parser.add_argument("--language", help="Inspect localized display tabs from the home screen")
+    parser.add_argument("--touch", action="store_true")
     args = parser.parse_args()
+    if (args.touch and not args.language) or (args.language and args.source != "home"):
+        parser.error("Use --language with the home route for localized desktop or touch checks")
     if not PROFILE.resolve(strict=True).is_relative_to((ROOT / ".tmp").resolve()) or recovery_pending():
         parser.error("Use an isolated test profile without pending display recovery")
     homes = args.home or (MAPS if args.source.startswith("pause") else HOMES[:-1])
@@ -113,4 +146,7 @@ if __name__ == "__main__":
         if args.source.startswith("pause") and variant not in MAPS:
             parser.error("Pause requires a staged single-player map")
         with preserve_profile():
-            cycle(args.q4.resolve(strict=True), variant, args.source)
+            if args.language:
+                localized(args.q4.resolve(strict=True), variant, args.language, args.touch)
+            else:
+                cycle(args.q4.resolve(strict=True), variant, args.source)
