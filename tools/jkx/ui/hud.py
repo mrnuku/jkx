@@ -230,13 +230,15 @@ def classic_mission(doc: HudDocument) -> dict:
     jedi = full("academy-controls", academy_pad(doc, page))
     doc.show("outcast-controls", NOT(academy))
     doc.show("academy-controls", academy)
-    panel = anchor(doc, "cc", [frame, heading, listing, empty, outcast, jedi], scale=1, ident="mission-canvas")
-    # Outcast stretches the complete 640x480 menu across the framebuffer.
-    for binding in doc.bindings:
-        if binding["id"] == "mission-canvas.scale":
-            binding["value"] = [0, 0, op("/", S("hud.width"), 960), op("/", S("hud.height"), 720), 0]
-    group = full("mission-page", [panel])
-    return group
+    first, last = S(doc.number("mission_first")), S(doc.number("mission_last"))
+    arrows = []
+    for name, y, tip, available in (("mission-up", 85, 0, op(">", first, 0)),
+                                    ("mission-down", 275, 10, op("<", first, last))):
+        arrow = ui.path("arrow", [(0, 10 - tip), (8, tip), (16, 10 - tip)], fill=ui.solid(blue))
+        arrows.append(vec(name, [arrow], ui.absolute(left=u(548), top=u(y), width=16, height=10)))
+        doc.show(name, AND(op("==", page, 0), available))
+    panel = anchor(doc, "cc", [frame, heading, listing, empty, *arrows, outcast, jedi], scale=1, ident="mission-canvas")
+    return full("mission-page", [panel])
 
 
 def objectives_document(*, strogg: bool) -> dict:

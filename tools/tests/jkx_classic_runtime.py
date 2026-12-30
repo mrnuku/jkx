@@ -201,7 +201,7 @@ def main():
         try:
             native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                        PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                       ["+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                       ["+set", "in_mouse", "0", "+set", "in_joystick", "0", "+set", "r_hiddenWindow", "1",
                         "+set", "ui_retained", "1", "+set", "ui_hudLayout", "1",
                         "+set", "fs_screenshotPath", "savepath", "+set", "r_screenshotCopyClipboard", "0",
                         "+set", "sys_lang", args.language, "+exec", "configs/" + cfg.name],

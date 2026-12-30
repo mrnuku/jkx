@@ -239,14 +239,14 @@ bool jkxSaberPreview::Draw( idPlayer &player, const idVec4 &rect, int category, 
 		view.shaderParms[ i ] = 1;
 	}
 	if ( moves ) {
-		// Academy Item_Model_Paint uses the stretched menu canvas. Crop the
-		// negative top symmetrically so Vulkan retains the same optical center.
-		view.x		= rect.x;
-		view.y		= 0;
-		view.width	= rect.z;
-		view.height = rect.w + 2 * rect.y;
+		// Crop the Moves panel's negative top symmetrically in menu space,
+		// preserving the optical center on the same canvas as the datapad.
+		const float top	   = Max( 0.f, rect.y );
+		const float height = rect.w - 2 * ( top - rect.y );
+		view.y			   = 240 + ( top - 240 ) * Min( 1.f, 1.f / ratio );
+		view.height		   = height * Min( 1.f, 1.f / ratio );
 		view.fov_x	= 50;
-		view.fov_y	= RAD2DEG( 2 * idMath::ATan( idMath::Tan( DEG2RAD( 25.0f ) ) * view.height / rect.w ) );
+		view.fov_y		   = RAD2DEG( 2 * idMath::ATan( idMath::Tan( DEG2RAD( 25.0f ) ) * height / rect.w ) );
 		view.vieworg.Set( -27.5f / 0.268f, 0, 17.5f );
 		if ( replace || replay ) {
 			const int selected = jkx::PreviewMoveSelection( move, replay );

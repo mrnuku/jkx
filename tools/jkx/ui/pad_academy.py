@@ -2,7 +2,7 @@
 """Academy datapad layers around the live 3D Moves demonstration."""
 import build_retained_screens as ui
 from panels import rect
-from remastered_hud_base import AND, OR, HudDocument, S, op, sel, u
+from remastered_hud_base import AND, OR, HudDocument, S, anchor, op, sel, u
 
 
 CLASSIC = "q4-decl/jk3/classic/"
@@ -101,11 +101,8 @@ def document():
         _show(doc, glow, AND(op(">", bounds[2], 0), op(">", bounds[3], 0))),
         # Preserve the converted material's animated scroll and additive stage.
         ui.picture("scanlines", CLASSIC + "scanlines", rect(0, 0, 640, 640), fit="fill")])
-    # Match the stretched objective text and the native render viewport.
-    canvas = ui.group("canvas", {**rect(0, 0, 640, 480), "transform": ui.transform()}, [
+    # Match the centered objective labels, pointer and Moves viewport.
+    canvas = anchor(doc, "cc", [
         _show(doc, background, S(doc.boolean("background"))),
-        _show(doc, controls, S(doc.boolean("controls")))])
-    width = S(doc.number("hud.width", 1280))
-    doc.bind("canvas.scale", "canvas", "transform", [
-        op("*", .5, op("-", width, 960)), 0, op("/", width, 960), 1, 0])
+        _show(doc, controls, S(doc.boolean("controls")))], scale=1, ident="canvas")
     return doc.build(ui.group("root", {**ui.FULL, "pointer-events": ui.keyword("none")}, [canvas]))

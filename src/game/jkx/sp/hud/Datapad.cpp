@@ -117,13 +117,15 @@ void jkx::datapadLayout_t::PublishColors( idUserInterface &gui ) const {
 	}
 }
 
-// Feed the visible part of the Outcast datapad from the same inventory used by saves.
+// Both datapads show active objectives first, then completed ones.
 void jkxDatapad::UpdateMissionPage( idPlayer &player, int first ) {
 	idUserInterface &gui	= *player.objectiveSystem;
 	const int		 active = player.inventory.objectiveNames.Num( );
 	const int		 total	= active + player.inventory.completedObjectives.Num( );
-	first					= idMath::ClampInt( 0, Max( 0, total - 3 ), first );
+	const int		 last	= Max( 0, total - 3 );
+	first					= idMath::ClampInt( 0, last, first );
 	gui.SetStateInt( "mission_first", first );
+	gui.SetStateInt( "mission_last", last );
 	for ( int row = 0; row < 3; ++row ) {
 		const int			   index = first + row;
 		const idObjectiveInfo *entry = NULL;

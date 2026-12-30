@@ -7,6 +7,7 @@ import re
 import textwrap
 import zipfile
 
+from jkx_classic_runtime import preserve_profile
 from jkx_title_runtime import PROFILE, ROOT, RUNTIME, native_run
 
 
@@ -46,8 +47,14 @@ def check_briefings():
 def check_summary_columns(fields):
     """Check the repeated Grip and border names and retained column alignment."""
     src = ROOT / "content/jkx/guis/hud/mission_select.rui"
-    document = json.loads(src.read_text(encoding="utf-8").split("\n", 1)[1])
-    nodes = {n["id"]: n["properties"] for n in document["root"]["children"][0]["children"]}
+    text = src.read_text(encoding="utf-8")
+    document = json.loads(text[text.index("{"):])
+    def walk(node):
+        yield node
+        for child in node.get("children", ()):
+            yield from walk(child)
+    base = next(n for n in walk(document["root"]) if n["id"] == "mission-base")
+    nodes = {n["id"]: n["properties"] for n in walk(base)}
     for key in ("saberRule", "forceRule"):
         if "background-color" not in nodes[key]:
             raise ValueError(f"Missing summary rule {key}")
@@ -354,13 +361,13 @@ def main():
         parser.error("--q4 is required for runtime checks")
     if args.arena:
         return check_arena_travel(args.q4)
-    for name in ("missing_test_exit", "t1_sour"):
+    for name in ("missing_test_exit", "missing_ui5_mission"):
         if (RUNTIME / f"jkx/maps/jk3/{name}.proc").exists():
             raise ValueError(f"{name} is staged, cannot test missing destination")
     cfg = PROFILE / "jkx/configs/campaign_check.cfg"
     label = "campaign-selection"
     commands = [
-        "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1",
+        "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1", "d_world 2",
         "devmap jk3/yavin1b", "waitMsec 9300", "god", "notarget",
         "testMission call jk3::prime configs/campaign_check.script", "wait 6",
         'spawn post_exit name missing_exit nextMap "jk3/missing_test_exit"',
@@ -416,6 +423,9 @@ def main():
             commands += [f"testMission call jk3::point{index} configs/campaign_check.script", "wait 6"]
         if args.captures and index in captures:
             commands += ["waitMsec 420", f'screenshot "screenshots/academy-{captures[index]}.png"', "wait 4"]
+        # Exercise the actual destination check even when every mission is installed.
+        if index == len(inputs) - 1:
+            commands += ["testMission call jk3::missing configs/campaign_check.script", "wait 6"]
         command = {"A": "attack", "D": "back 127", "U": "forward 127"}[key]
         commands.extend([f"openq4_testInput 100 {command}", "waitMsec 160", "openq4_testInput 0", "waitMsec 140"])
         if args.pointer and (x, y) in ((203, 60), (53, 65), (53, 130)):
@@ -438,7 +448,10 @@ def main():
     for shot in shots:
         if args.captures:
             commands += ["waitMsec 420", f'screenshot "screenshots/academy-{shot}.png"', "wait 4"]
-        commands += ["openq4_testInput 100 attack", "waitMsec 160", "openq4_testInput 0", "waitMsec 200"]
+        # Alignment confirms travel to Academy2 when that map is installed.
+        # The fixture ends on the alignment screen, after verifying the tier.
+        if shot != "alignment":
+            commands += ["openq4_testInput 100 attack", "waitMsec 160", "openq4_testInput 0", "waitMsec 200"]
     commands += ["echo SELECTION_DONE", "quit", ""]
     if cfg.exists() or fixture.exists():
         raise FileExistsError(cfg)
@@ -455,6 +468,11 @@ void preview() {
     entity player = sys.getEntity( "player1" );
     sys.println( "SELECT_PREVIEW " + player.getKey( "selection_page" ) + " " +
                  player.getKey( "selection_hover" ) + " " + player.getKey( "selection_preview" ) );
+}
+void missing() {
+    entity player = sys.getEntity( "player1" );
+    if ( player.getKey( "selection_map" ) == "t1_sour" ) { sys.println( "SELECTION_MAP_OK" ); }
+    player.setKey( "selection_map", "missing_ui5_mission" );
 }
 void redirect() {
     entity player = sys.getEntity( "player1" );
@@ -500,11 +518,15 @@ void verify() {
         cfg.write_text("\n".join(commands), encoding="ascii")
         log = native_run(RUNTIME / "jkx.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+set", "ui_retained", "1", "+exec", "configs/" + cfg.name],
-                         180, visible=True)
+                         ["+set", "ui_retained", "1", "+set", "cg_hudStyle", "classic",
+                          "+set", "in_mouse", "0", "+set", "in_joystick", "0",
+                          "+set", "r_hiddenWindow", "1", "+set", "fs_screenshotPath", "savepath",
+                          "+set", "r_screenshotCopyClipboard", "0", "+exec", "configs/" + cfg.name],
+                         480, visible=True, render_api="vulkan", script_quits=True)
     finally:
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
+    log = (PROFILE / "jkx/logs" / (label + ".log")).read_text(errors="replace")
     check_retained_mission(log)
     pages = re.findall(r"JKX campaign page=(\d+) tier=0 story=1", log)
     print("Campaign pages", pages)
@@ -535,7 +557,7 @@ void verify() {
         raise ValueError("Missing tier completion sequence")
     if pages != list("81562323434"):
         raise ValueError("Unexpected menu navigation")
-    for marker in ["configured compiled map 'jk3/missing_test_exit'", "campaign destination unavailable: t1_sour",
+    for marker in ["configured compiled map 'jk3/missing_test_exit'", "SELECTION_MAP_OK", "campaign destination unavailable: missing_ui5_mission",
                    "SELECTION_REJECT_OK", "campaign restored story=1 weapons=8718 heal=1 powercell=300",
                    "SELECTION_RANKS_OK", "SELECTION_OBJECTIVES_OK", "SELECTION_COMMIT_OK", "SELECTION_DONE"]:
         if marker not in log:
@@ -543,4 +565,5 @@ void verify() {
 
 
 if __name__ == "__main__":
-    main()
+    with preserve_profile():
+        main()

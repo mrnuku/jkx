@@ -2139,8 +2139,8 @@ struct selectionView_t {
 		Layer( "power16", "weapon_chosen_sabericon" );
 		Layer( "power17", "weapon_chosen_blastericon" );
 		const bool ready = loadout.Complete( story, bits );
-		Caption( "heading", layout.GetVec4( "weapon_choose_weapons_text" ), Localized( layout, "CHOOSEWEAPONS" ),
-				 colorWhite );
+		Caption( "heading", layout.GetVec4( confirm ? "weapon_weapons_chosen_text" : "weapon_choose_weapons_text" ),
+				 Localized( layout, confirm ? "WEAPONSCHOSEN" : "CHOOSEWEAPONS" ), colorWhite );
 		if ( confirm ) {
 			const char *map = state.GetString( "selection_map" );
 			for ( const option_t &mission : missions ) {

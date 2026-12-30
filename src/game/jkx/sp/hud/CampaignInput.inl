@@ -154,6 +154,25 @@ void jkxCampaign::MenuKey( const idCmdArgs &args ) {
 		input.buttons	  = enter ? BUTTON_USE : 0;
 		SelectionInput( *player, input, true, tab );
 	} else if ( CampaignDatapad( *player ) ) {
+		// The retained menu consumes these keys before the weapon-cycle
+		// bindings reach ScrollObjectives. Use the same inventory and page.
+		const int wheel = !idStr::Icmp( key, "wheelup" ) ? -1 : !idStr::Icmp( key, "wheeldown" ) ? 1 : 0;
+		if ( wheel ) {
+			player->ScrollObjectives( wheel );
+			return;
+		}
+		if ( !player->objectiveSystem->GetStateInt( "datapad_page" ) ) {
+			const int first = player->objectiveSystem->GetStateInt( "mission_first" );
+			const int last	= player->objectiveSystem->GetStateInt( "mission_last" );
+			if ( !idStr::Icmp( key, "home" ) || !idStr::Icmp( key, "end" ) ) {
+				player->ScrollObjectives( !idStr::Icmp( key, "home" ) ? -first : last - first );
+				return;
+			}
+			if ( !idStr::Icmp( key, "pgup" ) || !idStr::Icmp( key, "pgdn" ) ) {
+				player->ScrollObjectives( !idStr::Icmp( key, "pgup" ) ? -3 : 3 );
+				return;
+			}
+		}
 		if ( tab && jkx::DatapadToggleSP( common->BindingFromKey( "TAB" ) ) ) {
 			return;
 		}

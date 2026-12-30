@@ -1154,7 +1154,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 				renderSystem->SetUseUIViewportFor2D( false );
 				jkx::DrawMenuCursor( gameLocal.CampaignTitle( ) == jkx::GAME_JK3, false,
 									 player->objectiveSystem->GetStateInt( "datapad_x", "320" ),
-									 player->objectiveSystem->GetStateInt( "datapad_y", "380" ) );
+									 player->objectiveSystem->GetStateInt( "datapad_y", "380" ), true );
 				renderSystem->SetUseUIViewportFor2D( viewport );
 			}
 		}		
