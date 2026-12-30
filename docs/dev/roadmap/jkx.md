@@ -373,6 +373,16 @@ cover map loads. Remote download interruption is a separate check.
 - The FFA Raven two-client foundations run added Outcast follow, restart,
   free camera and reconnect evidence to Academy's FFA2 checks.
 
+Run `tools/tests/jkx_ui_review.py --q4 <retail-root>` for one-minute
+FFA and Team FFA intermissions on Imperial Labs and FFA2. Both players
+joined from Welcome. The second player used `kill` to break the tie.
+All four dedicated matches reached review with scores 0 and −1.
+Both 720p Vulkan clients showed the results automatically without a
+scoreboard request. The eight captures passed checks for the title,
+two player rows and local highlight against the archived server results.
+This covers an unequal score at time limit. Sudden death and rotation
+need separate evidence.
+
 Run `python tools/tests/jkx_ui_password.py --q4 <retail-root>` for
 the two distinct password panels. On staged 720p Vulkan, JK2MP and
 JK3MP opened Play → Join → Favorites, selected the loopback server and
@@ -610,7 +620,7 @@ The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live checks remain for interrupted transfers and other modes' intermissions.
+Live checks remain for interrupted transfers and CTF and Duel intermissions.
 Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.

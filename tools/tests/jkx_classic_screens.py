@@ -99,7 +99,8 @@ STATUS = (
     ("All", "flash", "clash", "Clash and effect flashes", "Live UI7 — Both JK2MP clients redrew shrinking flashes at the latest blade contact. Submission trace only."),
     ("MP", "network", "chart", "Lagometer samples", "Live UI7 — Both clients showed latency and loss columns at 100 ms delay, 20 ms jitter and 5% loss. The loss columns cleared after recovery."),
     ("MP", "powers", "phase", "Active power icons", "Live UI7 — Both clients showed rank-one Seeing and cleared the icon on expiry. Server and client agreed on the ten-second duration."),
-    ("MP", "scores", "rank", "Score display", "Live UI7 — Both FFA clients showed tied first, then distinct ranks and local highlights. The graph cleared both rows."),
+    ("MP", "scores", "rank", "Score display", "Live UI7 — Both FFA clients showed tied first, then distinct ranks and local highlights. The graph cleared both rows. "
+     "Timed FFA and Team FFA on Imperial Labs and FFA2 opened results automatically with distinct local highlights on both clients."),
     ("JK3MP", "radar", "contacts", "Siege radar and brackets", "Live UI7 — The green teammate arrow moved with the third Korriban player. Fighter brackets remain separate."),
     ("JK3MP", "siege", "frame.x", "Siege clock", "Live UI7 — Korriban showed the red attacker and green defender timers below radar. The attacker clock advanced with elapsed match time."),
     ("MP", "duel", "phase", "Duel opponents and Power Duel roles", "Live UI7 — Academy Power Duel showed 150 health for the lone player and 100 each for the pair. Ordinary Duel opponent display remains fixture-only."),
