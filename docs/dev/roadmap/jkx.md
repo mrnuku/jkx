@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI5 complete under JKX-R05. UI6–UI7 planned.** Bring Outcast up to the widescreen
+**UI0–UI6 complete under JKX-R05. UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -238,6 +238,41 @@ isolated profiles and English menus.
   Siege panels. UI7 still needs live Power Duel role changes, vote
   resolution and a Siege round result. The panel tests cover menu
   state and respawn, not full match progression.
+
+### UI6 gameplay overlays
+
+- Outcast datapad instruments now sit inside their frame. Academy Moves
+  fits the model and saber below the title. Both campaigns suppress
+  competing optics and messages on open datapads and failure screens.
+  The Classic caption panel reserves space above Outcast updates and
+  enlarged status dials. Turret sights retain the true projection center.
+- Match panels use the local client's scoreboard lifetime. The viewed
+  player supplies live meters. Death, free camera and follow have distinct
+  presentation. Keep Academy radar alarms running behind scores and keep
+  chat clear of enlarged dials. Close expired vote rows at their deadline.
+- Staged Vulkan checks used isolated profiles and hidden windows requested
+  at 1280×720. SDL changed some drawable sizes to 1290×752. The SP pixel
+  checks use the measured 720-high canvas. Kejim Post passed objective
+  and subtitle separation and expiry. Pit and Yavin1b produced 15 scale,
+  inventory and Classic/Stock captures and 33 datapad and HUD captures.
+  A further 26 Yavin1b captures verified the adjusted Moves viewport.
+- Two clients per arena ran `jkx_mp_prediction.py --hud ffa --hud-only`
+  with `--clients 2` and `--hud-arena` set to `jk2/ffa_raven` or
+  `jk3/ffa2`. Health and Force matched local simulation on 65 Outcast
+  samples and 67 Academy samples in the final Academy run. Both showed
+  two score rows, scaled HUDs and Classic recovery after Stock. These
+  checks do not qualify packed lighting. Academy's `--foundations jk3/ffa2`
+  also verified HUD ownership through follow, restart, free camera and
+  reconnect. The local slot stayed 1 and the viewed slot changed 0 → 1.
+- The Release combat policy and vehicle fixtures passed. Native coverage
+  includes expiry, death, respawn, intermission and style reset. All 23
+  retained layout checks passed, including 4:3, 16:9 and ultrawide
+  instrument transforms. Staged Classic assets passed 789 required keys
+  in each of 15 languages after correcting the check for Outcast map
+  caption encoding and CRLF in packaged strings.
+- Carry live mounted optics, Siege results, multiplayer intermission and
+  Outcast spectator changes into UI7. The checks above do not establish
+  physical input support or complete retail visual equivalence.
 
 ## Enhanced Encounters campaign
 

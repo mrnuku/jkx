@@ -942,11 +942,13 @@ def check_languages(game):
                 tables[name] = path.read_bytes()
             for name, raw in tables.items():
                 # The original Outcast string packages are Western Windows text.
-                legacy = name.endswith(("_jk2mp_server.lang", "_jk2_force.lang", "_datapad.lang",
-                                        "_jkx_objectives.lang", "_kejim_post_captions.lang",
-                                        "_kejim_base_captions.lang"))
-                if name.endswith("_jk2_results.lang") and language in retail:
-                    legacy = True
+                # Q3Convert emits one table per Outcast map, including maps
+                # outside Kejim. Academy and supplemental captions are UTF-8.
+                map_captions = (name.endswith("_captions.lang") and
+                                not name.endswith(("_jk3_captions.lang", "_jkx_captions.lang")))
+                legacy = language in retail and (map_captions or name.endswith((
+                    "_jk2mp_server.lang", "_jk2_force.lang", "_datapad.lang",
+                    "_jkx_objectives.lang", "_jk2_results.lang")))
                 table = raw.decode("cp1252" if legacy else "utf8")
                 for key, text in re.findall(r'^\s*"(#str_\d+)"[ \t]+(".*")', table, re.M):
                     if key not in required:
@@ -1649,7 +1651,7 @@ def check_media(game):
         raise ValueError("Expected distinct Academy menu keys")
     with zipfile.ZipFile(game / "jkx.pk4") as package:
         for path in (ROOT / "content/jkx/strings").glob("*_jkx_classic.lang"):
-            table = package.read(f"strings/{path.name}").decode("utf8")
+            table = package.read(f"strings/{path.name}").decode("utf8").replace("\r\n", "\n")
             for label in range(91200108, 91200117):
                 matches = re.findall(rf'^\s*"#str_{label}"[ \t]+(".*")$', table, re.M)
                 if len(matches) != 1 or not json.loads(matches[0]).strip():

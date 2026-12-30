@@ -10,6 +10,11 @@
 - Jedi Outcast’s starfield now fills widescreen displays in single-player and multiplayer. The emblems turn at their original speed. Reduced motion keeps them still.
 - Switching games or modes and returning from credits now brings the selected menu back into view.
 
+## Classic HUD
+
+- Outcast subtitles leave space for objective updates. Academy's Moves preview keeps the saber inside the datapad frame.
+- Enlarging the HUD keeps turret sights centered and selector icons between the meters. Multiplayer chat and spectator prompts leave room for the scoreboard.
+
 ## Classic multiplayer menus
 
 - The Join menu highlights your current team or Power Duel role while you browse. You can navigate Siege classes and objectives with the keyboard.
