@@ -146,6 +146,19 @@ class ReleaseMapTests(unittest.TestCase):
             self.assertEqual(audit_media_copies(root, packs, root, "video"),
                              dict(reviewed=1, identical=1, bytes=5, ambiguous=0))
 
+    def test_outcast_duelist_profiles_precede_scene_export(self):
+        import jkx_catalog
+
+        setup = jkx_catalog.standalone_post()
+        for actor in ("tavion", "luke", "desann", "reborn", "rebornacrobat", "rebornforceuser",
+                      "rebornfencer", "rebornboss", "shadowtrooper", "shadowtrooper2", "jedi",
+                      "jedi2", "jeditrainer"):
+            with self.subTest(actor=actor):
+                command = f'command "jkxQ3Convert" "jk2-{actor}" "@retail@"'
+                self.assertEqual(setup.count(command), 1)
+                self.assertLess(setup.index(command), setup.index('"scene"'))
+                self.assertIn(f'require "def/{actor}.def"', setup)
+
     def test_fixed_beam_material_owns_its_image(self):
         import jkx_catalog
 

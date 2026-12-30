@@ -121,7 +121,11 @@ def recipe():
                      for cmd, _ in items], [path for _, path in items] +
               [campaign.ADDITIONAL_OUTPUTS[cmd] for cmd, _ in items if cmd in campaign.ADDITIONAL_OUTPUTS] +
               [path for cmd, _ in items if cmd == "jk2-player-saber" for path in campaign.PLAYER_SABER_SOUNDS])
-    for actor in ("tavion", "luke", "desann", "reborn"):
+    # Triggered NPCs resolve the same profiles as free-standing duelists.
+    # Publish the full native jk2Duelists set before importing any scene.
+    for actor in ("tavion", "luke", "desann", "reborn", "rebornacrobat", "rebornforceuser",
+                  "rebornfencer", "rebornboss", "shadowtrooper", "shadowtrooper2", "jedi",
+                  "jedi2", "jeditrainer"):
         phase(actor, [convert("jk2-" + actor, retail)], ["def/" + actor + ".def"])
     phase("duel-media", [convert(cmd, retail) for cmd in ("jk2-jedi-voices", "jk2-force-crystal")],
           ["def/jedi_voices.def", "models/jk2/forcegem.files"])

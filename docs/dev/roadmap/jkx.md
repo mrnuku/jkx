@@ -104,11 +104,16 @@ civilian and named roles including ordinary Rosh. Keep SP-only recognition
 separate from arena selection. Release builds and native RBSP and Raven
 text fixtures passed profile overrides, weapon priorities, randomized group
 selection and generic Rancor recognition. These checks cover import decisions.
-Re-export with campaign version 30, verify the generated actor declarations,
-equipment and four priority maps, then compare remaining IDs with IB0.
-Review unsupported Imperial and worker profiles, named or cinematic doubles,
-Ragnos, scripted rocks and walkers individually. Do not assign an unrelated
-profile to make an entity count match.
+The version 30 managed Outcast export contained all 13 new profiles and
+12 referenced meshes. Its 393 new placements reduced unresolved scripted
+NPCs on NS Starpad from 111 to 3 (Lando twice and Reelo) and Bespin Streets
+from 99 to 19 (13 cops, five Reborn and one Imperial). The second pass
+adds workers, allies, pilots, Ugnaughts and Imperial ranks. The five Reborn
+used ordinary acrobat and fencer flags. Setup requested only four of 13
+supported duelist profiles. The catalog fixture now checks all 13 before
+scene import. Verify the second pass at the next managed refresh. Keep
+named doubles, Ragnos, scripted rocks and walkers distinct during IB5 and
+IB10. Do not assign an unrelated profile to make an entity count match.
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
 independent logical pass. Read the source BSP entity data, exported map,
