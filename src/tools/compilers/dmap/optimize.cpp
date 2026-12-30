@@ -487,6 +487,30 @@ static	int LengthSort( const void *a, const void *b ) {
 	return 0;
 }
 
+// Test edges around the starting vertex before the full island scan.
+// On a triangulated patch a long candidate normally crosses the first
+// triangle's far edge. Use exactly the same predicate as the full scan.
+static bool CrossesAdjacentEdge( optVertex_t *from, optVertex_t *to ) {
+	// Bound extra work at high-valence vertices. A miss always falls back
+	// to TryAddNewEdge's complete scan.
+	int budget = 64;
+	for ( optEdge_t *edge = from->edges; edge; ) {
+		const bool	 first	  = edge->v1 == from;
+		optVertex_t *neighbor = first ? edge->v2 : edge->v1;
+		if ( neighbor == to )
+			return true;
+		for ( optEdge_t *adj = neighbor->edges; adj; ) {
+			if ( budget-- == 0 )
+				return false;
+			if ( adj != edge && EdgesCross( adj->v1, adj->v2, from, to ) )
+				return true;
+			adj = adj->v1 == neighbor ? adj->v1link : adj->v2link;
+		}
+		edge = first ? edge->v1link : edge->v2link;
+	}
+	return false;
+}
+
 /*
 ==================
 AddInteriorEdges
@@ -549,6 +573,9 @@ static	void AddInteriorEdges( optIsland_t *island ) {
 	// try to create them in that order
 	c_addedEdges = 0;
 	for ( i = 0 ; i < numLengths ; i++ ) {
+		if ( c_verts > 64 && CrossesAdjacentEdge( lengths[ i ].v1, lengths[ i ].v2 ) ) {
+			continue;
+		}
 		if ( TryAddNewEdge( lengths[i].v1, lengths[i].v2, island ) ) {
 			c_addedEdges++;
 		}
