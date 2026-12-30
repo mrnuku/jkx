@@ -475,13 +475,56 @@ the walker or speed callback warnings. Run `jkx_ib_callbacks.py` with
 The installed Artus AT-ST had 2,000 health, heavy weapon protection,
 `artus_topside/atst_start` and both go1/go2 tasks. Cairn compiled and
 loaded aas_mark1. Trigger 22 retired and the two voice tasks at offsets
-42 and 147 advanced from token 1 to 2 in order. Other cases remain open.
+42 and 147 advanced from token 1 to 2 in order.
 
-Bespin Undercity now clears patch expansion, but aas32 floods
-outside from spawner 101. The first interior segment of the navigation
-pointfile crosses solid brush 2068 at X 3634, Z 13591 through Y −872
-to −880. The map compiled successfully in dmap. Trace the AAS grid
-subdivision and portal construction before changing collision or seeds.
+After patch expansion succeeded, Bespin Undercity still leaked in aas32
+from spawner 101. The pointfile crossed solid brush 2068 near X 3634,
+Z 13591. Two traces found the solid after chopping but lost it during
+BSP distribution. A roughly 0.08-unit crossing fell within the 0.1
+classification tolerance. A second long, thin cap had only two long
+edges. Distribution now uses the 0.01 plane tolerance and checks cap
+area. The standalone aas32 build found 26,205 reachable areas. Managed
+Vulkan entry then passed in 107.48 seconds without changing the map.
+
+#### Installed callback checks
+
+On the version 38 exports, nine of eleven initial callback cases passed
+after the corpse channel and probe fixes. In addition to Artus and Cairn:
+
+| Map | Observed in the installed game |
+|---|---|
+| Kejim Base | Trigger 152 killed officer 192 with full-body `BOTH_DEAD9`. The player received key4 and panel 193 changed from 0 to 1. Separately, `jkx_kejim_callbacks.py --installed --case base --restore` restored one runner 1563 midway through its second wait. The coolant use at script offset 118 preceded the 2.2-second marker and offset 50 followed it. |
+| Kejim Post | Speaker activation and intro skip completed. |
+| Doom Detention | Trigger 147 dispatched the six guards through their task aliases. |
+| NS Starpad | Hangar travel reached −15.98 and the use gate cleared. |
+| Hoth2 | The pending walker spawned with 2,000 health and chase disabled, then accepted the E-Web cinematic order. |
+| T1 Sour | Trigger 24 consumed runner 23 once. The missing retail `falcon_obj` program prevents checking playback. |
+| T2 Rogue | Counters 112, 117 and 125 advanced their respective runners. Field states changed from 1/1/0 to 0/0/1. |
+
+NS Hideout and Yavin Canyon stopped in startup runners 1008 and 146
+before initializing the cart and flight variables. The objective bank
+contained only eight Kejim entries. Earlier mission references also
+failed on Artus Topside despite its walker passing the targeted check.
+
+Outcast version 39 reads all 62 objective IDs from `strip/objectives.sp`.
+The installed declaration now resolves 57/57 literal objective references
+in linked map scripts, up from 8/57. Academy stayed at version 38 with
+87/87. Run `check_campaign_objectives` in `jkx_retail_pack.py` against
+both titles. The repeated IB10 comparison matched all 3,239 files with
+zero unexplained changes or loose/packed differences across 103 maps.
+Linked and staged game DLL SHA-256
+`7ADE6C7A4825C991C79E960CE82C8436FA535C912C50015C6EDB13D36ED54F00`.
+
+The two failed cases passed on the refreshed install. Both Hideout carts
+reached their open and closed tags with state 1 then 0. The Canyon probe
+explicitly selected branch 4 on runner 305. Receiver 377 recorded a
+sender and retained an empty function for the missing `fly_overs4.ibi`.
+This confirms dispatch only. The eleven passes span the two export runs.
+
+Continue the installed load sweep with the current receipts. Use
+`jkx_ib_callbacks.py --q4 <root> --profile <profile> --maps cairn_reactor doom_shields t3_stamp taspir2 vjun2 vjun3`
+for the additional world parameter, sentry, mover alias and empty trigger
+checks. Keep these six live results separate from the entry markers.
 
 ### Logical validation contract
 
