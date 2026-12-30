@@ -6493,6 +6493,19 @@ static bool WriteMapGeometry( const bspView_t &bsp, const bspModel_t &model, int
 			}
 			if ( surface.type == MST_TRIANGLE_SOUP )
 				triangleShaders[ surface.shader ] = 1;
+			// Q3Map2 can also flatten a model part into a planar draw.
+			// Match the model classification used by SelectCompiledFaces.
+			// The prism still needs five unlinked sides and neither cap
+			// may be a structural partition in Raven's BSP.
+			if ( surface.type == MST_PLANAR && surface.indexCount >= 3 && !triangleShaders[ surface.shader ] ) {
+				bspShader_t shader;
+				if ( !bsp.ReadShader( surface.shader, shader ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				if ( !idStr::Icmpn( shader.name, "models/", 7 ) )
+					triangleShaders[ surface.shader ] = 1;
+			}
 		}
 		splitters.SetNum( pairs );
 		for ( int i = 0; i < pairs; ++i )
