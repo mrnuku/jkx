@@ -131,6 +131,17 @@ static bool Session_ArenaLookup( idSessionLocal &session, idUserInterface *gui, 
 		// string (including Outcast Spanish's %es) or a player name as printf.
 		const char *token	= academy ? "#str_91210989" : "#str_90070981";
 		const idStr pattern = common->GetLanguageDict( )->GetString( token );
+		// The first %s is a plural ending. Count labels in the supplemental
+		// banks and German "Server" need no ending. The second %s is the name.
+		const char *language = cvarSystem->GetCVarString( "sys_lang" );
+		const char *ending	 = "";
+		if ( count != 1 ) {
+			if ( !idStr::Icmp( language, "spanish" ) ) {
+				ending = "es";
+			} else if ( !*language || !idStr::Icmp( language, "english" ) || !idStr::Icmp( language, "french" ) ) {
+				ending = "s";
+			}
+		}
 		idStr		summary;
 		bool		suffix = true;
 		if ( !pattern.IsEmpty( ) && pattern != token ) {
@@ -143,7 +154,7 @@ static bool Session_ArenaLookup( idSessionLocal &session, idUserInterface *gui, 
 					suffix = false;
 					i += 2;
 				} else if ( pattern[ i ] == '%' && pattern[ i + 1 ] == 's' ) {
-					summary += suffix ? ( count == 1 ? "" : "s" ) : needle.c_str( );
+					summary += suffix ? ending : needle.c_str( );
 					suffix = false;
 					++i;
 				} else {

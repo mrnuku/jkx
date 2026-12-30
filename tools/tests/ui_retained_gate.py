@@ -386,7 +386,11 @@ struct LanguageDict {
         if (!std::strcmp(key, "#str_90000582")) return "Outcast mastery 1";
         if (!std::strcmp(key, "#str_90000588")) return "Outcast mastery 7";
         if (!std::strcmp(key, "#str_91205161")) return "Academy mastery 7";
-        if (!std::strcmp(key, "#str_91210989")) return "%d server%s found with player %s";
+        if (!std::strcmp(key, "#str_91210989")) {
+            if (cvarSystemObject.strings["sys_lang"]=="spanish") return "%d servidor%s con %s";
+            if (cvarSystemObject.strings["sys_lang"]=="japanese") return "%d%s / %s";
+            return "%d server%s found with player %s";
+        }
         if (!std::strcmp(key, "#str_90070981")) return "%d servidor%es con %s";
         if (!std::strncmp(key, "#str_900709", 11)) return "Outcast option";
         if (!std::strncmp(key, "#str_912109", 11)) return "Academy option";
@@ -3719,6 +3723,8 @@ int main() {
         }
         cvarSystemObject.SetCVarInteger("net_clientMaxRate",128000);
         const auto initialPlayers = scan.players;
+        const auto lookupLanguage = cvarSystemObject.strings["sys_lang"];
+        cvarSystemObject.strings["sys_lang"]="english";
         scan.players["10.0.0.9:28004"] = {"^1Ry^3Kyle", "Kyle"};
         join->state["join.lookup.query"]="ykYl";
         s.HandleRetainedSessionRequest(join, "joinLookupOpen");
@@ -3729,10 +3735,17 @@ int main() {
         s.HandleRetainedSessionRequest(join, "joinLookupJoin");
         CHECK(join->state["join.lookup.selected"]=="-1" && join->state["join.lookup.count"]=="0");
         CHECK(join->state["join.lookup.summary"]=="0 servers found with player ykYl");
+        cvarSystemObject.strings["sys_lang"]="japanese";
+        s.HandleRetainedSessionRequest(join, "joinLookupSearch");
+        CHECK(join->state["join.lookup.summary"]=="0 / ykYl");
+        cvarSystemObject.strings["sys_lang"]="spanish";
+        s.HandleRetainedSessionRequest(join, "joinLookupSearch");
+        CHECK(join->state["join.lookup.summary"]=="0 servidores con ykYl");
         join->state["join.info.academy"]="0";
         join->state["join.lookup.query"]="a%s";
         s.HandleRetainedSessionRequest(join, "joinLookupSearch");
         CHECK(join->state["join.lookup.summary"]=="0 servidores con a%s");
+        cvarSystemObject.strings["sys_lang"]=lookupLanguage;
         join->state["join.info.academy"]="1";
         s.HandleRetainedSessionRequest(join, "joinLookupDone");
         CHECK(join->named.back()=="joinLookupHide");
@@ -7968,15 +7981,16 @@ def check_jkx_documents(adapter, menu):
         for axis in axes:
             assert bindings[prefix + f"input-{axis}.enabled"] == {"state": f"jk.available{axis}"}
     setup = {node["id"]: node for node in page_nodes(settings_document["root"])}
-    for title, x, y, w, h in ((2, 305, 171, 300, 20), (3, 260, 188, 340, 14)):
-        for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50, 62)):
+    for title, x, y, w, h in ((2, 294, 171, 340, 20), (3, 260, 188, 340, 14)):
+        tail = (52, 51) if title == 2 else (55, 51, 52)
+        for slot, row in enumerate((44, 45, 56, 57, 58, 59, 60, 50, 62, *tail)):
             props = setup[f"jk{title}-setup-arena-options-{row}"]["properties"]
             assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y + slot*h, w, h)]
         for row in (46, 47, 48, 49, 53):
             assert f"jk{title}-setup-arena-options-{row}" not in setup
         assert setup[f"jk{title}-warning-arena-discard"]["properties"]["top"]["value"] == 386 * 1.5
     assert "jk3-setup-player" not in setup
-    for part, x, y in (("name", 335, 191), ("saber", 335, 231), ("team", 335, 291), ("head3", 511, 312)):
+    for part, x, y in (("name", 335, 191), ("saber", 300, 231), ("team", 300, 291), ("head3", 511, 312)):
         props = setup["jk2-setup-profile-page-" + part]["properties"]
         assert [props[key]["value"] for key in ("left", "top")] == [x * 1.5, y * 1.5]
     for title in (2, 3):
@@ -8002,7 +8016,7 @@ def check_jkx_documents(adapter, menu):
     for suffix, x, y, w, h in (
         ("2-setup-background", 290, 171, 344, 250), ("3-setup-background", 260, 185, 340, 225),
         ("3-setup-video2-36-strip", 260, 267, 340, 20),
-        ("3-setup-mix-music-strip", 260, 218, 340, 14), ("2-setup-options-53-strip", 305, 391, 300, 20),
+        ("3-setup-mix-music-strip", 260, 218, 340, 14), ("2-setup-options-53-strip", 294, 391, 340, 20),
     ):
         props = setup["jk" + suffix]["properties"]
         assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, w, h)]
