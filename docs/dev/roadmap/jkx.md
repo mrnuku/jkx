@@ -6,6 +6,47 @@ schema 6 and edits through the warm resolverator workspace.
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
+## Enhanced Encounters campaign
+
+**E0–E8 planned under JKX-R05.** Offer optional reinforcements on every JK2SP
+and JK3SP map with eligible enemies. Keep the original campaign as the default.
+Treat this as a replayability feature outside retail parity scoring. Leave
+JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
+
+Keep density independent of the four difficulty selections and their existing
+campaign skill mapping. For an eligible four-person squad, Original, 2×, 3×
+and 4× request totals of 4, 8, 12 and 16. Leave unsafe slots empty. Apply
+variety and equipment changes only to reinforcements. Never replace, move
+or upgrade an authored actor.
+
+| Stage | Acceptance for both single-player titles |
+|---|---|
+| E0 | Inventory direct NPCs and triggered spawners across the staged maps. Classify eligible hostile roles from converted definitions. Exclude bosses, subbosses, story characters including Jan and Rosh even during hostility, allies, neutrals, cinematic actors, key holders, vehicles and riders. Reject ambiguous identities and progression-sensitive roles in both source and replacement pools. Report exclusions by reason. |
+| E1 | In native `jkxQ3Convert`, identify the supporting BSP brush and face using actor collision properties. Check the full standing hull, foot support, slope, headroom and ledges. Reject hazards, moving floors, door sweeps and obstructed passages. Test thin floors and overlapping levels. |
+| E2 | Group allies within an enemy wave by activation, proximity, floor and facing. Split distant groups sharing a trigger. Prefer staggered ranks, flanks or wedges on the same brush. Consider adjacent floors only with continuous walkable support. Reserve space across formations and tiers, preserving original positions, patrol routes and exits. Leave leadership and recruitment to existing squad AI. |
+| E3 | Export editable indexed candidate positions and minimum density tags 2, 3 and 4 on the original actor or spawner. Keep retail skill exclusions intact. Reuse lower tiers at higher settings. Verify deterministic loose and packed exports, unchanged flood seeds and one map usable at every density without recompiling or rebaking between settings. |
+| E4 | Activate slots only after a successful original spawn, including delayed waves and direct actors. Recheck hostility, skill, visibility restrictions, occupancy, reachability and entity headroom. Reserve capacity for authored waves and combat. Prevent recursive spawning and repeated awards on retries. Exclude unbounded sources. Never duplicate ICARUS identities, callbacks, counters, keys or objective targets. Verify encounter cleanup and progression. |
+| E5 | Build weighted reinforcement pools from the effective PK3 roster by title, faction, environment, role, equipment and hull compatibility. Select at runtime with separate draws for type, weapon and armor. Bound specialist counts and explosive use. Apply capped `npc_shield` bonuses through existing damage handling. Verify actual armor depletion, legal attacks and drops. |
+| E6 | Persist campaign settings, seed, activation identity, selected variants and consumed slots across saves, restarts and map transitions. Derive stable draws from the seed, map, source entity, wave and slot without consuming scripted randomness. Verify no rerolls or duplicate reinforcements after reload, reproducible explicit seeds and independent new campaigns. |
+| E7 | Add localized Campaign modifiers to both JKX RmlUi new-game flows. Offer density Original/2×/3×/4×, enemy variety Original/Moderate/High, equipment Off/Moderate/Heavy and automatic or explicit seed. Default to Original, Original, Off and automatic. Explain that only extras vary and space limits actual numbers. Preserve ordinary difficulty selection. |
+| E8 | Audit every SP map for eligible sources, requested, accepted and rejected slots by tier and reason. Qualify representative encounters, original-mode regressions, save/load, performance and MP isolation. Publish measured limits and unresolved cases separately from conversion coverage. |
+
+### Encounter qualification
+
+Capture an unmodified baseline before changing spawn behavior. Use Kejim Post
+and Artus Detention for triggered squads, keys, Jan and crowded interiors.
+Use Hoth 2, Yavin1b and Taspir1 for snowtroopers, creatures, Rosh, cinematic
+transitions and saber encounters. Include a boss encounter and a map with no
+eligible enemies. Verify original actor counts and activation order at 1×,
+then exercise each higher tier with fixed seeds and mixed difficulty masks.
+Check both immediate and delayed spawns, including a save between waves.
+
+Run grouped Vulkan checks in the staged runtime. Record actual reinforcements,
+peak live entities, squad sizes, AI and frame times, navigation stalls and
+objective completion. Verify that exhausted capacity skips extras first.
+Keep placement examples and test coordinates in fixtures. Do not introduce
+map-specific spawn tables or bake random NPC choices into map geometry.
+
 ## ICARUS campaign
 
 | Stage | Acceptance |
