@@ -1361,16 +1361,11 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 		if ( !( stored >= -2147483648.0f && stored < 2147483648.0f ) ) {
 			return false;
 		}
-		if ( arena ) {
-			idStr::snPrintf( line, sizeof( line ),
-							 "\tif ( !owner.jkxSetScriptActorValue( \"SET_SCALE\", %.9g ) ) { return%s; }\n",
-							 double( value ), taskBody ? " 0" : "" );
-		} else {
-			// Both SP games truncate into entityState.scale. modelScale, the
-			// vector used by the renderer and Ghoul2, is a different field.
-			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCrystalProperty( 0, %d ) ) { return%s; }\n",
-							 int( stored ), taskBody ? " 0" : "" );
-		}
+		// Pass atof's result to the receiver. Both SP games truncate into
+		// entityState.scale, while the Academy server stores percent.
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tif ( !owner.jkxSetScriptActorValue( \"SET_SCALE\", %.9g ) ) { return%s; }\n",
+						 double( value ), taskBody ? " 0" : "" );
 		return true;
 	}
 	if ( !arena && AsciiEqual( field, "set_clean_damaging_ents" ) ) {
@@ -2910,41 +2905,6 @@ static bool FormatCinematicHandProp( const icarusView_t &script, const icarusIns
 	return true;
 }
 
-static bool FormatCrystalProperty( const icarusView_t &script, const icarusInstruction_t &instruction,
-								   const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ],
-								   bool taskBody ) {
-	if ( field == NULL || instruction.memberCount != 2 ) {
-		return false;
-	}
-	const scriptBlock_t *receiver = NULL;
-	for ( int i = 0; i < count; ++i ) {
-		const scriptBlock_t &block = blocks[ i ];
-		if ( block.opcode == ID_AFFECT && instruction.offset >= block.begin && instruction.offset < block.end &&
-			 ( receiver == NULL || block.begin > receiver->begin ) ) {
-			receiver = &block;
-		}
-	}
-	if ( !receiver || receiver->receiverParm || receiver->receiverVariable ) {
-		return false;
-	}
-	const bool moving = AsciiEqual( receiver->name, "cinematic3_crystal" );
-	if ( !moving && !AsciiEqual( receiver->name, "cin3_deskcrystal" ) ) {
-		return false;
-	}
-	icarusMember_t operand;
-	if ( !script.ReadMember( instruction, 1, operand ) ) {
-		return false;
-	}
-	const char *invisible = operand.Text( );
-	if ( AsciiEqual( field, "set_invisible" ) && invisible != NULL &&
-		 ( AsciiEqual( invisible, "true" ) || AsciiEqual( invisible, "false" ) ) ) {
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxCrystalProperty( 1, %d ) ) { return%s; }\n",
-						 AsciiEqual( invisible, "true" ) ? 1 : 0, taskBody ? " 0" : "" );
-		return true;
-	}
-	return false;
-}
-
 static void FormatSolid( char ( &line )[ 384 ], int offset, bool taskBody, const char *placement ) {
 	if ( placement ) {
 		idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusPlace( owner, \"%s\", 1, '0 0 0' ) ) { return%s; }\n",
@@ -4174,7 +4134,6 @@ struct runBinding_t {
 	bool complete;
 	bool						 deferredRoot;
 	bool						 mayFlush;
-	bool modelCallbacks;
 	bool arenaUse;
 	bool						 routesTasks;
 	int	 depthBelow;
@@ -4182,13 +4141,6 @@ struct runBinding_t {
 };
 
 #include "Q3CameraPath.inl"
-
-static bool IsModelUseCallback( const icarusView_t &script, const icarusInstruction_t &instruction ) {
-	icarusMember_t field;
-	return script.AcademySource( ) && instruction.opcode == ID_SET && instruction.memberCount == 2 &&
-		   instruction.flags == 0 && script.ReadMember( instruction, 0, field ) && field.Text( ) != NULL &&
-		   AsciiEqual( field.Text( ), "set_usescript" ) && script.LiteralDependency( instruction ) != NULL;
-}
 
 static bool ServerBehaviorField( const char *field ) {
 	return field && ( AsciiEqual( field, "set_behavior_state" ) || AsciiEqual( field, "set_temp_bstate" ) ||
@@ -5686,26 +5638,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				result.instructions += 2;
 			} else if ( !arena && FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
 				++result.instructions;
-			} else if ( runs && runs->Num( ) && ( *runs )[ 0 ].modelCallbacks &&
-						IsModelUseCallback( script, instruction ) &&
-						!ClearHandler( script.LiteralDependency( instruction ) ) &&
-						!BehaviorOrder( script.LiteralDependency( instruction ) ) ) {
-				char path[ 512 ];
-				if ( !CanonicalRunPath( script, instruction, path ) ) {
-					return false;
-				}
-				const int target = FindRunBinding( *runs, path );
-				if ( target < 0 ) {
-					return false;
-				}
-				idStr::snPrintf( line, sizeof( line ), "\towner.setKey( \"function\", \"jk3::icarus_%s\" );\n",
-								 ( *runs )[ target ].stem );
-				if ( !ScriptWrite( file, line, result ) ||
-					 !WriteBehaviorName( file, fieldName, script.LiteralDependency( instruction ), result ) ) {
-					return false;
-				}
-				++result.instructions;
-				continue;
 			} else if ( !arena && ActivationNumber( fieldName ) && instruction.memberCount == 4 ) {
 				if ( !FormatActorExpression( script, instruction, fieldName, line, taskBody, arena ) ) {
 					return false;
@@ -5791,7 +5723,6 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatSecurityKey( script, instruction, fieldName, line ) &&
 						!FormatRailCenter( script, instruction, fieldName, line ) &&
 						!FormatTriggerInactive( script, instruction, fieldName, line, taskBody ) &&
-						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCinematicHandProp( script, instruction, fieldName, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
@@ -7359,16 +7290,14 @@ bool CollectIcarusLoops( const icarusBehaviorSources_t &sources, idList<idStr> &
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext,
-								bool actorSpawn, bool modelCallbacks, bool arenaUse,
-								idList<icarusRoffRequest_t> *motions, idDict *behaviorPrograms,
-								icarusBehaviorSources_t *sources ) {
+								bool actorSpawn, bool arenaUse, idList<icarusRoffRequest_t> *motions,
+								idDict *behaviorPrograms, icarusBehaviorSources_t *sources ) {
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
 	root.load			= load;
 	root.loadContext	= loadContext;
 	root.work			= &remainingWork;
-	root.modelCallbacks = modelCallbacks;
 	root.arenaUse		= arenaUse;
 	root.motions		= motions;
 	if ( load == NULL || stem == NULL || stem[ 0 ] == '\0' || strlen( stem ) > 64 ||

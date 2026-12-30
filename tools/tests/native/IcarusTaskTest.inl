@@ -37,8 +37,7 @@ static void TestIcarusBehaviorAndRoffTasks( ) {
 			idList<icarusRoffRequest_t> motions;
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "advance", &file, result, failure, work,
-												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena,
-												  &motions ),
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, arena, &motions ),
 				   "Mixed behavior or ROFF task failed to translate" );
 			if ( roff && !arena ) {
 				Check( motions.Num( ) == 1 && !motions[ 0 ].receiver[ 0 ] &&
@@ -110,7 +109,7 @@ static void TestIcarusFacingTask( ) {
 			testFile_t			file;
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "turn", &file, result, failure, work,
-												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 				   "Mixed location, facing and animation task failed to translate" );
 			file.bytes.Append( 0 );
 			const char *script	 = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -187,7 +186,7 @@ static void TestIcarusMixedActorTask( ) {
 			testFile_t			file;
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "mix", &file, result, failure, work,
-												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 				   "Mixed navigation and animation task failed to translate" );
 			file.bytes.Append( 0 );
 			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -274,7 +273,7 @@ static void TestIcarusParallelTask( ) {
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "parallel", &file, result, failure, work,
 												  LoadIcarusRunFixture, &child, TestIcarusVoiceSample, &cue, false,
-												  false, arena ) &&
+												  arena ) &&
 					   cue.calls == 1,
 				   "Parallel ICARUS task failed to translate" );
 			file.bytes.Append( 0 );
@@ -330,7 +329,7 @@ static void TestIcarusParallelTask( ) {
 		testFile_t			file;
 		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "replace", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 			   "Nested replacement task rejected" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -374,7 +373,7 @@ static void TestIcarusNestedTasks( ) {
 		testFile_t			output;
 		Check( view.Open( bytes, offset, bspSettings_t( ), variant != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "nested", &output, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "Nested ICARUS DO with delayed joins failed to translate" );
 		output.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -401,7 +400,7 @@ static void TestIcarusNestedTasks( ) {
 		testFile_t invalid;
 		Check( view.Open( bytes, offset, bspSettings_t( ), variant != 0 ) &&
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "nested", &invalid, result, failure, work,
-											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ) &&
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, arena ) &&
 				   !invalid.bytes.Num( ),
 			   "Recursive ICARUS DO emitted executable code" );
 		AddIcarusRunFixtureText( bytes, invoke, ID_DO, "inner" );
@@ -432,7 +431,7 @@ static void TestIcarusNestedTasks( ) {
 		testFile_t			output;
 		Check( view.Open( bytes, offset, bspSettings_t( ), variant != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "imported", &output, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, variant == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, variant == 2 ),
 			   "Child FLUSH in a nested ICARUS task failed to translate" );
 		output.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -502,7 +501,7 @@ static void TestIcarusSingleChannelTasks( ) {
 				Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 						   WriteIcarusScriptWithRuns( view, "scenes/start", "single", &file, result, failure, work,
 													  LoadIcarusRunFixture, &child, TestIcarusVoiceSample, &cue, false,
-													  false, arena ) &&
+													  arena ) &&
 						   cue.calls == ( voice ? 1 : 0 ),
 					   "Single-channel task lost across AFFECT threads" );
 				file.bytes.Append( 0 );
@@ -639,10 +638,10 @@ static void TestIcarusCallbackTasks( ) {
 		testFile_t			install, use;
 		Check( view.Open( declare, end, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/spawn", "install", &install, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ) &&
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ) &&
 				   view.Open( invoke, size, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/use", "invoke", &use, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 			   "Independent script callbacks could not share receiver task names" );
 		install.bytes.Append( 0 );
 		use.bytes.Append( 0 );
@@ -697,7 +696,7 @@ static void TestIcarusForwardAffectTask( ) {
 		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "forward", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 			   "Forward receiver task failed to translate" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -760,7 +759,7 @@ static void TestIcarusRoutedChildTask( ) {
 		testFile_t			file;
 		Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "route", &file, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ) &&
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, mode == 2 ) &&
 				   source.loads == 1,
 			   "Task-only RUN dependency did not link once" );
 		file.bytes.Append( 0 );
@@ -829,7 +828,7 @@ static void TestIcarusLeafRoutes( ) {
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 					   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "leaf", &file, result, failure, work,
-												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 				   "Leaf AFFECT registration failed" );
 			file.bytes.Append( 0 );
 			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -862,8 +861,7 @@ static void TestIcarusLeafRoutes( ) {
 				work = 100000;
 				Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 						   !WriteIcarusScriptWithRuns( view, "scenes/start", "leaf", &invalid, result, failure, work,
-													   LoadIcarusRunFixture, &child, NULL, NULL, false, false,
-													   mode == 2 ) &&
+													   LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ) &&
 						   !invalid.bytes.Num( ),
 					   "Retained AFFECT accepted a non-string receiver GET" );
 				if ( !variable ) {
@@ -872,7 +870,7 @@ static void TestIcarusLeafRoutes( ) {
 					work = 100000;
 					Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 							   !WriteIcarusScriptWithRuns( view, "scenes/start", "leaf", &invalid, result, failure,
-														   work, LoadIcarusRunFixture, &child, NULL, NULL, false, false,
+														   work, LoadIcarusRunFixture, &child, NULL, NULL, false,
 														   mode == 2 ) &&
 							   !invalid.bytes.Num( ),
 						   "Reserved SET_* receiver was treated as a string variable" );
@@ -906,7 +904,7 @@ static void TestIcarusTimedTaskLoops( ) {
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 					   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "poll", &file, result, failure, work,
-												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 				   "ICARUS rejected a timed loop inside a retained task" );
 			file.bytes.Append( 0 );
 			const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -976,7 +974,7 @@ static void TestIcarusLoopWaitOwners( ) {
 			Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ), "Invalid wait owner fixture" );
 			const bool translated =
 				WriteIcarusScriptWithRuns( view, "scenes/start", "pause", &file, result, failure, work,
-										   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 );
+										   LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 );
 			if ( scenario == DECLARE_ONLY || scenario == DETACHED_WAIT ) {
 				Check( !translated && !file.bytes.Num( ),
 					   "An inactive or detached WAIT authorized a runaway task loop" );
@@ -1037,7 +1035,7 @@ static void TestIcarusTasks( ) {
 	icarusRunFixture_t	child = { };
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_tasks", &file, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Academy arena rejected a receiver flush and a joined signaling task" );
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1063,7 +1061,7 @@ static void TestIcarusTasks( ) {
 	testFile_t linked;
 	Check( view.Open( root, end, bspSettings_t( ), true ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_tasks", &linked, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Arena RUN rejected a child FLUSH" );
 	linked.bytes.Append( 0 );
 	script			  = reinterpret_cast<const char *>( linked.bytes.Ptr( ) );
@@ -1122,7 +1120,7 @@ static void TestIcarusActivation( ) {
 	testFile_t			file;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "activation", &file, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Arena INSERT rejected activation fields" );
 	file.bytes.Append( 0 );
 	const char *script	= reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1145,7 +1143,7 @@ static void TestIcarusActivation( ) {
 	int		   next = AddIcarusRunFixtureText( bytes, offset, ID_USE, "after_delay" );
 	Check( view.Open( bytes, next, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "activation", &arena, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Arena rejected the delay warning path" );
 	arena.bytes.Append( 0 );
 	const char *timer = strstr( reinterpret_cast<const char *>( arena.bytes.Ptr( ) ),
@@ -1205,7 +1203,7 @@ static void TestIcarusActorFields( ) {
 								  : spEnd,
 						  bspSettings_t( ), i != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "properties", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "actor property translation" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1260,7 +1258,7 @@ static void TestIcarusMovementOrders( ) {
 		testFile_t			file;
 		Check( view.Open( bytes, arena ? arenaEnd : offset, bspSettings_t( ), i != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "orders", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "movement order translation" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1328,7 +1326,7 @@ static void TestIcarusCombatOrders( ) {
 		testFile_t			file;
 		Check( view.Open( bytes, arena ? arenaEnd : offset, bspSettings_t( ), i != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "orders", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "combat order translation" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1388,7 +1386,7 @@ static void TestIcarusEquipmentOrders( ) {
 		testFile_t			file;
 		Check( view.Open( bytes, i ? offset : academy, bspSettings_t( ), i != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "equipment", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "equipment order translation" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1407,7 +1405,7 @@ static void TestIcarusEquipmentOrders( ) {
 					   strstr( script, "owner.jkxSetActor( \"SET_WEAPON\", 101 )" ) &&
 					   strstr( script, "owner.jkxSetActor( \"SET_WEAPON\", -1 )" ) &&
 					   strstr( script, "owner.jkxCinematicHandProp( 0, \"none\" )" ) &&
-					   strstr( script, "owner.jkxCrystalProperty( 0, 1 )" ) &&
+					   strstr( script, "owner.jkxSetScriptActorValue( \"SET_SCALE\", 1.75 )" ) &&
 					   ( !i || strstr( script, "owner.jkxSetActor( \"SET_WEAPON\", 2 )" ) ),
 				   "campaign equipment codes" );
 		}
@@ -1459,7 +1457,7 @@ static void TestIcarusWorldOrders( ) {
 		testFile_t			file;
 		Check( view.Open( bytes, arena ? offset : server, bspSettings_t( ), i != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "world", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "world order translation" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1500,7 +1498,7 @@ static void TestIcarusFrameJoin( ) {
 		testFile_t			file;
 		Check( view.Open( bytes, offset, bspSettings_t( ), i != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "frames", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, i == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, i == 2 ),
 			   "frame task translation" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1554,7 +1552,7 @@ static void TestScriptPresentation( ) {
 		Check( view.Open( bytes, offset, bspSettings_t( ), pass != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "display", &file, result, failure, work,
 											  LoadIcarusRunFixture, &child, TestIcarusVoiceSample, &fixture, false,
-											  false, arena ),
+											  arena ),
 			   "Script presentation translation failed" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );

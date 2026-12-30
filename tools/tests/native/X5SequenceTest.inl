@@ -269,7 +269,7 @@ static void TestIcarusSequence( ) {
 		work					  = 100000;
 		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "route", &route, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ) &&
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, mode == 2 ) &&
 				   source.loads == 1,
 			   "Repeated task import failed or reloaded a shared file" );
 		route.bytes.Append( 0 );
@@ -370,7 +370,7 @@ static void TestIcarusSequence( ) {
 		work					  = 100000;
 		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "cross", &route, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, mode == 2 ),
 			   "Child DO lost parent group" );
 		route.bytes.Append( 0 );
 		const char *start = strstr( reinterpret_cast<const char *>( route.bytes.Ptr( ) ),

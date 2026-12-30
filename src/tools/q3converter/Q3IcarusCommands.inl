@@ -346,7 +346,7 @@ static void IcarusAudit( const char *base ) {
 		idList<icarusRoffRequest_t> motions;
 		const bool					ok =
 			WriteIcarusScriptWithRuns( view, file.name, "audit", NULL, result, failure, work, LoadCampaignIcarusRun,
-									   &context, CollectCampaignScriptSound, &audio, false, false, false, &motions );
+									   &context, CollectCampaignScriptSound, &audio, false, false, &motions );
 		// Keep the foreground failure. Only an authored spawn callback
 		// may use this second disposition, never an arbitrary RUN dependency.
 		if ( !ok && view.AcademySource( ) && result.opcode == ravenIcarus::ID_LOOP ) {
@@ -356,7 +356,7 @@ static void IcarusAudit( const char *base ) {
 			motions.Clear( );
 			if ( WriteIcarusScriptWithRuns( view, file.name, "spawn", NULL, spawnResult, spawnFailure, work,
 											LoadCampaignIcarusRun, &context, CollectCampaignScriptSound, &audio, true,
-											false, false, &motions ) ) {
+											false, &motions ) ) {
 				report->Printf( "actor-spawn\t%s\t%d\t%u\t\t%d\n", file.name, result.offset, result.opcode,
 								view.Count( ) );
 			}
@@ -425,7 +425,7 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 		success = static_cast<idFile *>( file ) != NULL &&
 				  WriteIcarusScriptWithRuns( view, reference.name, stem, file, result, failurePath, workBudget,
 											 LoadCampaignIcarusRun, &runContext, CollectIcarusSound, &sounds,
-											 actorSpawn, false, false, &motions ) &&
+											 actorSpawn, false, &motions ) &&
 				  file->Sync( );
 	}
 	uint64_t	  outputBudget = 128u * 1024u * 1024u;

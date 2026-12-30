@@ -125,17 +125,6 @@ static bool WriteVolumeMarkers( mapWriter_t &out, const mapSettings_t &settings,
 		if ( temporary && ( settings.multiplayerArena || ( settings.academyScene && ( flags & 1 ) ) ) ) {
 			continue;
 		}
-		bool emitted = false;
-		for ( int j = 0; j < settings.scriptRunnerCount; ++j ) {
-			const mapScriptRunner_t &runner = settings.scriptRunners[ j ];
-			if ( runner.sourceEntity == i && runner.lookPoint ) {
-				emitted = true;
-				break;
-			}
-		}
-		if ( emitted ) {
-			continue;
-		}
 		char text[ 4096 ] = { };
 		if ( name && !entities.CopyString( *name, text, sizeof( text ) ) ) {
 			return false;

@@ -1649,18 +1649,6 @@ static bool ReadShotSwitch( const bspView_t &bsp, int modelIndex, mapScriptRunne
 	return true;
 }
 
-// This fallback serves map-authored, target-activated humanoids with native archetypes.
-static bool MatchesSourceField( const entityView_t &entities, int index, const char *key, const char *expected ) {
-	const entityString_t *field = entities.Find( index, key );
-	if ( expected[ 0 ] == '\0' ) {
-		return field == NULL;
-	}
-	if ( field == NULL ) {
-		return false;
-	}
-	return entities.Equal( *field, expected );
-}
-
 // Follow the source graph for scripted destruction. A trail and its
 // timed damage, camera and geometry callbacks must survive as a unit.
 struct destructionLinks_t {
@@ -2229,67 +2217,6 @@ static bool IsConsoleSymbolOverlay( const char *target ) {
 		}
 	}
 	return false;
-}
-
-static bool ValidateBaseExaminerBindings( const campaignRunners_t &runners, uint64_t &work ) {
-	int callbackCount		 = 0;
-	int triggerCount		 = 0;
-	int doorCount			 = 0;
-	int doorBrushCount		 = 0;
-	int hiddenDoorBrushCount = 0;
-	int floorCount[ 4 ]		 = { };
-	int examinerCount[ 4 ]	 = { };
-	int tagCount[ 4 ]		 = { };
-	for ( int i = 0; i < runners.entries.Num( ); ++i ) {
-		if ( work == 0 ) {
-			return false;
-		}
-		--work;
-		const mapScriptRunner_t &entry = runners.entries[ i ];
-		if ( strcmp( entry.targetName, "bed_raiser" ) == 0 &&
-			 strcmp( entry.sourceScript, "scripts/kejim_base/bed_raise.ibi" ) == 0 ) {
-			++callbackCount;
-		}
-		if ( entry.triggerModel > 0 && entry.triggerUse && entry.triggerFacing &&
-			 strcmp( entry.relayTarget, "bed_raiser" ) == 0 ) {
-			++triggerCount;
-		}
-		if ( strcmp( entry.targetName, "bed_door" ) == 0 && entry.usableModel > 0 ) {
-			if ( entry.slidingDoor && entry.doorToggle ) {
-				++doorCount;
-			} else if ( entry.worldBrush && !entry.staticBrush ) {
-				++doorBrushCount;
-				hiddenDoorBrushCount += int( entry.inactive );
-			}
-		}
-		for ( int bed = 0; bed < 4; ++bed ) {
-			char alias[ 16 ];
-			if ( entry.scriptedMover && entry.usableModel > 0 ) {
-				idStr::snPrintf( alias, sizeof( alias ), "bed%d", bed + 1 );
-				floorCount[ bed ] += int( strcmp( entry.scriptTargetName, alias ) == 0 );
-				idStr::snPrintf( alias, sizeof( alias ), "bed%d_model", bed + 1 );
-				examinerCount[ bed ] +=
-					int( strcmp( entry.scriptTargetName, alias ) == 0 && entry.placedSource[ 0 ] != '\0' );
-			}
-			if ( entry.referenceTag ) {
-				idStr::snPrintf( alias, sizeof( alias ), "bed%d_ref", bed + 1 );
-				tagCount[ bed ] += int( strcmp( entry.targetName, alias ) == 0 );
-			}
-		}
-	}
-	for ( int bed = 0; bed < 4; ++bed ) {
-		if ( floorCount[ bed ] != 1 || examinerCount[ bed ] != 1 || tagCount[ bed ] != 1 ) {
-			common->Warning( "jkxQ3Convert: Base examiner station %d has an incomplete mover or ref-tag binding",
-							 bed + 1 );
-			return false;
-		}
-	}
-	if ( callbackCount != 1 || triggerCount != 1 || doorCount != 4 || doorBrushCount != 2 ||
-		 hiddenDoorBrushCount != 1 ) {
-		common->Warning( "jkxQ3Convert: Base examiner sequence has an incomplete trigger, runner or door binding" );
-		return false;
-	}
-	return true;
 }
 
 static bool ReadReferenceTag( const entityView_t &entities, int index, mapScriptRunner_t &runner, uint64_t &work ) {
@@ -3610,17 +3537,6 @@ static bool ReadCampaignMusic( const campaignEntity_t &input, mapScriptRunner_t 
 	return true;
 }
 
-static void ReadCampaignLookPoint( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
-	if ( input.flags != 0 || runner.delay != 0 || runner.wait != 0 || input.callback[ 0 ] != '\0' ||
-		 runner.scriptTargetName[ 0 ] != '\0' || input.entities.Find( input.index, "origin" ) == NULL ||
-		 input.entities.Find( input.index, "target" ) != NULL || input.entities.Find( input.index, "model" ) != NULL ) {
-		common->Warning( "jkxQ3Convert: deferred cinematic look point %d (unsupported source fields)", input.index );
-		return;
-	}
-	runner.lookPoint = true;
-	input.runners.entries.Append( runner );
-}
-
 static bool ReadCampaignRadarDish( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
 	bool				  found;
 	const entityString_t *model	 = input.entities.Find( input.index, "model" );
@@ -3865,20 +3781,6 @@ static void ReadCampaignSourceBeam( const campaignEntity_t &input, mapScriptRunn
 	}
 }
 
-static void ReadCampaignCameraTrackCorner( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
-	const bool	first = input.index == 1655;
-	const char *next  = first ? "fyyar_pan_track2" : "";
-	if ( input.flags != 0 || input.callback[ 0 ] != '\0' || runner.delay != 0.0f || runner.wait != 0.0f ||
-		 input.entities.Entity( input.index )->pairCount != ( first ? 4 : 3 ) ||
-		 !RunnerText( input.entities, input.index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-		 strcmp( runner.relayTarget, next ) != 0 || !input.hasRunnerOrigin ) {
-		common->Warning( "jkxQ3Convert: deferred Base camera track corner %d (unexpected source fields)", input.index );
-		return;
-	}
-	runner.cameraTrackCorner = true;
-	input.runners.entries.Append( runner );
-}
-
 static bool ReadCampaignRefTag( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
 	if ( runner.targetName[ 0 ] == '\0' || input.flags != 0 || input.callback[ 0 ] != '\0' ) {
 		common->Warning( "jkxQ3Convert: deferred ref_tag entity %d (unsupported name or flags)", input.index );
@@ -3904,147 +3806,6 @@ static void ReadCampaignNavGoal( const campaignEntity_t &input, mapScriptRunner_
 	runner.navGoalSolidOK = int( input.flags ) == 1;
 	input.runners.entries.Append( runner );
 	++navGoalCount;
-}
-
-static bool ReadCampaignDangerBlock( const campaignEntity_t &input, mapScriptRunner_t &runner, int &usableCount,
-									 int &dangerBlockCount ) {
-	bool	   found;
-	char	   modelName[ 32 ];
-	bspModel_t model;
-	char	  *end;
-	if ( input.flags != 0 || input.count != 1 || runner.wait != 0 || runner.delay != 0 ||
-		 idStr::Icmpn( runner.scriptTargetName, "block", 5 ) != 0 ||
-		 input.entities.Find( input.index, "origin" ) == NULL || input.entities.Find( input.index, "angles" ) != NULL ||
-		 input.entities.Find( input.index, "angle" ) != NULL || input.entities.Find( input.index, "speed" ) != NULL ||
-		 input.entities.Find( input.index, "model2" ) != NULL || input.entities.Find( input.index, "target" ) != NULL ||
-		 !RunnerText( input.entities, input.index, "model", modelName, sizeof( modelName ) ) ||
-		 modelName[ 0 ] != '*' ) {
-		common->Warning( "jkxQ3Convert: invalid Base danger block %d", input.index );
-		return false;
-	}
-	const long modelIndex = strtol( modelName + 1, &end, 10 );
-	if ( *end != '\0' || modelIndex <= 0 || modelIndex >= input.bsp.RecordCount( LUMP_MODELS ) ||
-		 !input.bsp.ReadModel( int( modelIndex ), model ) || model.brushCount <= 0 || model.surfaceCount <= 0 ) {
-		common->Warning( "jkxQ3Convert: invalid Base danger block %d brush model", input.index );
-		return false;
-	}
-	for ( int slot = 0; slot < 3; ++slot ) {
-		float value = 0.0f;
-		if ( !input.entities.Scalar( input.index, va( "parm%d", slot + 1 ), value, found ) || !found ||
-			 !( value >= -32.0f && value <= 192.0f ) || value != float( int( value ) ) ) {
-			common->Warning( "jkxQ3Convert: invalid Base danger block %d parameter %d", input.index, slot + 1 );
-			return false;
-		}
-		runner.numericParms[ slot ] = int( value );
-	}
-	char				 callback[ 512 ];
-	campaignRunContext_t context = { input.assets, input.work };
-	if ( !RunnerText( input.entities, input.index, "usescript", callback, sizeof( callback ) ) ||
-		 !CanonicalIcarusPath( callback, runner.sourceScript ) ||
-		 !LinkCampaignRunner( context, input.runners, input.sceneStem, runner, "mover_use" ) ||
-		 !runner.AddBehavior( "mover_use_function", va( "icarus_mover_use_%d", input.index ) ) ) {
-		return false;
-	}
-	runner.scriptedMover	= true;
-	runner.moverUseCallback = true;
-	runner.usableModel		= int( modelIndex );
-	runner.numericParmCount = 3;
-	input.runners.entries.Append( runner );
-	++usableCount;
-	++dangerBlockCount;
-	return true;
-}
-
-static bool ReadCampaignShotSwitch( const campaignEntity_t &input, mapScriptRunner_t &runner, int &usableCount ) {
-	bool				  found;
-	const entityString_t *target = input.entities.Find( input.index, "target" );
-	float				  health;
-	if ( target == NULL || !input.entities.Equal( *target, "trig_field2" ) ||
-		 input.entities.Entity( input.index )->pairCount != 4 ||
-		 !input.entities.Scalar( input.index, "health", health, found ) || !found || health != 1 ||
-		 !ReadShotSwitch( input.bsp, 73, runner ) ) {
-		common->Warning( "jkxQ3Convert: invalid Base shot-only field switch" );
-		return false;
-	}
-	runner.shotSwitch = true;
-	idStr::Copynz( runner.relayTarget, "trig_field2", sizeof( runner.relayTarget ) );
-	input.runners.entries.Append( runner );
-	++usableCount;
-	return true;
-}
-
-static bool ReadCampaignNavigationObstacle( const campaignEntity_t &input, mapScriptRunner_t &runner ) {
-	char		modelName[ 32 ];
-	int			modelIndex;
-	bspModel_t	model;
-	bspBrush_t	brush;
-	bspShader_t shader;
-	if ( input.flags != 1 || input.entities.Entity( input.index )->pairCount != 4 ||
-		 !RunnerText( input.entities, input.index, "model", modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
-		 !ModelIndex( modelName + 1, input.bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex == 0 ||
-		 !input.bsp.ReadModel( modelIndex, model ) || model.surfaceCount != 0 || model.brushCount != 1 ||
-		 !input.bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
-		 !input.bsp.ReadShader( brush.shader, shader ) || strcmp( shader.name, "textures/system/do_not_enter" ) != 0 ||
-		 shader.contents != ( raven::CONTENTS_BOTCLIP | raven::CONTENTS_DETAIL | raven::CONTENTS_TRANSLUCENT ) ) {
-		common->Warning( "jkxQ3Convert: cannot export Jan navigation obstacle %d (source contract)", input.index );
-		return false;
-	}
-	for ( int i = 0; i < brush.sideCount; ++i ) {
-		bspBrushSide_t side;
-		if ( !input.bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ) {
-			common->Warning( "jkxQ3Convert: Jan navigation obstacle %d has unexpected brush sides", input.index );
-			return false;
-		}
-	}
-	runner.navigationObstacleModel = modelIndex;
-	input.runners.entries.Append( runner );
-	return true;
-}
-
-static bool ReadCampaignDoorAimProp( const campaignEntity_t &input, mapScriptRunner_t &runner, int &usableCount ) {
-	bool		found;
-	char		modelName[ 32 ];
-	float		health;
-	bspModel_t	model;
-	bspBrush_t	brush;
-	bspShader_t shader;
-	if ( input.flags != 1 || input.entities.Entity( input.index )->pairCount != 6 ||
-		 runner.scriptTargetName[ 0 ] != '\0' || input.callback[ 0 ] != '\0' || !input.hasRunnerOrigin ||
-		 !input.entities.Scalar( input.index, "health", health, found ) || !found || health != 75 ||
-		 !RunnerText( input.entities, input.index, "model", modelName, sizeof( modelName ) ) ||
-		 strcmp( modelName, "*52" ) != 0 || !input.bsp.ReadModel( 52, model ) || model.surfaceCount != 0 ||
-		 model.brushCount != 1 || !input.bsp.ReadBrush( model.firstBrush, brush ) || brush.sideCount != 6 ||
-		 !input.bsp.ReadShader( brush.shader, shader ) || idStr::Icmp( shader.name, "textures/system/nodraw" ) != 0 ||
-		 shader.contents != raven::CONTENTS_TRANSLUCENT ||
-		 shader.surfaceFlags != ( raven::SURF_NODRAW | raven::SURF_NOMARKS ) ) {
-		common->Warning( "jkxQ3Convert: invalid Post door aim prop %d (source contract)", input.index );
-		return false;
-	}
-	const float bounds[ 2 ][ 3 ] = { { -8, -8, -4 }, { 8, 8, 12 } };
-	for ( int i = 0; i < 6; ++i ) {
-		const int	   axis		= i / 2;
-		const bool	   positive = ( i & 1 ) != 0;
-		bspBrushSide_t side;
-		bspPlane_t	   plane;
-		if ( model.minimum[ axis ] != bounds[ 0 ][ axis ] || model.maximum[ axis ] != bounds[ 1 ][ axis ] ||
-			 !input.bsp.ReadBrushSide( brush.firstSide + i, side ) || side.shader != brush.shader ||
-			 side.surface != -1 || !input.bsp.ReadPlane( side.plane, plane ) ||
-			 plane.distance != ( positive ? bounds[ 1 ][ axis ] : -bounds[ 0 ][ axis ] ) ) {
-			common->Warning( "jkxQ3Convert: invalid Post door aim prop %d brush side %d", input.index, i );
-			return false;
-		}
-		for ( int component = 0; component < 3; ++component ) {
-			if ( plane.normal[ component ] != ( component == axis ? ( positive ? 1 : -1 ) : 0 ) ) {
-				common->Warning( "jkxQ3Convert: invalid Post door aim prop %d brush normal %d", input.index, i );
-				return false;
-			}
-		}
-	}
-	// The authored nodraw volume supplies an aim origin but is absent from Raven movement and shot masks.
-	runner.aimPropModel = 52;
-	input.runners.entries.Append( runner );
-	++usableCount;
-	return true;
 }
 
 // An entity can finish without producing a runner (filtered or deferred).
@@ -4082,9 +3843,6 @@ struct campaignImport_t {
 	int						   triggerCount			= 0;
 	int						   deferredRelays		= 0;
 	int						   usableCount			= 0;
-	int						   dangerBlockCount		= 0;
-	int						   coolantDoorCount		= 0;
-	int						   podDoorCount			= 0;
 	int						   fixedBeamCount		= 0;
 	int						   beamTrainCount		= 0;
 	int						   movingBeamCount		= 0;
@@ -4318,9 +4076,7 @@ struct campaignReader_t {
 	bool				  generatorTrail	= false;
 	bool				  walkwayTrail		= false;
 	bool				  refTag			= false;
-	bool				  cameraTrackCorner = false;
 	bool				  playMusic			= false;
-	bool				  lookPoint			= false;
 
 	const entityString_t *prop			 = NULL;
 	bool				  chamberCrystal = false;
@@ -4329,10 +4085,7 @@ struct campaignReader_t {
 	bool				  deskCrystal	 = false;
 	bool				  carriedCrystal = false;
 	bool				  crystalMover	 = false;
-	bool				  dangerBlock	 = false;
-	int					  crateOffset	 = 0;
-	bool				  cratePart		 = false;
-	bool				  examinerMover	 = false;
+	bool				  collisionModelMover = false;
 	bool				  radarDish		 = false;
 	bool				  radarDishClip	 = false;
 	bool				  scriptedMover	 = false;
@@ -4379,19 +4132,15 @@ struct campaignReader_t {
 	campaignStep_t ReadGuards( const campaignEntity_t &input );
 	campaignStep_t ReadCast( const campaignEntity_t &input );
 	campaignStep_t ReadEffects( const campaignEntity_t &input );
-	campaignStep_t ReadObstacles( const campaignEntity_t &input );
+	campaignStep_t ReadObstacles( );
 	campaignStep_t ReadTrigger( );
 	campaignStep_t ReadRelay( );
 	campaignStep_t ReadBrushSurfaces( const bspModel_t &model, long modelIndex, bool activationOnlyBreakable,
-									  bool comboSwitch, const char *comboColor );
-	campaignStep_t ReadBrushMovers( const bspModel_t &model, long modelIndex, bool towerMover, bool towerPedestal,
-									int sourceCrusherFlag );
-	campaignStep_t ReadBrushSwitches( const bspModel_t &model, long modelIndex, bool securityToggleSwitch,
-									  bool securityMonitor, const char *monitorTarget, bool mouseSwitch,
-									  bool generatorSwitch );
+									  bool useVolume );
+	campaignStep_t ReadBrushMovers( const bspModel_t &model );
 	campaignStep_t ReadBrushHologram( const bspModel_t &model, bool hologramIdle, bool hologramBack );
 
-	campaignStep_t ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex );
+	campaignStep_t ReadBrushDoor( int modelIndex );
 	campaignStep_t ReadBrush( );
 	campaignStep_t OpenCallback( idStr &path, icarusView_t &script, bool difficultyRunner, int &deferredCallback );
 	campaignStep_t InspectCallback( const icarusView_t &script, const char *&skipSource, int &deferredCallback );
@@ -4482,15 +4231,8 @@ void campaignReader_t::ClassifyEffects( ) {
 				   ( ( generatorTrail && scene.entities.Equal( *pointName, "fireball" ) ) ||
 					 ( trailEffectSource == NULL && scene.entities.Equal( *pointName, "hall_trail" ) ) );
 	refTag	  = classname != NULL && scene.entities.Equal( *classname, "ref_tag" );
-	cameraTrackCorner = classname != NULL && pointName != NULL && scene.entities.Equal( *classname, "path_corner" ) &&
-						( ( index == 1655 && scene.entities.Equal( *pointName, "fyyar_pan_track1" ) ) ||
-						  ( index == 1657 && scene.entities.Equal( *pointName, "fyyar_pan_track2" ) ) );
 	playMusic =
 		scene.kejimTurretMap && pointName && classname && scene.entities.Equal( *classname, "target_play_music" );
-	lookPoint =
-		classname != NULL && scene.entities.Equal( *classname, "info_notnull" ) && pointName != NULL &&
-		( scene.entities.Equal( *pointName, "jan_focus1" ) || scene.entities.Equal( *pointName, "jan_focus2" ) ||
-		  scene.entities.Equal( *pointName, "kyle_focus1" ) || scene.entities.Equal( *pointName, "kyle_focus2" ) );
 }
 
 void campaignReader_t::ClassifyMovers( ) {
@@ -4507,26 +4249,19 @@ void campaignReader_t::ClassifyMovers( ) {
 	deskCrystal	   = prop && scene.entities.Equal( *prop, "models/map_objects/cinematics/crystal3.md3" );
 	carriedCrystal = prop && scene.entities.Equal( *prop, "models/map_objects/cinematics/crystal2.md3" );
 	crystalMover   = deskCrystal || carriedCrystal || ( chamberCrystal && !crystalPod );
-	const entityString_t *sourceUse = scene.entities.Find( index, "usescript" );
-	dangerBlock = classname != NULL && scene.entities.Equal( *classname, "func_static" ) && pointName != NULL &&
-				  scene.entities.Equal( *pointName, "dangerblocks" ) && sourceUse != NULL && sourceUse->length > 0;
-	crateOffset = index - 1604;
-	cratePart	= usable && crateOffset >= 0 && crateOffset < 24 && ( crateOffset % 6 == 2 || crateOffset % 6 == 4 );
 	const entityString_t *moverAlias = scene.entities.Find( index, "script_targetname" );
-	examinerMover =
-		scene.kejimTurretMap && !scene.firstWalkwayPost && classname != NULL &&
-		scene.entities.Equal( *classname, "func_static" ) && moverAlias != NULL &&
-		( scene.entities.Equal( *moverAlias, "bed1_model" ) || scene.entities.Equal( *moverAlias, "bed2_model" ) ||
-		  scene.entities.Equal( *moverAlias, "bed3_model" ) || scene.entities.Equal( *moverAlias, "bed4_model" ) );
+	const entityString_t *secondary	 = scene.entities.Find( index, "model2" );
+	collisionModelMover = staticUse && moverAlias && moverAlias->length && secondary &&
+						  scene.entities.Equal( *secondary, "models/map_objects/kejim/examiner.md3" ) &&
+						  scene.entities.Find( index, "origin" ) && !scene.entities.Find( index, "usescript" );
 	radarDish	  = scene.firstWalkwayPost && classname != NULL &&
 					scene.entities.Equal( *classname, "misc_model_breakable" ) && moverAlias != NULL &&
 					scene.entities.Equal( *moverAlias, "radar_dish" );
 	radarDishClip = scene.firstWalkwayPost && classname != NULL && scene.entities.Equal( *classname, "func_static" ) &&
 					moverAlias != NULL && scene.entities.Equal( *moverAlias, "radar_dish1" );
 	scriptedMover =
-		examinerMover ||
-		( ( cratePart || ( classname != NULL && scene.entities.Equal( *classname, "func_static" ) ) ) &&
-		  moverAlias != NULL && scene.entities.Find( index, "origin" ) != NULL &&
+		collisionModelMover ||
+		( staticUse && moverAlias != NULL && scene.entities.Find( index, "origin" ) != NULL &&
 		  scene.entities.Find( index, "model2" ) == NULL && scene.entities.Find( index, "usescript" ) == NULL &&
 		  scene.entities.Find( index, "endframe" ) == NULL );
 	navGoalSize = classname != NULL ? NavGoalSize( scene.entities, *classname ) : 0;
@@ -4584,11 +4319,10 @@ campaignStep_t campaignReader_t::Admit( ) {
 	if ( !staticUse && !relay && !trigger && !usable && !door && !breakable && !sourceExplodingCrate &&
 		 !generatorModel && !breakableGenerator && !jan && cast == CAST_NONE && !shuttleGuard && panelKey == 0 &&
 		 !sourceGlass && !location && !tripMine && !baseAmbushGuard && !sentry && !interrogator && !triggeredSquad &&
-		 !labMiner && !refTag && !cameraTrackCorner && !lookPoint && !playMusic && !sourceBeam && !walkwayTrail &&
-		 !wall && !smallShield && !largeShield && !bacta && !goggles && !floorStation && !gravityModel &&
-		 !placedModel && !radarDish && !cargo && !ammoRack && !gunRack && !securityCamera && !beamTrain && !gonk &&
-		 !outcastDroid && !creature && !scriptedMover && !dangerBlock && !crystalMover && !crystalCutter &&
-		 !crystalPod && navGoalSize == 0 &&
+		 !labMiner && !refTag && !playMusic && !sourceBeam && !walkwayTrail && !wall && !smallShield && !largeShield &&
+		 !bacta && !goggles && !floorStation && !gravityModel && !placedModel && !radarDish && !cargo && !ammoRack &&
+		 !gunRack && !securityCamera && !beamTrain && !gonk && !outcastDroid && !creature && !scriptedMover &&
+		 !crystalMover && !crystalCutter && !crystalPod && navGoalSize == 0 &&
 		 ( classname == NULL || !scene.entities.Equal( *classname, "target_scriptrunner" ) ) ) {
 		plainInfantry = stormtrooper || stormOfficerAlias || swampAlias;
 		if ( !plainInfantry && classname ) {
@@ -4895,10 +4629,6 @@ campaignStep_t campaignReader_t::ReadCast( const campaignEntity_t &input ) {
 		}
 		return STEP_DONE;
 	}
-	if ( lookPoint ) {
-		ReadCampaignLookPoint( input, runner );
-		return STEP_DONE;
-	}
 	if ( radarDish ) {
 		if ( !ReadCampaignRadarDish( input, runner ) ) {
 			return STEP_ERROR;
@@ -4945,10 +4675,6 @@ campaignStep_t campaignReader_t::ReadEffects( const campaignEntity_t &input ) {
 		ReadCampaignSourceBeam( input, runner, scene.beamTargets, scene.fixedBeamCount, scene.movingBeamCount );
 		return STEP_DONE;
 	}
-	if ( cameraTrackCorner ) {
-		ReadCampaignCameraTrackCorner( input, runner );
-		return STEP_DONE;
-	}
 	if ( refTag ) {
 		if ( !ReadCampaignRefTag( input, runner ) ) {
 			return STEP_ERROR;
@@ -4962,7 +4688,7 @@ campaignStep_t campaignReader_t::ReadEffects( const campaignEntity_t &input ) {
 	return STEP_NEXT;
 }
 
-campaignStep_t campaignReader_t::ReadObstacles( const campaignEntity_t &input ) {
+campaignStep_t campaignReader_t::ReadObstacles( ) {
 	runner.inactive = !counter && ( int( flags ) & 128 ) != 0;
 	if ( sourceGlass ) {
 		campaignSoundContext_t sounds = { scene.assets, scene.sceneStem, scene.runners.sounds };
@@ -4976,31 +4702,75 @@ campaignStep_t campaignReader_t::ReadObstacles( const campaignEntity_t &input ) 
 		}
 		runner.usableCallback = true;
 	}
-	if ( dangerBlock ) {
-		if ( !ReadCampaignDangerBlock( input, runner, scene.usableCount, scene.dangerBlockCount ) ) {
+	// These invisible volumes implement different Raven masks. Only consume
+	// a plain receiver here. Extra callbacks and targets need ordinary dispatch.
+	if ( !( usable || breakable ) || !sourceModel || callback[ 0 ] || runner.scriptTargetName[ 0 ] ) {
+		return STEP_NEXT;
+	}
+	char	   modelName[ 32 ];
+	int		   modelIndex;
+	bspModel_t model;
+	if ( !scene.entities.CopyString( *sourceModel, modelName, sizeof( modelName ) ) || modelName[ 0 ] != '*' ||
+		 !ModelIndex( modelName + 1, scene.bsp.RecordCount( LUMP_MODELS ), modelIndex ) || modelIndex <= 0 ||
+		 !scene.bsp.ReadModel( modelIndex, model ) || model.surfaceCount || !model.brushCount ) {
+		return STEP_NEXT;
+	}
+	const int fields = scene.entities.Entity( index )->pairCount;
+	float	  health = 0;
+	bool	  found;
+	if ( usable && fields == 4 && !flags && scene.entities.Find( index, "target" ) &&
+		 scene.entities.Scalar( index, "health", health, found ) && found && health == 1 &&
+		 ReadShotSwitch( scene.bsp, modelIndex, runner ) ) {
+		if ( !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 			return STEP_ERROR;
 		}
+		runner.shotSwitch = true;
+		scene.runners.entries.Append( runner );
+		++scene.usableCount;
 		return STEP_DONE;
 	}
-	if ( usable && index == 189 && sourceModel != NULL && scene.entities.Equal( *sourceModel, "*73" ) ) {
-		if ( !ReadCampaignShotSwitch( input, runner, scene.usableCount ) ) {
+	if ( flags != 1 || !runner.targetName[ 0 ] ) {
+		return STEP_NEXT;
+	}
+	const bool obstacle = usable && fields == 4;
+	const bool aim =
+		breakable && fields == 6 && hasRunnerOrigin && model.brushCount == 1 && scene.entities.Find( index, "health" );
+	if ( !obstacle && !aim ) {
+		return STEP_NEXT;
+	}
+	for ( int i = 0; i < model.brushCount; ++i ) {
+		bspBrush_t	brush;
+		bspShader_t shader;
+		if ( !scene.work || !scene.bsp.ReadBrush( model.firstBrush + i, brush ) ||
+			 !scene.bsp.ReadShader( brush.shader, shader ) ) {
 			return STEP_ERROR;
 		}
-		return STEP_DONE;
-	}
-	if ( usable && strcmp( runner.targetName, "block_jan" ) == 0 ) {
-		if ( !ReadCampaignNavigationObstacle( input, runner ) ) {
-			return STEP_ERROR;
+		--scene.work;
+		if ( obstacle
+				 ? shader.contents != ( raven::CONTENTS_BOTCLIP | raven::CONTENTS_DETAIL | raven::CONTENTS_TRANSLUCENT )
+				 : shader.contents != raven::CONTENTS_TRANSLUCENT ||
+					   shader.surfaceFlags != ( raven::SURF_NODRAW | raven::SURF_NOMARKS ) ) {
+			return STEP_NEXT;
 		}
-		return STEP_DONE;
-	}
-	if ( breakable && index == 138 && strcmp( runner.targetName, "aim_at_door" ) == 0 ) {
-		if ( !ReadCampaignDoorAimProp( input, runner, scene.usableCount ) ) {
-			return STEP_ERROR;
+		for ( int j = 0; j < brush.sideCount; ++j ) {
+			bspBrushSide_t side;
+			if ( !scene.bsp.ReadBrushSide( brush.firstSide + j, side ) ) {
+				return STEP_ERROR;
+			}
+			if ( side.shader != brush.shader ) {
+				return STEP_NEXT;
+			}
 		}
-		return STEP_DONE;
 	}
-	return STEP_NEXT;
+	if ( obstacle ) {
+		runner.navigationObstacleModel = modelIndex;
+	} else {
+		// A nodraw volume outside the movement and shot masks still supplies an aim origin.
+		runner.aimPropModel = modelIndex;
+		++scene.usableCount;
+	}
+	scene.runners.entries.Append( runner );
+	return STEP_DONE;
 }
 
 // Touch_Multi tests FACING, USE_BUTTON and FIRE_BUTTON independently of
@@ -5116,8 +4886,7 @@ campaignStep_t campaignReader_t::ReadRelay( ) {
 }
 
 campaignStep_t campaignReader_t::ReadBrushSurfaces( const bspModel_t &model, long modelIndex,
-													bool activationOnlyBreakable, bool comboSwitch,
-													const char *comboColor ) {
+													bool activationOnlyBreakable, bool useVolume ) {
 	constexpr int startOffForceField = 1 | 16;
 	const bool	  brushlessShield = usable && flags == startOffForceField && IsBrushlessForceField( scene.bsp, model );
 	if ( usable && flags == startOffForceField && !brushlessShield && model.brushCount == 0 ) {
@@ -5163,16 +4932,8 @@ campaignStep_t campaignReader_t::ReadBrushSurfaces( const bspModel_t &model, lon
 			return STEP_DONE;
 		}
 	}
-	if ( comboSwitch ) {
-		if ( modelIndex != ( index == 266	? 109
-							 : index == 935 ? 226
-											: 227 ) ||
-			 model.brushCount != 1 || model.surfaceCount != 0 || runner.wait != 0.3f ||
-			 scene.entities.Entity( index )->pairCount != 6 ||
-			 strcmp( runner.targetName, va( "%s_code_panel", comboColor ) ) != 0 ||
-			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-			 strcmp( runner.relayTarget, va( "run_%s_combo", comboColor ) ) != 0 ) {
-			common->Warning( "jkxQ3Convert: invalid Post confirmation panel %d", index );
+	if ( useVolume ) {
+		if ( !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 			return STEP_ERROR;
 		}
 		runner.triggerModel		= int( modelIndex );
@@ -5185,21 +4946,21 @@ campaignStep_t campaignReader_t::ReadBrushSurfaces( const bspModel_t &model, lon
 	return STEP_NEXT;
 }
 
-campaignStep_t campaignReader_t::ReadBrushMovers( const bspModel_t &model, long modelIndex, bool towerMover,
-												  bool towerPedestal, int sourceCrusherFlag ) {
-	if ( examinerMover ) {
+campaignStep_t campaignReader_t::ReadBrushMovers( const bspModel_t &model ) {
+	if ( collisionModelMover ) {
 		const entityString_t *model2 = scene.entities.Find( index, "model2" );
-		bspBrush_t			  brush;
-		bspShader_t			  shader;
-		if ( flags != 0 || !hasRunnerOrigin || scene.entities.Entity( index )->pairCount != 5 ||
-			 model.surfaceCount != 0 || model.brushCount != 1 || model2 == NULL ||
-			 !scene.entities.Equal( *model2, "models/map_objects/kejim/examiner.md3" ) ||
-			 !scene.entities.CopyString( *model2, runner.placedSource, sizeof( runner.placedSource ) ) ||
-			 !scene.bsp.ReadBrush( model.firstBrush, brush ) || !scene.bsp.ReadShader( brush.shader, shader ) ||
-			 strcmp( shader.name, "textures/system/physics_clip" ) != 0 ||
-			 ( shader.contents & raven::CONTENTS_SOLID ) == 0 ) {
-			common->Warning( "jkxQ3Convert: invalid Base examiner mover %d", index );
+		if ( !hasRunnerOrigin || model.surfaceCount || !model.brushCount || !model2 ||
+			 !scene.entities.CopyString( *model2, runner.placedSource, sizeof( runner.placedSource ) ) ) {
 			return STEP_ERROR;
+		}
+		for ( int i = 0; i < model.brushCount; ++i ) {
+			bspBrush_t	brush;
+			bspShader_t shader;
+			if ( !scene.bsp.ReadBrush( model.firstBrush + i, brush ) || !scene.bsp.ReadShader( brush.shader, shader ) ||
+				 !( shader.contents & raven::CONTENTS_SOLID ) ) {
+				common->Warning( "jkxQ3Convert: invalid scripted model clip at entity %d", index );
+				return STEP_ERROR;
+			}
 		}
 		for ( int axis = 0; axis < 3; ++axis ) {
 			runner.placedScale[ axis ] = 1;
@@ -5209,127 +4970,15 @@ campaignStep_t campaignReader_t::ReadBrushMovers( const bspModel_t &model, long 
 		++scene.usableCount;
 		return STEP_DONE;
 	}
-	if ( towerMover ) {
-		char  soundSet[ 32 ];
-		float damage;
-		bool  haveDamage;
-		if ( classname == NULL || !scene.entities.Equal( *classname, "func_static" ) || flags != sourceCrusherFlag ||
-			 scene.entities.Entity( index )->pairCount != 7 || runner.targetName[ 0 ] != '\0' || runner.wait != 0 ||
-			 runner.delay != 0 || !hasRunnerOrigin || modelIndex != ( towerPedestal ? 35 : 149 ) ||
-			 model.brushCount != ( towerPedestal ? 1 : 4 ) || model.surfaceCount != ( towerPedestal ? 6 : 32 ) ||
-			 !RunnerText( scene.entities, index, "soundset", soundSet, sizeof( soundSet ) ) ||
-			 strcmp( soundSet, towerPedestal ? "pedestal" : "platform" ) != 0 ||
-			 !scene.entities.Scalar( index, "dmg", damage, haveDamage ) || !haveDamage ||
-			 damage != ( towerPedestal ? 8.0f : 25.0f ) ) {
-			common->Warning( "jkxQ3Convert: invalid Post tower mover %d (source contract)", index );
+	if ( scriptedMover && staticUse && ( int( flags ) & 8 ) ) {
+		bool found;
+		if ( !scene.entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
 			return STEP_ERROR;
 		}
-		const char *const	   cueSuffixes[] = { "start.mp3", "move_lp.wav", "stop.mp3" };
-		campaignSoundContext_t sounds		 = { scene.assets, scene.sceneStem, scene.runners.sounds };
-		for ( int cue = 0; cue < 3; ++cue ) {
-			char sample[ 96 ];
-			idStr::snPrintf( sample, sizeof( sample ), "sound/movers/platforms/%s_%s", soundSet, cueSuffixes[ cue ] );
-			if ( !CollectCampaignAudio( sounds, sample, ICARUS_SOUND_ATTENUATED, false, runner.doorSounds[ cue ],
-										cue == 1 ) ) {
-				common->Warning( "jkxQ3Convert: missing Post tower sound '%s' on entity %d", sample, index );
-				return STEP_ERROR;
-			}
-		}
-		runner.doorSoundSet	 = true;
-		runner.doorDamage	 = damage;
-		runner.scriptedMover = true;
-		scene.runners.entries.Append( runner );
-		++scene.usableCount;
-		return STEP_DONE;
+		runner.doorDamage = Max( 0.0f, runner.doorDamage );
 	}
 	if ( forceField && !ReadCampaignForceField( scene.bsp, model, index, flags, coreField, runner ) ) {
 		return STEP_ERROR;
-	}
-	if ( cratePart ) {
-		const int	crate = crateOffset / 6 + 1;
-		const bool	lid	  = crateOffset % 6 == 2;
-		const char *alias = va( "%s%d", lid ? "gdoor" : "gshelf", crate );
-		if ( !scriptedMover || flags != 0 || runner.targetName[ 0 ] != '\0' ||
-			 strcmp( runner.scriptTargetName, alias ) != 0 || scene.entities.Entity( index )->pairCount != 4 ||
-			 modelIndex != 335 + crate * 3 + ( lid ? 0 : 1 ) || model.brushCount != 1 ||
-			 model.surfaceCount != ( lid ? 6 : 2 ) ) {
-			common->Warning( "jkxQ3Convert: deferred Post supply crate part %d (source contract)", index );
-			return STEP_DONE;
-		}
-	}
-	return STEP_NEXT;
-}
-
-campaignStep_t campaignReader_t::ReadBrushSwitches( const bspModel_t &model, long modelIndex, bool securityToggleSwitch,
-													bool securityMonitor, const char *monitorTarget, bool mouseSwitch,
-													bool generatorSwitch ) {
-	if ( usable && index == 279 && idStr::Icmp( runner.targetName, "t360" ) == 0 ) {
-		if ( modelIndex != 101 || model.brushCount != 1 || model.surfaceCount != 6 || flags != 0 || runner.delay != 0 ||
-			 runner.wait != 0 || callback[ 0 ] != '\0' ||
-			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-			 idStr::Icmp( runner.relayTarget, "od" ) != 0 || scene.entities.Find( index, "target2" ) != NULL ||
-			 scene.entities.Find( index, "endframe" ) != NULL ) {
-			common->Warning( "jkxQ3Convert: invalid Base bridge relay 279" );
-			return STEP_ERROR;
-		}
-		runner.toggleBrushOutput = true;
-		scene.runners.entries.Append( runner );
-		++scene.usableCount;
-		return STEP_DONE;
-	}
-	if ( securityToggleSwitch ) {
-		if ( callback[ 0 ] != '\0' ||
-			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
-			return STEP_ERROR;
-		}
-		runner.playerUseBrush = true;
-		scene.runners.entries.Append( runner );
-		++scene.usableCount;
-		return STEP_DONE;
-	}
-	if ( securityMonitor ) {
-		if ( modelIndex != 22 || runner.wait != 3 || runner.delay != 0 || callback[ 0 ] != '\0' ||
-			 runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-			 scene.entities.Entity( index )->pairCount != 5 ) {
-			common->Warning( "jkxQ3Convert: invalid Base security monitor %d", index );
-			return STEP_ERROR;
-		}
-		idStr::Copynz( runner.relayTarget, monitorTarget, sizeof( runner.relayTarget ) );
-		runner.playerUseBrush = true;
-		scene.runners.entries.Append( runner );
-		++scene.usableCount;
-		return STEP_DONE;
-	}
-	if ( mouseSwitch ) {
-		if ( modelIndex != 26 || model.brushCount != 2 || model.surfaceCount != 7 ||
-			 scene.entities.Entity( index )->pairCount != 5 ||
-			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-			 strcmp( runner.relayTarget, "mousie1" ) != 0 ) {
-			common->Warning( "jkxQ3Convert: invalid Base mouse-station switch %d", index );
-			return STEP_ERROR;
-		}
-		runner.playerUseBrush = true;
-		scene.runners.entries.Append( runner );
-		++scene.usableCount;
-		return STEP_DONE;
-	}
-	if ( generatorSwitch ) {
-		bspSurface_t surface;
-		bspShader_t	 shader;
-		if ( modelIndex != 78 || model.brushCount != 1 || model.surfaceCount != 1 ||
-			 !scene.bsp.ReadSurface( model.firstSurface, surface ) || !scene.bsp.ReadShader( surface.shader, shader ) ||
-			 idStr::Icmp( shader.name, "textures/kejim/keyport" ) != 0 || runner.wait != 0 || runner.delay != 0 ||
-			 callback[ 0 ] != '\0' || runner.targetName[ 0 ] != '\0' || runner.scriptTargetName[ 0 ] != '\0' ||
-			 !RunnerText( scene.entities, index, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
-			 strcmp( runner.relayTarget, "hurtbrushes_off" ) != 0 || scene.entities.Find( index, "target2" ) != NULL ||
-			 scene.entities.Find( index, "endframe" ) != NULL ) {
-			common->Warning( "jkxQ3Convert: deferred generator switch %d (unsupported source fields)", index );
-			return STEP_DONE;
-		}
-		runner.playerUseBrush = true;
-		scene.runners.entries.Append( runner );
-		++scene.usableCount;
-		return STEP_DONE;
 	}
 	return STEP_NEXT;
 }
@@ -5360,98 +5009,35 @@ campaignStep_t campaignReader_t::ReadBrushHologram( const bspModel_t &model, boo
 	return STEP_DONE;
 }
 
-campaignStep_t campaignReader_t::ReadBrushDoor( long modelIndex, bool supplyDoor, int supplyIndex ) {
-	bool found;
-	runner.doorSpeed		   = 400;
-	runner.doorLip			   = 8;
-	runner.doorDamage		   = 2;
-	const entityString_t *team = scene.entities.Find( index, "team" );
-	const bool coolantDoor	   = ( ( index == 286 && modelIndex == 108 ) || ( index == 287 && modelIndex == 109 ) ) &&
-								 team != NULL && scene.entities.Equal( *team, "smalldoor" ) && flags == 0 &&
-								 runner.wait == -1 && idStr::Cmp( runner.targetName, "smalldoor" ) == 0 &&
-								 scene.entities.Entity( index )->pairCount == 7;
-	const bool podDoor = ( ( index == 308 && modelIndex == 121 ) || ( index == 309 && modelIndex == 122 ) ) &&
-						 team != NULL && scene.entities.Equal( *team, "pod_door" ) && flags == 0 && runner.wait == 0 &&
-						 runner.targetName[ 0 ] == '\0' &&
-						 scene.entities.Entity( index )->pairCount == ( index == 308 ? 6 : 5 );
-	if ( runner.delay != 0 || ( team != NULL && !coolantDoor && !podDoor ) ||
-		 !RunnerText( scene.entities, index, "target", runner.doorTargets[ 0 ], sizeof( runner.doorTargets[ 0 ] ) ) ||
-		 !RunnerText( scene.entities, index, "opentarget", runner.doorTargets[ 1 ],
-					  sizeof( runner.doorTargets[ 1 ] ) ) ||
-		 !RunnerText( scene.entities, index, "closetarget", runner.doorTargets[ 2 ],
-					  sizeof( runner.doorTargets[ 2 ] ) ) ||
-		 scene.entities.Find( index, "target2" ) != NULL || scene.entities.Find( index, "model2" ) != NULL ||
-		 !scene.entities.Scalar( index, "angle", runner.doorDirection, found ) ||
-		 ( runner.doorDirection != -1 && runner.doorDirection != -2 &&
-		   ( runner.doorDirection < 0 || runner.doorDirection > 360 ) ) ||
-		 !scene.entities.Scalar( index, "speed", runner.doorSpeed, found ) || runner.doorSpeed < 0 ||
-		 !scene.entities.Scalar( index, "lip", runner.doorLip, found ) ||
-		 !scene.entities.Scalar( index, "dmg", runner.doorDamage, found ) ) {
-		common->Warning( "jkxQ3Convert: deferred door entity %d (unsupported mover fields)", index );
+static bool ReadBrushMover( const entityView_t &entities, int i, int modelIndex, bool platform, bool multiplayer,
+							float flags, mapScriptRunner_t &runner );
+
+campaignStep_t campaignReader_t::ReadBrushDoor( int modelIndex ) {
+	if ( !ReadBrushMover( scene.entities, index, modelIndex, false, false, flags, runner ) ) {
+		common->Warning( "jkxQ3Convert: deferred door entity %d (invalid mover fields)", index );
 		return STEP_DONE;
 	}
-	if ( supplyDoor ) {
-		const char *target = supplyIndex == 1 ? "goodie_use" : va( "goodie_use%d", supplyIndex );
-		if ( modelIndex != 334 + supplyIndex * 3 || runner.doorDirection != -2 || runner.doorLip != 42 ||
-			 runner.wait != -1 || runner.targetName[ 0 ] != '\0' || strcmp( runner.doorTargets[ 0 ], target ) != 0 ||
-			 scene.entities.Entity( index )->pairCount != 7 ) {
-			common->Warning( "jkxQ3Convert: deferred Post supply door %d (source contract)", index );
-			return STEP_DONE;
-		}
-		campaignSoundContext_t sounds = { scene.assets, scene.sceneStem, scene.runners.sounds };
-		if ( !CollectCampaignAudio( sounds, "sound/movers/goodie_fail.wav", ICARUS_SOUND_DEFAULT, false,
-									runner.doorSupplySounds[ 0 ] ) ||
-			 !CollectCampaignAudio( sounds, "sound/movers/goodie_pass.wav", ICARUS_SOUND_DEFAULT, false,
-									runner.doorSupplySounds[ 1 ] ) ) {
-			common->Warning( "jkxQ3Convert: missing Post supply door cues" );
-			return STEP_ERROR;
-		}
-		runner.doorSupplyKey = true;
-	}
-	if ( coolantDoor ) {
-		if ( runner.doorDirection != ( index == 286 ? 360 : 180 ) ) {
-			common->Warning( "jkxQ3Convert: deferred Base coolant door %d (unexpected direction)", index );
-			return STEP_DONE;
-		}
-		idStr::Copynz( runner.doorTeam, "base_coolant_smalldoor", sizeof( runner.doorTeam ) );
-		runner.doorTeamMember = index == 287;
-		++scene.coolantDoorCount;
-	}
-	if ( podDoor ) {
-		const bool master = index == 308;
-		if ( runner.doorDirection != ( master ? 270 : 90 ) ||
-			 idStr::Cmp( runner.doorTargets[ 0 ], master ? "podenemies" : "" ) != 0 ) {
-			common->Warning( "jkxQ3Convert: deferred Base pod door %d (unexpected direction or target)", index );
-			return STEP_DONE;
-		}
-		idStr::Copynz( runner.doorTeam, "base_pod_door", sizeof( runner.doorTeam ) );
-		runner.doorTeamMember = !master;
-		++scene.podDoorCount;
-	}
-	runner.slidingDoor		 = true;
-	runner.doorStartOpen	 = ( int( flags ) & doorStartOpen ) != 0;
 	runner.externalBrushClip = runner.doorStartOpen;
-	runner.doorLocked		 = ( int( flags ) & doorLocked ) != 0;
-	runner.doorCrusher		 = ( int( flags ) & doorCrusher ) != 0;
-	runner.doorToggle		 = ( int( flags ) & doorToggle ) != 0;
-	if ( runner.wait == 0 ) {
-		runner.wait = 2;
+	if ( runner.doorTeam[ 0 ] ) {
+		// G_FindTeams keeps the first leaf as master. Only that leaf is
+		// targeted, even when a later member supplied the targetname.
+		for ( int i = 0; i < scene.runners.entries.Num( ); ++i ) {
+			mapScriptRunner_t &master = scene.runners.entries[ i ];
+			if ( master.slidingDoor && !strcmp( master.doorTeam, runner.doorTeam ) ) {
+				runner.doorTeamMember = true;
+				if ( runner.targetName[ 0 ] ) {
+					idStr::Copynz( master.targetName, runner.targetName, sizeof( master.targetName ) );
+				}
+				break;
+			}
+		}
 	}
-	if ( runner.doorSpeed == 0 ) {
-		runner.doorSpeed = 400;
-	}
-	if ( runner.doorDamage < 0 ) {
-		runner.doorDamage = 0;
-	}
+	// ReadCampaignKeys binds GOODIE cues for all campaign movers.
 	return STEP_NEXT;
 }
 
 campaignStep_t campaignReader_t::ReadBrush( ) {
 	const char *scriptTarget	  = runner.scriptTargetName;
-	const bool	towerPedestal	  = scriptedMover && index == 86 && strcmp( scriptTarget, "tower" ) == 0;
-	const bool	towerElevator	  = scriptedMover && index == 378 && strcmp( scriptTarget, "elevator" ) == 0;
-	const bool	towerMover		  = towerPedestal || towerElevator;
-	const int	sourceCrusherFlag = 8;
 	const bool	hologramIdle	  = idStr::Icmp( scriptTarget, "mon_mothma_idle" ) == 0;
 	const bool	hologramBack	  = idStr::Icmp( scriptTarget, "mon_mothma_back" ) == 0;
 	const bool	hologram = usable && !frameStatic &&
@@ -5469,36 +5055,14 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 
 	const bool thinBreakable  = breakable && ( int( flags ) & thinBreakableFlag ) != 0;
 	const int  breakableFlags = 1 | 32 | thinBreakableFlag | saberOnlyBreakableFlag | noExplosionBreakableFlag;
-	const bool generatorSwitch =
-		usable && index == 234 && flags == 64 && scene.entities.Find( index, "target" ) != NULL;
 	const bool securityToggleReceiver = usable && flags == 1 &&
 										( strcmp( runner.targetName, "toggle_panel1_off" ) == 0 ||
 										  strcmp( runner.targetName, "toggle_panel2_off" ) == 0 );
-	const bool securityToggleSwitch	  = usable && flags == 64 &&
-										( strcmp( runner.targetName, "toggle_panel1_on" ) == 0 ||
-										  strcmp( runner.targetName, "toggle_panel2_on" ) == 0 );
-	char	   monitorTarget[ 128 ];
-	const bool securityMonitor =
-		usable && index == 52 && flags == ( 8 | 64 ) && scene.haveSecurityBundle &&
-		RunnerText( scene.entities, index, "target", monitorTarget, sizeof( monitorTarget ) ) &&
-		idStr::Icmp( monitorTarget, "sec_cam1" ) == 0;
-	const bool	mouseSwitch = usable && index == 81 && flags == 64 && strcmp( runner.targetName, "poot1" ) == 0;
-	const char *comboColor	= !usable		 ? NULL
-							  : index == 266 ? "red"
-							  : index == 935 ? "blue"
-							  : index == 937 ? "green"
-											 : NULL;
-	const bool	comboSwitch = comboColor != NULL && flags == ( 8 | 64 ); // ALWAYS_ON | PLAYER_USE.
-	const int	supplyIndex = index == 1605 ? 1 : index == 1611 ? 2 : index == 1617 ? 3 : index == 1623 ? 4 : 0;
 	const int	supplyFlags = 32 | 64; // Raven GOODIE and PLAYER_USE.
-	const bool	supplyDoor	= door && supplyIndex != 0 && flags == supplyFlags;
 	const int	usableFlags = ( staticUse || wall ) ? 65535 : ( usable ? 255 : 1 );
 	char		modelName[ 32 ];
-	if ( ( int( flags ) &
-		   ~( door ? doorStartOpen | doorCrusher | doorLocked | doorToggle | ( supplyDoor ? supplyFlags : 0 )
-				   : ( breakable	? breakableFlags
-					   : towerMover ? sourceCrusherFlag
-									: usableFlags ) ) ) != 0 ||
+	if ( ( int( flags ) & ~( door ? doorStartOpen | doorCrusher | doorLocked | doorToggle | supplyFlags
+								  : ( breakable ? breakableFlags : usableFlags ) ) ) != 0 ||
 		 ( !door && !usable && !staticUse && !wall && callback[ 0 ] != '\0' ) ||
 		 ( !scriptedMover && !hologram && !( activationOnlyBreakable && scriptTarget[ 0 ] ) && !staticUse && !wall &&
 		   ( runner.origin[ 0 ] != 0 || runner.origin[ 1 ] != 0 || runner.origin[ 2 ] != 0 ) ) ||
@@ -5512,8 +5076,8 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 	bspModel_t model;
 	if ( modelIndex <= 0 || modelIndex >= scene.bsp.RecordCount( LUMP_MODELS ) || *end != '\0' ||
 		 !scene.bsp.ReadModel( int( modelIndex ), model ) ||
-		 ( !examinerMover && !radarDishClip && !comboSwitch && !usable && !staticUse && !wall &&
-		   model.surfaceCount <= 0 && !activationOnlyBreakable ) ||
+		 ( !collisionModelMover && !radarDishClip && !usable && !staticUse && !wall && model.surfaceCount <= 0 &&
+		   !activationOnlyBreakable ) ||
 		 ( model.brushCount == 0 && !usable && !staticUse && !wall &&
 		   !( activationOnlyBreakable && model.surfaceCount > 0 ) && !thinBreakable ) ) {
 		common->Warning( "jkxQ3Convert: deferred usable entity %d (invalid brush model)", index );
@@ -5521,7 +5085,9 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 	}
 	{
 		const campaignStep_t result =
-			ReadBrushSurfaces( model, modelIndex, activationOnlyBreakable, comboSwitch, comboColor );
+			ReadBrushSurfaces( model, modelIndex, activationOnlyBreakable,
+							   usable && flags == ( 8 | 64 ) && !model.surfaceCount && model.brushCount > 0 &&
+								   !callback[ 0 ] && scene.entities.Find( index, "target" ) && !scriptedMover );
 		if ( result != STEP_NEXT ) {
 			return result;
 		}
@@ -5532,15 +5098,7 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 		runner.consoleSymbolOverlay = IsConsoleSymbolOverlay( runner.targetName );
 	}
 	{
-		const campaignStep_t result =
-			ReadBrushMovers( model, modelIndex, towerMover, towerPedestal, sourceCrusherFlag );
-		if ( result != STEP_NEXT ) {
-			return result;
-		}
-	}
-	{
-		const campaignStep_t result = ReadBrushSwitches( model, modelIndex, securityToggleSwitch, securityMonitor,
-														 monitorTarget, mouseSwitch, generatorSwitch );
+		const campaignStep_t result = ReadBrushMovers( model );
 		if ( result != STEP_NEXT ) {
 			return result;
 		}
@@ -5562,7 +5120,7 @@ campaignStep_t campaignReader_t::ReadBrush( ) {
 		return STEP_DONE;
 	}
 	if ( door ) {
-		const campaignStep_t result = ReadBrushDoor( modelIndex, supplyDoor, supplyIndex );
+		const campaignStep_t result = ReadBrushDoor( int( modelIndex ) );
 		if ( result != STEP_NEXT ) {
 			return result;
 		}
@@ -5821,7 +5379,6 @@ campaignStep_t campaignReader_t::ReadCallback( ) {
 			return step;
 		}
 	}
-	runner.crystalCallback = !idStr::Icmp( runner.targetName, "crystal_pains" );
 	step = AppendCallback( path, skip, skipTranslated );
 	if ( step != STEP_NEXT ) {
 		return step;
@@ -5870,7 +5427,7 @@ campaignStep_t campaignReader_t::Read( ) {
 	if ( result != STEP_NEXT ) {
 		return result;
 	}
-	result = ReadObstacles( input );
+	result = ReadObstacles( );
 	if ( result != STEP_NEXT ) {
 		return result;
 	}
@@ -5950,36 +5507,11 @@ bool campaignImport_t::ValidateGroups( ) {
 		return false;
 	}
 	int	 crystalPods	 = 0;
-	bool crystalSequence = false;
 	for ( int entry = 0; entry < runners.entries.Num( ); ++entry ) {
 		crystalPods += runners.entries[ entry ].crystalPod ? 1 : 0;
-		crystalSequence |= runners.entries[ entry ].crystalCallback;
 	}
-	if ( ( crystalSequence || crystalPods != 0 ) &&
-		 ( !crystalSequence || !expectedCrystalPods || crystalPods != expectedCrystalPods ) ) {
-		common->Warning( "jkxQ3Convert: incomplete Base crystal sequence: %d of %d pods, callback %d", crystalPods,
-						 expectedCrystalPods, crystalSequence );
-		return false;
-	}
-	if ( coolantDoorCount != 0 && coolantDoorCount != 2 ) {
-		common->Warning( "jkxQ3Convert: Base coolant door exported %d of 2 source halves", coolantDoorCount );
-		return false;
-	}
-	if ( coolantDoorCount == 2 ) {
-		common->Printf( "jkxQ3Convert: prepared native JK2 Base coolant door pair\n" );
-	}
-	if ( podDoorCount != 0 && podDoorCount != 2 ) {
-		common->Warning( "jkxQ3Convert: Base pod door exported %d of 2 source halves", podDoorCount );
-		return false;
-	}
-	if ( dangerBlockCount != 0 && dangerBlockCount != 90 ) {
-		common->Warning( "jkxQ3Convert: Base danger room exported %d of 90 source movers", dangerBlockCount );
-		return false;
-	}
-	if ( dangerBlockCount != 0 ) {
-		common->Printf( "jkxQ3Convert: prepared %d native JK2 danger-room movers\n", dangerBlockCount );
-	}
-	if ( kejimTurretMap && !firstWalkwayPost && !ValidateBaseExaminerBindings( runners, work ) ) {
+	if ( crystalPods != expectedCrystalPods ) {
+		common->Warning( "jkxQ3Convert: exported %d of %d source crystal pods", crystalPods, expectedCrystalPods );
 		return false;
 	}
 	return true;
@@ -6515,7 +6047,6 @@ static bool LinkCampaignRunner( campaignRunContext_t &input, campaignRunners_t &
 	campaignSoundContext_t sound	   = { context.assets, scene, campaign.sounds };
 	const scriptRole_t entry = context.arenaUse						   ? scriptRole_t::Arena
 							   : role && !idStr::Icmp( role, "spawn" ) ? scriptRole_t::Spawn
-							   : role && !idStr::Icmpn( role, "prop_", 5 ) && !runner.campaignBrush ? scriptRole_t::Prop
 																									: scriptRole_t::Run;
 	if ( !CampaignLibrary( context.assets )
 			  .Bind( runner.sourceScript, stem, entry, context, campaign, sound, translated, result, failurePath,

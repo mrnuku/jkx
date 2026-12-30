@@ -5,7 +5,6 @@
 enum class scriptRole_t {
 	Run,
 	Spawn,
-	Prop,
 	Arena,
 	Count
 };
@@ -161,8 +160,7 @@ class icarusLibrary_t {
 			idFile_Memory output;
 			unit.valid = WriteIcarusScriptWithRuns( script, source.name, symbol, &output, unit.result, failure, work,
 													Import, &compiler, Cue, &compiler, role == scriptRole_t::Spawn,
-													role == scriptRole_t::Prop, arena, arena ? NULL : &unit.motions,
-													&unit.exports, &unit.sources );
+													arena, arena ? NULL : &unit.motions, &unit.exports, &unit.sources );
 			if ( unit.valid ) {
 				if ( output.Length( ) > RUNNER_SCRIPT_LIMIT )
 					return false;

@@ -2568,6 +2568,7 @@ static bool WriteMoverLight( mapWriter_t &out, const mapSettings_t &settings, co
 	return out.Text( "}\n" );
 }
 
+// Trains and cinematic camera tracks follow the same authored path_corner chain.
 static bool WriteTrainCorners( mapWriter_t &out, const entityView_t &entities ) {
 	for ( int i = 1; i < entities.Count( ); ++i ) {
 		const entityString_t *type = entities.Find( i, "classname" );
@@ -4780,34 +4781,6 @@ static bool WriteSecurityPanel( mapWriter_t &out, const mapScriptRunner_t &runne
 	return true;
 }
 
-static bool WriteLookPoint( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_look_point_" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n" );
-	out.VectorKey( "origin", runner.origin );
-	out.Text( "}\n" );
-	return true;
-}
-
-static bool WriteCameraTrackCorner( mapWriter_t &out, const mapScriptRunner_t &runner ) {
-	out.Text( "{\n\"classname\" \"info_map_marker\"\n\"name\" \"q3_camera_path_" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"hide\" \"1\"\n\"solid\" \"0\"\n\"camera_track_corner\" \"1\"\n\"q3_source_entity\" \"" );
-	out.Integer( runner.sourceEntity );
-	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( runner.targetName );
-	out.Text( "\"\n\"camera_track_next\" \"" );
-	out.Text( runner.relayTarget );
-	out.Text( "\"\n" );
-	out.VectorKey( "origin", runner.origin );
-	out.Text( "}\n" );
-	return true;
-}
-
 static bool WriteReferenceTag( mapWriter_t &out, const mapSettings_t &settings, const mapScriptRunner_t &runner,
 							   int runnerIndex ) {
 	out.Text( "{\n\"classname\" \"" );
@@ -5464,10 +5437,6 @@ static void WriteUsableBrushFields( mapWriter_t &out, const mapSettings_t &setti
 			out.Integer( int( runner.wait * 1000.0f + 0.5f ) );
 		}
 	}
-	if ( runner.toggleBrushOutput ) {
-		out.Text( "\"\n\"toggle_brush_output\" \"1\"\n\"source_target\" \"" );
-		out.Text( runner.relayTarget );
-	}
 	if ( runner.securityDisplay ) {
 		out.Text( "\"\n\"visibility_group\" \"kejim_security_display" );
 	}
@@ -6058,12 +6027,6 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	}
 	if ( runner.baseSecurityPanel ) {
 		return WriteSecurityPanel( out, runner );
-	}
-	if ( runner.lookPoint ) {
-		return WriteLookPoint( out, runner );
-	}
-	if ( runner.cameraTrackCorner ) {
-		return WriteCameraTrackCorner( out, runner );
 	}
 	if ( runner.referenceTag ) {
 		return WriteReferenceTag( out, settings, runner, runnerIndex );

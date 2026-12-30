@@ -3037,7 +3037,7 @@ static void TestBaseCoolantHurt( ) {
 	mapScriptRunner_t bridgeRelay = { };
 	bridgeRelay.sourceEntity	  = 279;
 	bridgeRelay.usableModel		  = mover.usableModel;
-	bridgeRelay.toggleBrushOutput = true;
+	bridgeRelay.worldBrush		  = true;
 	memcpy( bridgeRelay.targetName, "t360", sizeof( "t360" ) );
 	memcpy( bridgeRelay.relayTarget, "od", sizeof( "od" ) );
 	settings.scriptRunners = &bridgeRelay;
@@ -3045,10 +3045,13 @@ static void TestBaseCoolantHurt( ) {
 	Check( WriteMap( bsp, 0, relayOutput, settings, report ), "Base bridge relay export failed" );
 	relayOutput.bytes.Append( 0 );
 	const char *relayMap = reinterpret_cast<const char *>( relayOutput.bytes.Ptr( ) );
-	Check( strstr( relayMap, "\"name\" \"q3_usable_279\"" ) != NULL &&
-			   strstr( relayMap, "\"toggle_brush_output\" \"1\"\n\"source_target\" \"od\"" ) != NULL &&
-			   strstr( relayMap, "\"source_targetname\" \"t360\"" ) != NULL,
-		   "Base bridge relay lost its authored toggle and target chain" );
+	Check(
+		strstr( relayMap, "\"name\" \"q3_usable_279\"" ) != NULL &&
+			strstr( relayMap,
+					"\"source_classname\" \"func_usable\"\n\"source_spawnflags\" \"0\"\n\"source_target\" \"od\"" ) !=
+				NULL &&
+			strstr( relayMap, "\"source_targetname\" \"t360\"" ) != NULL,
+		"Base bridge relay lost its authored toggle and target chain" );
 
 	mapScriptRunner_t generator = { };
 	generator.sourceEntity		= 667;
@@ -3638,7 +3641,6 @@ static void TestScriptedCrystalModel( ) {
 	sequence[ 0 ].origin[ 2 ]		= -112;
 	memcpy( sequence[ 0 ].scriptTargetName, "cry01", sizeof( "cry01" ) );
 	sequence[ 1 ].sourceEntity	  = 80;
-	sequence[ 1 ].crystalCallback = true;
 	sequence[ 1 ].excludedSkills  = 6;
 	memcpy( sequence[ 1 ].targetName, "crystal_pains", sizeof( "crystal_pains" ) );
 	settings.scriptRunners	   = sequence;
@@ -4182,31 +4184,39 @@ static void TestCinematic2Audio( ) {
 }
 
 static void TestCinematicLookPoint( ) {
-	fixture_t			  fixture;
-	idList<unsigned char> bytes = fixture.Build( );
+	static const char points[] =
+		"{ classname worldspawn }\n"
+		"{ classname info_notnull origin \"4134 -1730 26\" targetname gaze script_targetname gaze_script }\n"
+		"{ classname path_corner origin \"40 0 0\" targetname shot_b }\n"
+		"{ classname path_corner origin \"10 0 0\" targetname shot_a target shot_b speed 17 radius 80 }\n";
+	idList<unsigned char> bytes = EntityFixture( points, sizeof( points ) );
 	bspView_t			  bsp;
-	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "look-point fixture source rejected" );
-	mapScriptRunner_t marker = { };
-	marker.lookPoint		 = true;
-	marker.sourceEntity		 = 1399;
-	memcpy( marker.targetName, "kyle_focus1", sizeof( "kyle_focus1" ) );
-	marker.origin[ 0 ] = 4134;
-	marker.origin[ 1 ] = -1730;
-	marker.origin[ 2 ] = 26;
-	mapSettings_t settings;
-	settings.jk2Campaign	   = true;
-	settings.scriptRunners	   = &marker;
-	settings.scriptRunnerCount = 1;
-	testFile_t	output;
-	mapReport_t report;
-	Check( WriteMap( bsp, 0, output, settings, report ), "look-point map export failed" );
-	output.bytes.Append( 0 );
-	const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( map, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_look_point_1399\"" ) != NULL &&
-			   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"" ) != NULL &&
-			   strstr( map, "\"source_targetname\" \"kyle_focus1\"" ) != NULL &&
-			   strstr( map, "\"origin\" \"4134 -1730 26\"" ) != NULL && strstr( map, "\"ref_tag\"" ) == NULL,
-		   "look point must preserve its alias and position as a hidden non-solid receiver" );
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "cinematic target fixture rejected" );
+	for ( int title = 0; title < 2; ++title ) {
+		mapSettings_t settings;
+		settings.entities	  = &entities;
+		settings.jk2Campaign  = title == 0;
+		settings.academyScene = title == 1;
+		testFile_t	output;
+		mapReport_t report;
+		Check( WriteMap( bsp, 0, output, settings, report ), "cinematic target export failed" );
+		output.bytes.Append( 0 );
+		const char *map = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		Check( strstr( map, "\"classname\" \"info_map_marker\"\n\"name\" \"q3_origin_1\"" ) &&
+				   strstr( map, "\"hide\" \"1\"\n\"solid\" \"0\"" ) &&
+				   strstr( map, "\"source_targetname\" \"gaze\"" ) &&
+				   strstr( map, "\"source_script_targetname\" \"gaze_script\"" ) &&
+				   strstr( map, "\"origin\" \"4134 -1730 26\"" ) && !strstr( map, "\"ref_tag\"" ),
+			   "look point lost its aliases, position or hidden non-solid receiver" );
+		const char *first = strstr( map, "\"source_targetname\" \"shot_a\"" );
+		const char *last  = strstr( map, "\"source_targetname\" \"shot_b\"" );
+		Check( first && last && !strstr( first + 1, "\"source_targetname\" \"shot_a\"" ) &&
+				   !strstr( last + 1, "\"source_targetname\" \"shot_b\"" ) &&
+				   strstr( first, "\"source_target\" \"shot_b\"" ) && strstr( first, "\"speed\" \"17\"" ) &&
+				   strstr( first, "\"radius\" \"80\"" ) && strstr( map, "\"source_classname\" \"path_corner\"" ),
+			   "cinematic path lost or duplicated a shared train corner" );
+	}
 }
 
 static void TestCombatPointMap( ) {
@@ -8659,7 +8669,7 @@ static void TestIcarusReceiverMoveTask( ) {
 		testFile_t		   file;
 		Check( view.Open( bytes, delayed, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "press", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 			   "Delayed receiver task join rejected" );
 		file.bytes.Append( 0 );
 		const char *dispatch =
@@ -9740,13 +9750,13 @@ static void TestIcarusInactive( ) {
 	testFile_t		   linked;
 	Check( parent.Open( root, end, bspSettings_t( ), true ) &&
 			   WriteIcarusScriptWithRuns( parent, "scenes/start", "start", &linked, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ) &&
 			   child.loads == 1 && linked.bytes.Num( ) > 0,
 		   "Arena RUN failed to register the shared child once" );
 	child.length = AddIcarusRunFixtureText( bytes, offset, ravenIcarus::ID_CAMERA, "campaign only" );
 	testFile_t rejected;
 	Check( !WriteIcarusScriptWithRuns( parent, "scenes/start", "start", &rejected, result, failure, work,
-									   LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
+									   LoadIcarusRunFixture, &child, NULL, NULL, false, true ) &&
 			   !strcmp( failure, "scripts/scenes/end.ibi" ) && result.offset == offset &&
 			   result.opcode == ravenIcarus::ID_CAMERA && rejected.bytes.Num( ) == 0,
 		   "Arena RUN published an invalid child or lost its source location" );
@@ -9823,7 +9833,7 @@ static void TestArenaBehaviorOrders( ) {
 	icarusRunFixture_t	child = { bytes, offset, 0 };
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/orders", "orders", &output, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Academy server behavior setters rejected" );
 	output.bytes.Append( 0 );
 	const char *text	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
@@ -10176,7 +10186,7 @@ static void TestIcarusCameraControls( ) {
 	icarusRunFixture_t	child = { };
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_controls", &file, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Arena rejected clock and freeze controls" );
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -10298,9 +10308,9 @@ static void TestIcarusCrystalProperties( ) {
 		   "ICARUS rejected the retail crystal properties" );
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
-	Check( strstr( script, "owner.jkxCrystalProperty( 0, 0 )" ) != NULL &&
-			   strstr( script, "owner.jkxCrystalProperty( 1, 1 )" ) != NULL &&
-			   strstr( script, "owner.jkxCrystalProperty( 1, 0 )" ) != NULL,
+	Check( strstr( script, "owner.jkxSetScriptActorValue( \"SET_SCALE\", 0.25 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetInvisible( 1 )" ) != NULL &&
+			   strstr( script, "owner.jkxSetInvisible( 0 )" ) != NULL,
 		   "ICARUS lost the retail crystal scale write or hide/show commands" );
 	PutInt( bytes + scale + 8, 0x7f800000 );
 	testFile_t invalid;
@@ -10481,9 +10491,8 @@ static bool WriteRoffFixture( const icarusView_t &view, const char *stem, testFi
 	icarusTranslation_t result;
 	char				failure[ 512 ];
 	uint64_t			work = 100000;
-	const bool			ok =
-		WriteIcarusScriptWithRuns( view, "scenes/start", stem, &file, result, failure, work, LoadIcarusRunFixture,
-								   &fixture, NULL, NULL, false, false, false, &motions );
+	const bool ok = WriteIcarusScriptWithRuns( view, "scenes/start", stem, &file, result, failure, work,
+											   LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, &motions );
 	file.bytes.Append( 0 );
 	return ok;
 }
@@ -10587,7 +10596,7 @@ static void TestCampaignNamedRoff( ) {
 	idList<icarusRoffRequest_t> motions;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "prop", NULL, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "prop", &output, result, failure, work,
-										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false, &motions ) &&
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, &motions ) &&
 			   motions.Num( ) == 1 && !strcmp( motions[ 0 ].receiver, "bridge" ) &&
 			   !strcmp( motions[ 0 ].path, "test/roffs/slide" ),
 		   "Academy SP must retain the literal ROFF receiver and dependency" );
@@ -10598,7 +10607,7 @@ static void TestCampaignNamedRoff( ) {
 	testFile_t replay;
 	work = 4096;
 	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "replay", &replay, result, failure, work,
-									  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false, &motions ) &&
+									  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, &motions ) &&
 			   motions.Num( ) == 1 && replay.bytes.Num( ) > 0,
 		   "Repeated playback should reuse the named receiver clip" );
 	testFile_t outcast;
@@ -10606,7 +10615,7 @@ static void TestCampaignNamedRoff( ) {
 	work = 4096;
 	Check( view.Open( bytes, offset ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "prop", &outcast, result, failure, work,
-										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false, &motions ) &&
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, &motions ) &&
 			   motions.Num( ) == 1 && !strcmp( motions[ 0 ].receiver, "bridge" ) &&
 			   !strcmp( motions[ 0 ].path, "test/roffs/slide" ),
 		   "Outcast SP must bind named ROFFs outside crystal, hall and flight sequences" );
@@ -10614,8 +10623,7 @@ static void TestCampaignNamedRoff( ) {
 	work							  = 4096;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
 			   !WriteIcarusScriptWithRuns( view, "scenes/start", "prop", NULL, result, failure, work,
-										   LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false,
-										   &motions ) &&
+										   LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, &motions ) &&
 			   motions.Num( ) == 1,
 		   "invalid named ROFF entered the scene" );
 
@@ -10637,8 +10645,7 @@ static void TestCampaignNamedRoff( ) {
 	work = 100000;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "prop", &grouped, result, failure, work,
-										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, false,
-										  &groupedMotions ) &&
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, &groupedMotions ) &&
 			   groupedMotions.Num( ) == 1 && !strcmp( groupedMotions[ 0 ].receiver, "bridge" ) &&
 			   !strcmp( groupedMotions[ 0 ].path, "test/roffs/open" ),
 		   "Grouped PLAY lost the literal prop and track dependency" );
@@ -11023,8 +11030,7 @@ static void TestIcarusNegativeLoops( ) {
 				Check( ArenaUseScript( view, result ) == timed, "Arena negative LOOP sleep admission" );
 			}
 			Check( WriteIcarusScriptWithRuns( view, "scenes/start", "negative", &output, result, failure, work,
-											  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false,
-											  mode == 2 ) == timed,
+											  LoadIcarusRunFixture, &fixture, NULL, NULL, false, mode == 2 ) == timed,
 				   "Negative LOOP conversion must require a yield" );
 			if ( !timed ) {
 				continue;
@@ -11594,7 +11600,7 @@ static void TestIcarusUseScriptSwitch( ) {
 	testFile_t		   runner;
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "toggle", &runner, result, failure, work,
-										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &fixture, NULL, NULL, false, true ),
 		   "arena runner could not bind a deferred handler" );
 	runner.bytes.Append( 0 );
 	const char *commands = reinterpret_cast<const char *>( runner.bytes.Ptr( ) );
@@ -11605,13 +11611,14 @@ static void TestIcarusUseScriptSwitch( ) {
 	fixture.loads = 0;
 	work		  = 4096;
 	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "toggle", &pair, result, failure, work,
-									  LoadIcarusRunFixture, &fixture, NULL, NULL, false, true ) &&
+									  LoadIcarusRunFixture, &fixture, NULL, NULL, false ) &&
 			   fixture.loads == 1,
 		   "deferred switch pair treated as recursive RUN" );
 	pair.bytes.Append( 0 );
 	script = reinterpret_cast<const char *>( pair.bytes.Ptr( ) );
-	Check( strstr( script, "owner.setKey( \"function\", \"jk3::icarus_toggle_run_1\" )" ) &&
-			   strstr( script, "owner.setKey( \"function\", \"jk3::icarus_toggle\" )" ) &&
+	Check( strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"\" )" ) &&
+			   strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"jk3::icarus_toggle_run_1\" )" ) &&
+			   strstr( script, "owner.jkxSetScriptField( \"SET_USESCRIPT\", \"jk3::icarus_toggle\" )" ) &&
 			   !strstr( script, "icarus_toggle( owner );" ),
 		   "model switch should rebind the next use without calling it" );
 
@@ -11742,7 +11749,7 @@ static int InspectModelCallback( char *base, const char *path ) {
 	uint64_t			work = 16 * 1024 * 1024;
 	testFile_t			output;
 	if ( !WriteIcarusScriptWithRuns( view, source, "prop_use", &output, result, failure, work, LoadModelProgram, base,
-									 InspectIcarusSound, NULL, false, true ) ) {
+									 InspectIcarusSound, NULL, false ) ) {
 		fprintf( stderr, "%s: opcode %u at byte %d\n", failure, result.opcode, result.offset );
 		return 1;
 	}

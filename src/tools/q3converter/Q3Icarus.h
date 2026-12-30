@@ -219,8 +219,8 @@ bool CollectIcarusLoops( const icarusBehaviorSources_t &sources, idList<idStr> &
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
 								icarusRunLoad_t load, void *loadContext, icarusSound_t sound = NULL,
-								void *soundContext = NULL, bool actorSpawn = false, bool modelCallbacks = false,
-								bool arenaUse = false, idList<icarusRoffRequest_t> *motions = NULL,
-								idDict *behaviorPrograms = NULL, icarusBehaviorSources_t *sources = NULL );
+								void *soundContext = NULL, bool actorSpawn = false, bool arenaUse = false,
+								idList<icarusRoffRequest_t> *motions = NULL, idDict *behaviorPrograms = NULL,
+								icarusBehaviorSources_t *sources = NULL );
 } // namespace q3converter
 #endif

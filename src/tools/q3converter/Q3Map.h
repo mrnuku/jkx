@@ -203,7 +203,6 @@ struct mapScriptRunner_t {
 	bool				  siegeOnly;
 	bool				 cinematicSkip;
 	int					  skipIndex;
-	bool				 crystalCallback;
 	bool				 crystalPod;
 	int					  triggerFlags;
 	int	  triggerModel;
@@ -348,8 +347,6 @@ struct mapScriptRunner_t {
 	bool			 hologram;
 	bool  referenceTag;
 	char				  tagOwner[ 128 ];
-	bool			 cameraTrackCorner;
-	bool			 lookPoint;
 	char				  musicShader[ 128 ];
 	bool  cameraTag;
 	float cameraAxis[ 9 ];
@@ -384,7 +381,6 @@ struct mapScriptRunner_t {
 	bool				  externalBrushClip;
 	char				  painTarget[ 128 ];
 	const char			 *breakableWreck;
-	bool				 toggleBrushOutput;
 	bool  doorLocked;
 	bool				  doorStartOpen;
 	bool  doorCrusher;

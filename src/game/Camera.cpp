@@ -341,22 +341,16 @@ static idEntity *CameraCorner( const char *alias ) {
 	if ( !alias || !alias[ 0 ] ) {
 		return NULL;
 	}
-	idEntity *node = gameLocal.FindEntity( va( "q3_camera_path_%s", alias ) );
-	if ( node && node->spawnArgs.GetBool( "camera_track_corner" ) ) {
-		return node;
-	}
 	for ( idEntity *entity = gameLocal.spawnedEntities.Next( ); entity; entity = entity->spawnNode.Next( ) ) {
 		const idDict &args = entity->spawnArgs;
-		if ( !idStr::Icmp( args.GetString( "source_classname" ), "path_corner" ) &&
+		// Existing loose maps can still carry the earlier camera-only marker keys.
+		if ( ( !idStr::Icmp( args.GetString( "source_classname" ), "path_corner" ) ||
+			   args.GetBool( "camera_track_corner" ) ) &&
 			 !idStr::Icmp( args.GetString( "source_targetname" ), alias ) ) {
 			return entity;
 		}
 	}
 	return NULL;
-}
-
-static const char *CameraNextCorner( const idEntity &node ) {
-	return node.spawnArgs.GetString( "camera_track_next", node.spawnArgs.GetString( "source_target" ) );
 }
 
 void idCameraView::SetTrackDistance( float distance, bool initialLerp ) {
@@ -383,7 +377,8 @@ bool idCameraView::Track( const char *trackName, float speed, bool initialLerp )
 	idVec3 destination = node->GetPhysics( )->GetOrigin( );
 	if ( !initialLerp ) {
 		origin				 = destination;
-		const idEntity *next = CameraCorner( CameraNextCorner( *node ) );
+		const idEntity *next = CameraCorner(
+			node->spawnArgs.GetString( "source_target", node->spawnArgs.GetString( "camera_track_next" ) ) );
 		if ( next ) {
 			destination = next->GetPhysics( )->GetOrigin( );
 		}
@@ -414,7 +409,8 @@ void idCameraView::TrackUpdate( idVec3 &origin ) {
 			spawnArgs.SetInt( "camera_track_check", now + 100 );
 			if ( ( node->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ) <
 				 CAMERA_TRACK_ARRIVAL * CAMERA_TRACK_ARRIVAL ) {
-				const idStr next = CameraNextCorner( *node );
+				const idStr next =
+					node->spawnArgs.GetString( "source_target", node->spawnArgs.GetString( "camera_track_next" ) );
 				if ( !next.IsEmpty( ) ) {
 					node->ActivateNamedTargets( next, "camera track", node );
 					if ( !spawnArgs.FindKey( "camera_track_alias" ) ) {

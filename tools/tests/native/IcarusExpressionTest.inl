@@ -23,7 +23,7 @@ static void TestIcarusEnemyCondition( ) {
 		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "sender", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 			   "Runner enemy comparison rejected" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -54,8 +54,8 @@ static void TestIcarusMapBehaviorSources( const unsigned char *reader, int lengt
 	testFile_t				file;
 	Check( view.Open( writer, end, bspSettings_t( ), mode != 0 ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/writer", "writer", &file, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
-										  &programs, &sources ) &&
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL, &programs,
+										  &sources ) &&
 			   sources.values.Num( ) == 2 && !sources.getters.Num( ) && NextBehaviorProgram( sources, path, work ) &&
 			   !*path,
 		   "Writer-only root failed to retain assignments for later map scripts" );
@@ -66,14 +66,14 @@ static void TestIcarusMapBehaviorSources( const unsigned char *reader, int lengt
 	failed.quota = 0;
 	Check( view.Open( reader, length, bspSettings_t( ), mode != 0 ) &&
 			   !WriteIcarusScriptWithRuns( view, "scenes/failed", "failed", &failed, result, failure, work,
-										   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
-										   &programs, &sources ) &&
+										   LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL, &programs,
+										   &sources ) &&
 			   result.writeFailed && programs.GetNumKeyVals( ) == 1 && sources.values.Num( ) == 2 &&
 			   !sources.getters.Num( ),
 		   "Failed script published map bindings or dynamic sources" );
 	Check( WriteIcarusScriptWithRuns( view, "scenes/reader", "reader", &file, result, failure, work,
-									  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
-									  &programs, &sources ) &&
+									  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL, &programs,
+									  &sources ) &&
 			   !child.loads && sources.getters.Num( ) == 2 && sources.values.Num( ) == 3 &&
 			   programs.FindKey( "__dynamic" ) && !programs.FindKey( "scripts/scenes/end.ibi" ),
 		   "Map-level GET invoked the eager child linker or omitted an assignment" );
@@ -111,8 +111,8 @@ static void TestIcarusMapBehaviorSources( const unsigned char *reader, int lengt
 	testFile_t copyFile;
 	Check( view.Open( copies, end, bspSettings_t( ), mode != 0 ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/copies", "copies", &copyFile, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
-										  &programs, &sources ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL, &programs,
+										  &sources ),
 		   "Typed register copies rejected" );
 	copyFile.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( copyFile.bytes.Ptr( ) );
@@ -147,8 +147,8 @@ static void TestIcarusMapBehaviorSources( const unsigned char *reader, int lengt
 			   CollectBehaviorParameters( entities, external.values, work ) &&
 			   view.Open( copies, end, bspSettings_t( ), mode != 0 ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/external", "external", &externalFile, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
-										  &programs, &external ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL, &programs,
+										  &external ),
 		   "Target-fed delayed callback rejected" );
 	externalFile.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( externalFile.bytes.Ptr( ) ),
@@ -223,7 +223,7 @@ static void TestIcarusDynamicUseScript( ) {
 		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "dispatch", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL,
 											  &programs ),
 			   "Dynamic use-script GET rejected" );
 		file.bytes.Append( 0 );
@@ -241,7 +241,7 @@ static void TestIcarusDynamicUseScript( ) {
 		idDict rejectedPrograms;
 		Check( view.Open( bad, malformed, bspSettings_t( ), mode != 0 ) &&
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "invalid", &invalid, result, failure, work,
-											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL,
 											   &rejectedPrograms ),
 			   "Malformed use-script GET accepted" );
 	}
@@ -285,7 +285,7 @@ static void TestIcarusBehaviorNames( ) {
 		Check( view.Open( bytes, offset, bspSettings_t( ), mode != 0 ) &&
 				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "names", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ) &&
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ) &&
 				   !child.loads,
 			   "Behavior name assignment or getter treated as a script dependency" );
 		file.bytes.Append( 0 );
@@ -454,7 +454,7 @@ static void TestIcarusInsertedRunReturn( ) {
 		icarusRunFixture_t	source = { child, length, 0 };
 		Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "inserted", &file, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, mode == 2 ),
 			   "Inserted RUN with a retained DO was rejected" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -486,7 +486,7 @@ static void TestIcarusReceiverWait( ) {
 		icarusRunFixture_t	source = { };
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "receiver_wait", &file, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, mode == 2 ),
 			   "Receiver WAIT GET rejected" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -546,7 +546,7 @@ static void TestIcarusActorBehaviorNames( ) {
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   ( mode != 2 || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "callbacks", &file, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2, NULL,
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, mode == 2, NULL,
 											  &programs ) &&
 				   source.loads == 1 && programs.FindKey( "__dynamic" ) && programs.FindKey( "scripts/scenes/end.ibi" ),
 			   "Actor BSET treated an order as an IBI or lost the dynamic handler" );
@@ -626,7 +626,7 @@ static void TestIcarusTaskCamera( ) {
 			icarusRunFixture_t	files[] = { { middle, middleEnd, 0 }, { leaf, leafEnd, 0 } };
 			Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "camera", &file, result, failure, work, load,
-												  files, NULL, NULL, false, false, mode == 2 ) &&
+												  files, NULL, NULL, false, mode == 2 ) &&
 					   files[ 0 ].loads == int( mixed ) && files[ 1 ].loads == int( mixed ),
 				   "CAMERA or nested RUN rejected inside a task" );
 			file.bytes.Append( 0 );
@@ -676,7 +676,7 @@ static void TestIcarusArenaCamera( ) {
 	uint64_t			work = 100000;
 	Check( view.Open( bytes, end, bspSettings_t( ), true ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "shake", &file, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ) &&
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ) &&
 			   !child.loads,
 		   "Server camera required a campaign path" );
 	file.bytes.Append( 0 );
@@ -719,7 +719,7 @@ static void TestIcarusVoiceLoopJoin( ) {
 		uint64_t			 work = 100000;
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "talk", &file, result, failure, work,
-											  LoadIcarusRunFixture, NULL, sample, &cue, false, false, mode == 2 ) &&
+											  LoadIcarusRunFixture, NULL, sample, &cue, false, mode == 2 ) &&
 				   cue.calls == 1,
 			   "Detached voice and ambient loop task failed" );
 		file.bytes.Append( 0 );
@@ -775,7 +775,7 @@ static void TestIcarusTaskProperties( ) {
 			icarusRunFixture_t	child = { };
 			Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 					   WriteIcarusScriptWithRuns( view, "scenes/start", "gear", &file, result, failure, work,
-												  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+												  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 				   "Immediate SET discarded a TASK" );
 			file.bytes.Append( 0 );
 			const char *script	= reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -801,7 +801,7 @@ static void TestIcarusTaskProperties( ) {
 			end = AddIcarusRunFixtureText( bytes, end, ID_DO, "equip" );
 			Check( !( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 					  WriteIcarusScriptWithRuns( view, "scenes/start", "gear", &rejected, result, failure, work,
-												 LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ) ) &&
+												 LoadIcarusRunFixture, &child, NULL, NULL, false, arena ) ) &&
 					   result.opcode == ID_SET && result.offset == property && !rejected.bytes.Num( ),
 				   "Unknown SET escaped validation in TASK" );
 		}
@@ -849,7 +849,7 @@ static void TestIcarusRunTaskChannels( ) {
 		icarusRunFixture_t	source = { child, length, 0 };
 		Check( view.Open( root, end, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "grouped", &file, result, failure, work,
-											  LoadIcarusRunFixture, &source, NULL, NULL, false, false, mode == 2 ) &&
+											  LoadIcarusRunFixture, &source, NULL, NULL, false, mode == 2 ) &&
 				   source.loads == 1,
 			   "RUN inside a retained task lost the current group" );
 		file.bytes.Append( 0 );
@@ -961,7 +961,7 @@ static void TestIcarusComputedField( ) {
 		idDict					programs;
 		Check( view.Open( bytes, good, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "fields", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2, NULL,
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2, NULL,
 											  &programs, &sources ),
 			   "Computed SET field did not translate" );
 		file.bytes.Append( 0 );
@@ -1054,7 +1054,7 @@ static void TestIcarusComputedField( ) {
 			   "Late loop sound lookup lost a live getter, reused destination or bounded cycle" );
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "invalid", &rejected, result, failure, work,
-											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 			   "Computed SET accepted a numeric property name" );
 	}
 }
@@ -1388,7 +1388,7 @@ static void TestIcarusLiveActorOperands( ) {
 		icarusRunFixture_t	child = { };
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) && ( !arena || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "live", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "Live actor operands rejected" );
 		file.bytes.Append( 0 );
 		const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1539,7 +1539,7 @@ static void TestIcarusLiveActorOperands( ) {
 		testFile_t orders;
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) && ( !arena || ArenaUseScript( view, result ) ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "stance", &orders, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "Computed NPC stance and movement orders rejected" );
 		orders.bytes.Append( 0 );
 		const char *stance = reinterpret_cast<const char *>( orders.bytes.Ptr( ) );
@@ -1558,14 +1558,14 @@ static void TestIcarusLiveActorOperands( ) {
 		testFile_t bad;
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "bad", &bad, result, failure, work,
-											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "Velocity accepted a vector GET" );
 		end = 8;
 		assign( "SET_TELEPORT_DEST", TK_FLOAT, "SET_PARM1" );
 		testFile_t invalid;
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   !WriteIcarusScriptWithRuns( view, "scenes/start", "bad", &invalid, result, failure, work,
-											   LoadIcarusRunFixture, &child, NULL, NULL, false, false, arena ),
+											   LoadIcarusRunFixture, &child, NULL, NULL, false, arena ),
 			   "Teleport accepted a scalar GET" );
 		if ( arena ) {
 			end = 8;
@@ -1609,7 +1609,7 @@ static void TestIcarusTaskPlacement( ) {
 		uint64_t			work = 100000;
 		Check( view.Open( bytes, end, bspSettings_t( ), mode != 0 ) &&
 				   WriteIcarusScriptWithRuns( view, "scenes/start", "space", &file, result, failure, work,
-											  LoadIcarusRunFixture, &child, NULL, NULL, false, false, mode == 2 ),
+											  LoadIcarusRunFixture, &child, NULL, NULL, false, mode == 2 ),
 			   "Mixed placement task failed to translate" );
 		file.bytes.Append( 0 );
 		const char *script	 = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1726,7 +1726,7 @@ static void TestIcarusExpressions( ) {
 	icarusRunFixture_t	child = { };
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_expr", &file, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Academy arena rejected a bounded counter loop and parameter wait" );
 	file.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
@@ -1784,7 +1784,7 @@ static void TestIcarusExpressions( ) {
 	work = 100000;
 	Check( view.Open( bytes, end, bspSettings_t( ), true ) && ArenaUseScript( view, result ) &&
 			   WriteIcarusScriptWithRuns( view, "scenes/start", "arena_warnings", &warnings, result, failure, work,
-										  LoadIcarusRunFixture, &child, NULL, NULL, false, false, true ),
+										  LoadIcarusRunFixture, &child, NULL, NULL, false, true ),
 		   "Academy server rejected cinematic warning stubs" );
 	warnings.bytes.Append( 0 );
 	const char *body  = reinterpret_cast<const char *>( warnings.bytes.Ptr( ) );
