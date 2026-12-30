@@ -27,8 +27,9 @@ class AcademyBands(unittest.TestCase):
                     if b["property"] == "image":
                         self.assertNotIn("menu_boxes_", str(b["value"]))
                 ends = []
-                if stem == "menu/settings":
-                    rail = next(n for n in walk(page["root"]) if n["id"] == "jk3-setup-rail")
+                if stem == "menu/settings" or stem.endswith("/loadgame"):
+                    name = "jk3-setup-rail" if stem == "menu/settings" else "jk3-load-rail"
+                    rail = next(n for n in walk(page["root"]) if n["id"] == name)
                     self.assertEqual([path["commands"][0]["points"][0][1] for path in rail["paths"]],
                                      [126 * 1.5, 150 * 1.5])
                     continue

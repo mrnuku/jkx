@@ -26,6 +26,43 @@ def _emblem(doc, ident, visible, box):
                       "origin": [_s("jk.logo" + axis) for axis in "XYZ"],
                       "rotation": [0, 0, 0], "rotationSpeed": _sel(_s("motion_reduced"), 0, 20), "fov": 45}}
 
+OUTCAST = [
+    ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
+    ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600),
+]
+ARENA = [
+    ("menu3", 15, 0, 60, 480), ("menu3r", 75, 0, 60, 480),
+    ("menu4", 143, 12, 470, 93), ("menu2", -255, -50, 600, 600), ("menu2r", -195, 35, 600, 600),
+    ("menu2b", -155, 50, 400, 400), ("menu2br", -95, 135, 400, 400),
+]
+
+
+def outcast_art(doc, ident, visible, mp=False):
+    """Keep the original flares, logo and rule registered to the same viewport."""
+    import build_retained_screens as ui
+    from panels import artwork, rect
+    layers = []
+    for shader, *box in (ARENA if mp else OUTCAST):
+        if shader in ("menu3", "menu3r"):
+            layers.append(classic_menu.outcast_beam(ident + "-" + shader, box, shader == "menu3r"))
+            continue
+        if shader == "menu2b":
+            frames = ARENA_EMBLEMS if mp else [(-122, 49, 398, 398)]
+            for index, frame in enumerate(frames):
+                layers.append(_emblem(doc, f"{ident}-logo{index}", visible, rect(*frame)))
+        node = artwork(ident + "-" + shader, "", box)
+        if shader in ("menu2b", "menu2br"):
+            node["properties"]["image-color"] = ui.colour([.3, .3, .3, 1])
+        doc.bind(node["id"] + ".source", node["id"], "image",
+                 _sel(visible, "q4-decl/jk2/controls/" + shader, ""))
+        layers.append(node)
+    # Only the upper half of the 500 by 4 header_line has coverage.
+    layers.append(ui.vector(ident + "-line", {**rect(125, 136, 500, 2), "pointer-events": ui.keyword("none")},
+                            [ui.path("line", [(0, 0), (750, 0), (750, 3), (0, 3)],
+                                     fill=ui.solid([0, .447, .792, .431]))]))
+    return layers
+
+
 # Both retail main.menu documents layer the side windows above the video.
 ACADEMY_TITLE_ART = [
     ("menu_side_text", 0, 0, 160, 480),
@@ -224,8 +261,7 @@ def new_game(doc):
             # main.menu moves one highlight around the side strips. Its
             # authored glow extends past the hit rectangle on both sides.
             area = rect(-20 if x == 36 else -40, -4 if i == 3 else -2, 210, 32) if ja and page == "main" else FULL
-            glyph = image(name + "-glow", "q4-decl/" + title + "/controls/menu_buttonback",
-                          {**area, "opacity": number(0)}, show)
+            glyph = classic_menu.highlight(name + "-glow", {**area, "opacity": number(0)})
             ink = [1, .682, 0, 1] if ja else [.64, .65, 1, 1]
             active = i == -1 and page not in ("main", "quit")
             if active:
@@ -264,7 +300,14 @@ def new_game(doc):
         show = _and(selected, _not(_s("jk.home")))
         ink = [1, .682, 0, 1] if ja else [.65, .65, 1, 1]
         prefix = "q4-decl/" + title + "/controls/"
-        background = {} if ja else {"background-color": colour([0, 0, 0, 1])}
+        if not ja:
+            # One rotating emblem stays in place across main, rank and quit.
+            active = _and(opened, _not(academy))
+            scenery = group("jk2-scenery", {**FULL, "display": keyword("none"), "pointer-events": keyword("none")},
+                            [classic_menu.outcast_sky("jk2-sky"),
+                             group("jk2-art", classic_menu.canvas(clip=False), outcast_art(doc, "jk2-art", active))])
+            doc.bind("jk2.scenery", "jk2-scenery", "display", _sel(active, "block", "none"))
+            panels.append(scenery)
         if ja:
             # main.menu and newgame_first.menu reference one videologo shader.
             # Keep its silent loop alive as the window shrinks into the ring.
@@ -278,10 +321,7 @@ def new_game(doc):
             panels.append(group("jk3-movie", {**FULL, "display": keyword("none"), "pointer-events": keyword("none"),
                                 "background-color": colour([0, 0, 0, 1])}, [academy_ui.sky("jk3-movie-sky"), scene]))
             doc.bind("jk3.backdrop", "jk3-movie", "display", _sel(selected, "block", "none"))
-        home = ACADEMY_TITLE_ART if ja else [
-            ("menu1", 0, 0, 640, 480), ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
-            ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600), ("menu_line", 125, 136, 500, 4),
-        ]
+        home = ACADEMY_TITLE_ART if ja else []
         front = [image(title + "-main-" + name, prefix + name,
                        rect(x, y, w, h), main) for name, x, y, w, h in home
                  if not ja or name not in ("main_ring", "main_centerwindow", "main_leftwindow", "main_rightwindow")]
@@ -289,12 +329,9 @@ def new_game(doc):
             front.extend([academy_ui.projector(doc, "jk3-main-main_ring", True),
                           academy_ui.projector(doc, "jk3-main-main_centerwindow", False),
                           academy_ui.wings("jk3-main-main_leftwindow")])
-        if not ja:
-            front[4]["properties"]["image-color"] = colour([.3, .3, .3, 1])
-            front.insert(4, _emblem(doc, "jk2-main-emblem", main, rect(-122, 49, 398, 398)))
         front.extend(navigation(title, "main", main))
         canvas = group(title + "-main-frame", classic_menu.canvas(), front)
-        panels.append(group(title + "-main", {**FULL, "display": keyword("none"), **background},
+        panels.append(group(title + "-main", {**FULL, "display": keyword("none")},
                             [canvas], modal={"initialFocus": title + "-main-newGame", "back": "jk-cancel"}))
         doc.bind(title + ".main", title + "-main", "display", _sel(main, "block", "none"))
         layers = [
@@ -303,20 +340,15 @@ def new_game(doc):
             ("menu_boxes_left", 0, 50, 320, 160),
             ("menu_boxes_right", 320, 50, 320, 160), ("jediacademy", 107, 8, 428, 112),
             ("menu_blendbox", 100, 164, 440, 16),
-        ] if ja else [
-            ("menu1", 0, 0, 640, 480), ("menu2", -425, -185, 1000, 1000),
-            ("menu2b", -225, 15, 600, 600), ("menu3", 30, 0, 90, 480),
-            ("menu4", 143, 12, 470, 93), ("menu_line", 125, 136, 500, 4),
-            ("menu_blendbox", 150, 145, 450, 16),
-        ]
-        nodes = [image(title + "-" + name, prefix + name, rect(x, y, w, h), show)
-                 for name, x, y, w, h in layers]
+        ] if ja else [("menu_blendbox", 150, 145, 450, 16)]
         if ja:
+            nodes = [image(title + "-" + name, prefix + name, rect(x, y, w, h), show)
+                     for name, x, y, w, h in layers]
             nodes[-1]["properties"]["opacity"] = number(1)
             nodes.insert(0, academy_ui.closing_frame(doc))
             _first_game(doc)
-        if not ja:
-            nodes.insert(2, _emblem(doc, "jk2-rank-emblem", show, rect(-122, 49, 398, 398)))
+        else:
+            nodes = [classic_menu.highlight("jk2-menu_blendbox", rect(*layers[-1][1:]))]
         nodes.append(label(title + "-heading", "#str_91210907" if ja else "#str_90070907",
                            {**rect(*layers[-1][1:]), **typeface("profont", 18, 24, [.549, .854, 1, 1] if ja else [1, 1, 1, 1]),
                             "text-align": keyword("center")}))
@@ -326,7 +358,7 @@ def new_game(doc):
 
         def button(name, key, box, event, rank=None, visible=show):
             ident = title + "-" + name
-            bg = image(ident + "-bg", prefix + "menu_buttonback", {**FULL, "opacity": number(0)}, visible)
+            bg = classic_menu.highlight(ident + "-bg", {**FULL, "opacity": number(0)})
             text = label(ident + "-text", key, {**FULL, **typeface("profont", 20, box[3] * 1.5, ink),
                                                "text-align": keyword("center"), "pointer-events": keyword("none")})
             children = [bg, text]
@@ -368,12 +400,10 @@ def new_game(doc):
             ("menu_boxes_right", 320, 50, 320, 160),
         ] if ja else home
         quit_nodes = [image(title + "-quit-" + name, prefix + name, rect(*box), leaving) for name, *box in quit_art]
-        if not ja:
-            quit_nodes.insert(4, _emblem(doc, "jk2-quit-emblem", leaving, rect(-122, 49, 398, 398)))
         quit_nodes.extend(navigation(title, "quit", leaving))
         bank = 91209500 if ja else 90069500
         bar = rect(*layers[-1][1:])
-        quit_nodes.append(image(title + "-quit-bar", prefix + "menu_blendbox", bar, leaving))
+        quit_nodes.append(classic_menu.highlight(title + "-quit-bar", bar))
         for suffix, key, box, size, color in (
                 ("title", bank, bar, 18, [.549, .854, 1, 1] if ja else [1, 1, 1, 1]),
                 ("prompt", bank + 16, rect(0, 250, 640, 20) if ja else rect(150, 270, 450, 20),
@@ -386,8 +416,7 @@ def new_game(doc):
         quit_nodes.append(button("yes", "#str_" + str(bank + 7), (454 if ja else 375, 444, 130, 24),
                                  "jk-confirmExit", visible=leaving))
         quit_frame = group(title + "-quit-frame", classic_menu.canvas(), quit_nodes)
-        panels.append(group(title + "-quit", {**FULL, "display": keyword("none"),
-                                             "background-color": colour([0, 0, 0, 1])}, [academy_ui.sky("jk3-quit-sky"), quit_frame] if ja else [quit_frame],
+        panels.append(group(title + "-quit", {**FULL, "display": keyword("none")}, [academy_ui.sky("jk3-quit-sky"), quit_frame] if ja else [quit_frame],
                             modal={"initialFocus": title + "-no", "back": "jk-stay"}))
         doc.bind(title + ".quit", title + "-quit", "display", _sel(leaving, "block", "none"))
 
@@ -406,7 +435,10 @@ def new_game(doc):
         doc.bind(title + ".ranks", controls["id"], "display", _sel(_s("jk.modifiers"), "none", "block"))
         frame = group(title + "-frame", classic_menu.canvas(),
                       [*nodes[:art_count], controls])
-        panels.append(group(title + "-new", {**FULL, "display": keyword("none"), **background}, [frame]))
+        if not ja:
+            classic_menu.entrance(doc, frame, show, ("jkRankShow", "jk-newGame"))
+            classic_menu.entrance(doc, quit_frame, leaving, ("jkQuitShow",))
+        panels.append(group(title + "-new", {**FULL, "display": keyword("none")}, [frame]))
         doc.bind(title + ".visible", title + "-new", "display", _sel(show, "block", "none"))
     panels.extend(_creation(doc, rect, image, navigation))
     panels.append(_encounters(doc))
@@ -836,14 +868,25 @@ def load_browser(doc, rows, chosen, root):
             return node
 
         layers = _campaign_layers(academy)
-        nodes = [art(name, name, rect(*box)) for name, *box in layers]
-        if not academy:
-            nodes.insert(4, _emblem(doc, "jk2-load-emblem", visible, rect(-122, 49, 398, 398)))
+        nodes = []
+        for name, *box in layers:
+            if name in ("menu1", "main_background", "menu_boxes_left", "menu_boxes_right", "main_centerblue"):
+                continue
+            if name == "menu3":
+                nodes.append(classic_menu.outcast_beam(prefix + name, box, False))
+                continue
+            if name == "menu2b":
+                nodes.append(_emblem(doc, "jk2-load-emblem", visible, rect(-122, 49, 398, 398)))
+            node = art(name, name, rect(*box))
+            if name in ("menu2", "menu2b"):
+                glow = .5 if name == "menu2" else .25
+                node["properties"]["image-color"] = colour([glow, glow, glow, 1])
+            nodes.append(node)
+        if academy:
+            nodes.append(academy_ui.header(prefix + "rail"))
         load = "#str_91210002" if academy else "#str_90070000"
         white = [1, 1, 1, 1]
         if not academy:
-            for node, glow in ((nodes[3], .5), (nodes[5], .25)):
-                node["properties"]["image-color"] = colour([glow, glow, glow, 1])
             desc = caption(prefix + "desc", "#str_90070001", rect(150, 161, 52, 16), white, 16)
             comment = caption(prefix + "comment", "#str_200001", rect(202, 161, 398, 16), white, 16)
             for item in (desc, comment):
@@ -1021,7 +1064,16 @@ def load_browser(doc, rows, chosen, root):
         declare_visibility(part)
     shown("jk-load-panel", active)
     frame = group("jk-load-frame", classic_menu.canvas(), parts)
-    return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, classic_menu.wide_frame(doc, frame, ja, academy_ui.sky))
+    skies = []
+    for name, condition, background in (("jk-load-frame-sky", ja, academy_ui.sky),
+                                        ("jk2-load-sky", _not(ja), classic_menu.outcast_sky)):
+        sky = background(name)
+        sky["properties"]["display"] = keyword("none")
+        shown(name, _and(active, condition))
+        skies.append(sky)
+    classic_menu.entrance(doc, frame, active)
+    return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
+                 [*skies, frame])
 
 
 def video_warning(doc, live, can_apply, setup=False):

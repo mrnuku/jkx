@@ -2,25 +2,16 @@
 """Disconnected main.menu and quit.menu for the four Jedi front ends."""
 import build_retained_screens as ui
 from academy import movie_window, projector, sky, wings
-from classic_menu import canvas as menu_canvas, entrance, outcast_beam
+from classic_menu import canvas as menu_canvas, entrance
 from labels import classic_button, classic_label
 from panels import artwork, rect
-from retained_jedi import ACADEMY_TITLE_ART, ARENA_EMBLEMS, _emblem, _logo_state
+from retained_jedi import ACADEMY_TITLE_ART, outcast_art, _logo_state
 from remastered_hud_base import AND, NOT, S, op, sel
 from ticks import _strip
 from status_credits import roll
 from remastered_hud_base import HudDocument
 
 
-OUTCAST = [
-    ("menu3", 30, 0, 90, 480), ("menu4", 143, 12, 470, 93),
-    ("menu2", -425, -185, 1000, 1000), ("menu2b", -225, 15, 600, 600),
-]
-ARENA = [
-    ("menu3", 15, 0, 60, 480), ("menu3r", 75, 0, 60, 480),
-    ("menu4", 143, 12, 470, 93), ("menu2", -255, -50, 600, 600), ("menu2r", -195, 35, 600, 600),
-    ("menu2b", -155, 50, 400, 400), ("menu2br", -95, 135, 400, 400),
-]
 QUIT = [
     ("main_centerblue", 156, 154, 320, 240), *ACADEMY_TITLE_ART[:3], ACADEMY_TITLE_ART[-1],
     ("menu_boxes_left", 0, 50, 320, 160), ("menu_boxes_right", 320, 50, 320, 160),
@@ -35,42 +26,29 @@ def show(doc, node, condition):
 
 
 def backdrop(doc, ident, visible, title, mp, quit_page):
-    academy = title == "jk3"
+    if title == "jk2":
+        return outcast_art(doc, ident, visible, mp)
     layers = []
-    if academy and not quit_page:
+    if not quit_page:
         movie = artwork(ident + "-movie", "", (200, 144, 256, 256))
         doc.bind(ident + ".movie", movie["id"], "image", sel(visible, "video/jk3/ja01.roq", ""))
         layers.append(movie_window(movie))
-    art = (QUIT if quit_page else ACADEMY_TITLE_ART) if academy else (ARENA if mp else OUTCAST)
+    art = QUIT if quit_page else ACADEMY_TITLE_ART
     for shader, *box in art:
-        if academy and shader == "main_background":
+        if shader == "main_background":
             continue
-        if academy and shader in ("main_leftwindow", "main_rightwindow"):
+        if shader in ("main_leftwindow", "main_rightwindow"):
             if shader == "main_leftwindow":
                 layers.append(wings(ident + "-wings"))
             continue
-        if academy and shader in ("main_ring", "main_centerwindow"):
+        if shader in ("main_ring", "main_centerwindow"):
             layers.append(projector(doc, ident + "-" + shader, shader == "main_ring", visible))
             continue
-        if shader in ("menu3", "menu3r"):
-            layers.append(outcast_beam(ident + "-" + shader, box, shader == "menu3r"))
-            continue
-        if shader == "menu2b":
-            frames = ARENA_EMBLEMS if mp else [(-122, 49, 398, 398)]
-            for index, frame in enumerate(frames):
-                layers.append(_emblem(doc, f"{ident}-logo{index}", visible, rect(*frame)))
         node = artwork(ident + "-" + shader, "", box)
-        if shader in ("menu2b", "menu2br"):
-            node["properties"]["image-color"] = ui.colour([.3, .3, .3, 1])
         doc.bind(node["id"] + ".source", node["id"], "image",
-                 sel(visible, "q4-decl/" + title + "/controls/" + shader, ""))
+                 sel(visible, "q4-decl/jk3/controls/" + shader, ""))
         layers.append(node)
-    if not academy:
-        # Only the upper half of the 500 by 4 header_line has coverage.
-        layers.append(ui.vector(ident + "-line", {**rect(125, 136, 500, 2), "pointer-events": ui.keyword("none")},
-                                [ui.path("line", [(0, 0), (750, 0), (750, 3), (0, 3)],
-                                         fill=ui.solid([0, .447, .792, .431]))]))
-    elif mp and not quit_page:
+    if mp and not quit_page:
         layers.append(classic_label(ident + "-heading", "#str_200002", (200, 120, 240, 24),
                                     21, (.695, .760, .861, 1)))
     return layers

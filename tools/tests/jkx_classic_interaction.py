@@ -66,6 +66,31 @@ def route(page, event, *, snapshot=None, **values):
 
 
 class ClassicInteraction(unittest.TestCase):
+    def test_campaign_rank_entry(self):
+        page = document("singleplayer")
+        nodes = {n["id"]: n for n in walk(page["root"])}
+        for academy in (False, True):
+            title = "jk3" if academy else "jk2"
+            for reduced in (False, True):
+                state = {"jk.open": True, "jk.academy": academy, "jk.home": True,
+                         "motion_reduced": reduced}
+                actions = route(page, "jk-newGame", **state)
+                self.assertEqual(actions.count("jk2-frame-enter"), int(not academy and not reduced))
+                self.assertEqual(actions.count("jkFirstGame"), int(academy and not reduced))
+            self.assertEqual(nodes[title + "-rank-controls"]["modal"]["initialFocus"], title + "-rank1")
+        self.assertEqual(nodes["jk2-art-menu3"]["type"], "vector")
+        self.assertEqual(nodes["jk2-art-logo0"]["type"], "model")
+        self.assertEqual(nodes["jk2-scenery"]["properties"]["pointer-events"]["value"], "none")
+
+    def test_campaign_loading_frame(self):
+        for name in ("academy_loading", "outcast_loading"):
+            root = document(name)["root"]
+            _, backdrop, frame = root["children"]
+            self.assertEqual(backdrop["properties"]["image-fit"]["value"], "cover")
+            self.assertEqual(frame["id"], "canvas")
+            self.assertEqual(frame["properties"]["width"]["value"], 960)
+            self.assertEqual(frame["properties"]["margin-left"]["value"], -480)
+
     def test_host_focus_and_motion(self):
         controls = {"create_start", "host-mode", "solo-mode"}
         cases = (

@@ -343,7 +343,7 @@
     "type": "image",
     "properties": {
      "image": {"type": "image", "value": "q4-decl/jk2/controls/unknownmap"},
-     "image-fit": {"type": "keyword", "value": "fill"},
+     "image-fit": {"type": "keyword", "value": "cover"},
      "position": {"type": "keyword", "value": "absolute"},
      "left": {"type": "length", "value": 0, "unit": "dp"},
      "top": {"type": "length", "value": 0, "unit": "dp"},
@@ -360,7 +360,8 @@
      "width": {"type": "length", "value": 960, "unit": "dp"},
      "height": {"type": "length", "value": 720, "unit": "dp"},
      "left": {"type": "length", "value": 50, "unit": "%"},
-     "margin-left": {"type": "length", "value": -480, "unit": "dp"}
+     "margin-left": {"type": "length", "value": -480, "unit": "dp"},
+     "overflow": {"type": "keyword", "value": "hidden"}
     },
     "children": [
      {

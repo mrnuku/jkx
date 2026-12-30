@@ -1,6 +1,7 @@
 # Copyright (C) 2026 JKX
 """Outcast SP CG_DrawInformation and CG_MissionCompletion in the 640x480 HUD grid."""
 import build_retained_screens as ui
+from classic_menu import canvas
 from labels import classic_label
 from panels import rect
 from remastered_hud_base import AND, NOT, S, op, sel, u
@@ -59,7 +60,7 @@ def document():
     doc.state["jk.shot"] = {"type": "string", "initial": ""}
     doc.state["jk.message"] = {"type": "string", "initial": ""}
     doc.state["map_loading"] = {"type": "number", "initial": 0}
-    shot = ui.picture("shot", unknown, dict(ui.FULL), fit="fill")
+    shot = ui.picture("shot", unknown, dict(ui.FULL), fit="cover")
     doc.bind("shot.image", "shot", "image", sel(op("==", S("jk.shot"), ""), unknown, S("jk.shot")))
     opening = classic_label("opening", "#str_90067055", (10, 140, 620, 96), u(20), BLUE)
     opening["properties"].update({"white-space": ui.keyword("pre-line"), "line-height": ui.length(u(24))})
@@ -69,8 +70,7 @@ def document():
     prompt = classic_label("continue", "#str_200937", (15, 417, 610, 24), u(18), WHITE)
     # The shot fills the display. Text and the progress strip remain anchored
     # to the centered Classic canvas at widescreen aspect ratios.
-    frame = ui.group("canvas", {**ui.absolute(top=0, width=960, height=720), "left": ui.length(50, "%"),
-                                "margin-left": ui.length(-480)}, [
+    frame = ui.group("canvas", canvas(), [
         _show(doc, opening, S("classic_opening")), _summary(doc), bar, message,
         _show(doc, prompt, S("classic_continue"))])
     return doc.build(ui.group("root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1]),

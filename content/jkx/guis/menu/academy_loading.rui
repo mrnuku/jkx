@@ -1250,6 +1250,36 @@
    "property": "display",
    "value": {"op": "select", "args": [{"state": "classic_continue"}, "block", "none"]}
   },
+  {
+   "id": "back.show",
+   "node": "back",
+   "property": "display",
+   "value": {"op": "select", "args": [{"op": "!", "args": [{"state": "classic_opening"}]}, "block", "none"]}
+  },
+  {
+   "id": "safe.back.left",
+   "node": "back",
+   "property": "left",
+   "value": {"op": "-", "args": [0, {"state": "view.safeLeft"}]}
+  },
+  {
+   "id": "safe.back.top",
+   "node": "back",
+   "property": "top",
+   "value": {"op": "-", "args": [0, {"state": "view.safeTop"}]}
+  },
+  {
+   "id": "safe.back.right",
+   "node": "back",
+   "property": "right",
+   "value": {"op": "-", "args": [0, {"state": "view.safeRight"}]}
+  },
+  {
+   "id": "safe.back.bottom",
+   "node": "back",
+   "property": "bottom",
+   "value": {"op": "-", "args": [0, {"state": "view.safeBottom"}]}
+  },
   {"id": "safe.root.left", "node": "root", "property": "left", "value": {"state": "view.safeLeft"}},
   {"id": "safe.root.top", "node": "root", "property": "top", "value": {"state": "view.safeTop"}},
   {"id": "safe.root.right", "node": "root", "property": "right", "value": {"state": "view.safeRight"}},
@@ -1306,6 +1336,20 @@
     }
    },
    {
+    "id": "back",
+    "type": "image",
+    "properties": {
+     "image": {"type": "image", "value": "q4-decl/jk3/loading/load_back"},
+     "image-fit": {"type": "keyword", "value": "cover"},
+     "position": {"type": "keyword", "value": "absolute"},
+     "left": {"type": "length", "value": 0, "unit": "dp"},
+     "top": {"type": "length", "value": 0, "unit": "dp"},
+     "display": {"type": "keyword", "value": "none"},
+     "right": {"type": "length", "value": 0, "unit": "dp"},
+     "bottom": {"type": "length", "value": 0, "unit": "dp"}
+    }
+   },
+   {
     "id": "canvas",
     "type": "group",
     "properties": {
@@ -1314,7 +1358,8 @@
      "width": {"type": "length", "value": 960, "unit": "dp"},
      "height": {"type": "length", "value": 720, "unit": "dp"},
      "left": {"type": "length", "value": 50, "unit": "%"},
-     "margin-left": {"type": "length", "value": -480, "unit": "dp"}
+     "margin-left": {"type": "length", "value": -480, "unit": "dp"},
+     "overflow": {"type": "keyword", "value": "hidden"}
     },
     "children": [
      {
@@ -1351,20 +1396,6 @@
        "display": {"type": "keyword", "value": "none"}
       },
       "children": [
-       {
-        "id": "back",
-        "type": "image",
-        "properties": {
-         "image": {"type": "image", "value": "q4-decl/jk3/loading/load_back"},
-         "image-fit": {"type": "keyword", "value": "fill"},
-         "position": {"type": "keyword", "value": "absolute"},
-         "left": {"type": "length", "value": 0.0, "unit": "dp"},
-         "top": {"type": "length", "value": 0.0, "unit": "dp"},
-         "width": {"type": "length", "value": 960.0, "unit": "dp"},
-         "height": {"type": "length", "value": 720.0, "unit": "dp"},
-         "pointer-events": {"type": "keyword", "value": "none"}
-        }
-       },
        {
         "id": "shot",
         "type": "image",
