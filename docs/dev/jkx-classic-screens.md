@@ -10,7 +10,7 @@ SP and MP each cover both titles. JK2 and JK3 each cover both modes. Scope ident
 
 **Live** covers only the stated staged Vulkan observation. **Fixture** covers isolated behavior or geometry. **Unverified** has a structural route and a pending check. **Separate** has no confirmed independent Classic entry. No desktop result certifies a physical touch device or gamepad.
 
-**Live** 57 · **Fixture** 13 · **Unverified** 22 · **Separate** 2
+**Live** 59 · **Fixture** 12 · **Unverified** 21 · **Separate** 2
 
 Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and-navigation), [settings](roadmap/jkx.md#ui2-shared-settings), [campaign](roadmap/jkx.md#ui3-campaign-screens), [arena](roadmap/jkx.md#ui4-multiplayer-hubs), [in-game menus](roadmap/jkx.md#ui5-in-game-menus) and [overlays](roadmap/jkx.md#ui6-gameplay-overlays). See [layout fixtures](../../tools/tests/jkx_ui_ticks.py) for the isolated HUD and loading checks.
 
@@ -56,7 +56,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | All | Escape → pause, controls, quit | `hud/classic_controls` | `pause` | [Controls](../../src/game/jkx/hud/Controls.inl) | Live UI3/5 — Open pause in both modes. Check quit independently. |
 | SP | Datapad → scroll objectives | `hud/remastered_objectives` | `mission_last` | [Datapad](../../src/game/jkx/sp/hud/Datapad.cpp) | Live UI5 — Open both datapads and check frame alignment. |
 | MP | Join → current local team | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Live UI5 — Open Join in both arenas. Verify team changes separately. |
-| JK3MP | Power Duel → accepted local role | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Unverified — Request a role and compare the accepted role after a server change. |
+| JK3MP | Power Duel → accepted local role | `hud/classic_controls` | `joinCurrent` | [Match](../../src/game/jkx/mp/hud/Match.inl) | Live UI7 — Join marked Double then Single. Server accepted Single then Double. All three clients agreed on the active lineup. |
 | MP | Pause → active vote | `hud/classic_controls` | `vote` | [PauseArena](../../src/game/jkx/mp/hud/PauseArena.inl) | Live UI7 — Both titles rejected and passed warmup ballots. Both clients saw the server result. |
 | MP | Pause → call vote and select target | `hud/classic_controls` | `callTab` | [CallVoteHud](../../src/game/jkx/mp/hud/CallVoteHud.inl) | Live UI5/UI7 — Called warmup from alternating clients. Verified server setting after No and Yes. Player targets remain separate. |
 | SP | Pause → New Save or Load | `hud/classic_controls` | `storage` | [Storage](../../src/game/jkx/sp/hud/Storage.inl) | Live UI3 — Open both panels and resume. |
@@ -102,7 +102,7 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | Score display | `hud/status_scores` | `rank` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check rank clearance above the network graph. |
 | JK3MP | Siege radar and brackets | `hud/status_radar` | `contacts` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Enter Siege and track a moving radar contact. |
 | JK3MP | Siege clock | `hud/status_siege` | `frame.x` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Check Siege headings and compare against a running round. |
-| MP | Duel opponents and Power Duel roles | `hud/status_duel` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Duel health layout. Check one-versus-two role ordering live. |
+| MP | Duel opponents and Power Duel roles | `hud/status_duel` | `phase` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Academy Power Duel showed 150 health for the lone player and 100 each for the pair. Ordinary Duel opponent display remains fixture-only. |
 | MP | Team status | `hud/status_team` | `top` | [Status](../../src/game/jkx/hud/Status.inl) | Live UI7 — Opposing clients showed their own names on red and blue rows in both titles. Mid-match switching remains separate. |
 | MP | Chat lines | `hud/status_chat` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Fixture UI6 — Message spacing. Fill chat and check expiry above scaled dials. |
 | MP | Center print | `hud/status_center` | `rowCount` | [Status](../../src/game/jkx/hud/Status.inl) | Unverified — Trigger two center prints and verify replacement and expiry. |

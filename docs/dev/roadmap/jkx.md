@@ -352,12 +352,21 @@ the approval. The server reported `g_doWarmup` at 0, 0 and 1. Back from
 Video restored pause input, then play, with both teams unchanged.
 This leaves mid-match team changes and player-targeted ballots open.
 
+Run `tools/tests/jkx_ui_power_duel.py --q4 <retail-root>` on Academy
+Duel8. The waiting client opened Join with Double marked, selected
+Single and reopened Join after the cooldown. The marker moved to
+Single. The server accepted both the switch and the return to Double.
+Three 720p Vulkan clients agreed on slot 1 against slots 0 and 2.
+Their health meters matched the reported 150 against 100 each.
+Power Duel suppresses the ordinary Duel opponent panel, so this run
+does not qualify that panel or spectator portraits.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live checks remain for interrupted transfers, Power Duel role changes,
-Siege results, mounted optics and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
+Live checks remain for interrupted transfers, Siege results, mounted
+optics and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.
 
