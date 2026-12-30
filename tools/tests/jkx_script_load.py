@@ -1,8 +1,10 @@
 # Copyright (C) 2026 JKX
-"""Probe staged JKX map scripts through hidden native map loads, without exporting or baking.
+"""Probe staged JKX map scripts through hidden native map loads.
 
 python tools/tests/jkx_script_load.py --q4 "D:/games/steam/steamapps/common/Quake 4" --resume
 Use positional map names (e.g. jk2/kejim_post jk3/hoth2) to restrict a pass.
+Use --installed --profile <isolated setup profile> to test installed PK4s
+and allow first-use compilation in that profile's cache.
 """
 
 import argparse
@@ -12,18 +14,35 @@ import re
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
 from jkx_runtime import WINDOWS_CLIENT, module_filename
+from jkx_setup_recipes import staged_catalog
 
 INSTALL = ROOT / ".install"
 MAPS = INSTALL / "jkx/maps"
 PROFILES = ROOT / ".tmp/jkx/test-profiles"
 EXE = INSTALL / (WINDOWS_CLIENT if sys.platform == "win32" else "jkx")
 ERROR = re.compile(r"^(?:FATAL(?: ERROR)?|ERROR|Sys_Error)\s*:|Compile failed in file|Can't find map ", re.I)
+
+
+def installed_inventory(content):
+    for path in sorted(content.glob("maps_jk[23].pk4")):
+        title = path.stem[-3:]
+        with ZipFile(path) as pack:
+            for name in sorted(pack.namelist()):
+                if not name.startswith("maps/") or not name.endswith(".script"):
+                    continue
+                key = name[5:-7]
+                if not re.fullmatch(title + r"/[\w/-]+", key, re.ASCII):
+                    raise ValueError(f"Unexpected installed script {name}")
+                with pack.open(f"maps/{key}.map") as stream:
+                    world = stream.read(65536).split(b"brushDef", 1)[0]
+                yield key, bool(re.search(rb'"arena_script"\s+"1"', world))
 
 
 def inventory():
@@ -63,6 +82,9 @@ def command(args, arena, log, cfg):
                     com_skipLoadingContinue=1, com_skipModVideos=1, com_skipLogoVideos=1,
                     developer=1, g_autoExecAfterMapLoadDelayMs=150, com_gameMode="MP" if arena else "SP",
                     si_gameType="Team DM" if arena else "singleplayer", ui_autoJoin=int(arena))
+    if args.installed:
+        settings.update(fs_cachepath=p / "setup/content", jkx_configured=1,
+                        com_loadingContinueAutoAdvance=1)
     if arena:
         settings.update(net_ip="127.0.0.1", net_enableIPv6=0, net_LANServer=1, net_port=args.port,
                         net_serverDedicated=0, si_pure=0, bot_enable=0, bot_minPlayers=0,
@@ -92,7 +114,11 @@ def run(args, keys, arena, record):
     configs = [game / f"{token}_{i}.cfg" for i in range(len(keys) + 1)]
     markers = [f"{token}_ok_{i}" for i in range(len(keys))]
     for i, cfg in enumerate(configs):
-        body = [f"echo {markers[i-1]}"] if i else []
+        body = []
+        if i:
+            if args.installed:
+                body += ["fs_debug 1", f"touchFile maps/{keys[i-1]}.script", "fs_debug 0"]
+            body += ["getviewpos", f"echo {markers[i-1]}"]
         if i < len(keys):
             body += [f"set g_autoExecAfterMapLoad {configs[i+1].name}",
                      ("spawnServer " if arena else "devmap ") + keys[i]]
@@ -133,6 +159,13 @@ def run(args, keys, arena, record):
                         lines.append(line)
                         continue
                     error = check(lines, keys[index]) if vulkan else "Vulkan renderer unconfirmed"
+                    if args.installed and not error:
+                        title = keys[index].split("/", 1)[0]
+                        expected = args.profile / f"setup/content/jkx/maps_{title}.pk4"
+                        script = re.escape(f"maps/{keys[index]}.script")
+                        paths = re.findall(rf"OpenFileRead: {script} \(found in '([^']+)'\)", "\n".join(lines))
+                        if not paths or any(Path(path).resolve() != expected for path in paths):
+                            error = f"Unexpected script origin: {paths}"
                     finished = not error and index == len(keys) - 1
                     if error or finished:
                         break
@@ -172,6 +205,7 @@ def main():
     parser.add_argument("--batch", type=int, default=5, help="Maximum SP maps per process")
     parser.add_argument("--port", type=int, default=28996, help="Loopback arena port")
     parser.add_argument("--resume", action="store_true", help="Reuse successful checks for unchanged inputs")
+    parser.add_argument("--installed", action="store_true", help="Use the isolated profile's configured packs")
     parser.add_argument("--list", action="store_true", help="Print selected maps without starting the game")
     parser.add_argument("maps", nargs="*")
     args = parser.parse_args()
@@ -181,7 +215,8 @@ def main():
         parser.error("Expected a valid Q4 root, positive timeout and positive batch size")
     if not args.profile.is_dir() or PROFILES.resolve() not in args.profile.parents:
         parser.error(f"Choose an existing isolated profile under {PROFILES}")
-    available = dict(inventory())
+    content = args.profile / "setup/content/jkx"
+    available = dict(installed_inventory(content) if args.installed else inventory())
     keys = list(dict.fromkeys(args.maps or available))
     if not keys or set(keys) - available.keys():
         parser.error(f"No staged map scripts for selection {sorted(set(keys) - available.keys())}")
@@ -189,9 +224,14 @@ def main():
         for key in keys:
             print("MP" if available[key] else "SP", key)
         return 0
+    with staged_catalog() if args.installed else nullcontext():
+        return sweep(args, available, keys, content)
+
+
+def sweep(args, available, keys, content):
     game = args.profile / "jkx"
     (game / "logs").mkdir(parents=True, exist_ok=True)
-    report = game / "logs/script-load.json"
+    report = game / ("logs/script-load-installed.json" if args.installed else "logs/script-load.json")
     results = json.loads(report.read_text()) if report.exists() else {}
     build = hashlib.sha256(Path(__file__).read_bytes())
     for path in [EXE, INSTALL / "jkx" / module_filename(sys.platform), *INSTALL.glob("renderer-vk*")]:
@@ -203,16 +243,28 @@ def main():
             build.update(hashlib.sha256(pack.read(member)).digest())
     # SET can name a callback outside the map sidecar. Invalidate only
     # the affected title and read each loose import once per invocation.
+    if args.installed:
+        for path in [content / "installation.sha256", content / "installation.cfg", INSTALL / "jkx/catalog.cfg"]:
+            build.update(path.read_bytes())
+        # A modified archive must invalidate resume before the next native
+        # setup verification, even if its old receipt is still present.
+        for path in sorted(content.glob("*.pk4")):
+            stat = path.stat()
+            build.update(f"{path.name}:{stat.st_size}:{stat.st_mtime_ns}\n".encode())
     libraries = {}
     for title in sorted({key.split("/", 1)[0] for key in keys}):
         digest = build.copy()
+        if args.installed:
+            libraries[title] = digest
+            continue
         folder = INSTALL / "jkx/scripts" / title
         for path in sorted(folder.rglob("*.script")):
             digest.update(path.relative_to(folder).as_posix().encode() + b"\0")
             with path.open("rb") as stream:
                 digest.update(hashlib.file_digest(stream, "sha256").digest())
         libraries[title] = digest
-    signatures = {key: signature(key, libraries[key.split("/", 1)[0]]) for key in keys}
+    signatures = {key: hashlib.sha256(build.digest() + key.encode()).hexdigest() if args.installed
+                  else signature(key, libraries[key.split("/", 1)[0]]) for key in keys}
 
     def record(key, log, start, error):
         seconds = round(time.monotonic() - start, 2)

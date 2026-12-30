@@ -83,7 +83,8 @@ def main():
                 output.write("\n".join(commands(args.title, maps)))
             launch = ["+set", "jkx_configured", "1", "+set", "in_mouse", "0", "+set", "in_joystick", "0",
                       "+set", "sys_allowMultipleInstances", "1", "+set", "win_allowMultipleInstances", "1",
-                      "+set", "jkx_enhancementModel", "original", "+set", "r_windowWidth", "1280",
+                      "+set", "jkx_enhanceModel", "original", "+set", "r_screen", "1",
+                      "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
                       "+set", "r_windowHeight", "720", "+exec", "configs/" + cfg.name]
             try:
                 log = native_run(CLIENT, RUNTIME, args.q4.resolve(strict=True), profile, setup / "content",
