@@ -152,7 +152,7 @@ def run(args, keys, arena, record):
                     line = re.sub(r"\^[0-9]", "", raw.decode("utf-8", "replace")).strip()
                     if "Loading renderer module: api=" in line:
                         vulkan = "api='vulkan'" in line
-                    if ERROR.search(line):
+                    if ERROR.search(line) or f"JKX preparation failed for {keys[index]}." in line:
                         error = line
                         break
                     if line != markers[index]:
