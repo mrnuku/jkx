@@ -100,6 +100,10 @@ def inventory(files):
     # RetainedUI_DrawInitialization maps these six messages to steps 1–6.
     for phase in range(104346, 104352):
         keys[f"#str_{phase}"].add("guis/loading/initialization.rui")
+    # Session_PublishRetainedStorage supplies the mode at runtime. The
+    # folder picker and cache commands also emit their own result messages.
+    for key in (234207, 234208, 234209, 234224, 234225, 234226):
+        keys[f"#str_{key}"].update(("guis/menu/settings/game.rui", "guis/menu/touch/game.rui"))
     return keys, boxes
 
 

@@ -42,7 +42,9 @@ class Labels(unittest.TestCase):
         for language in ("chinese", "japanese", "korean"):
             source = (root / f"{language}_jkx_classic.lang").read_text(encoding="utf-8")
             labels = dict(re.findall(r'"#str_(\d+)"\s+"([^"\n]+)"', source))
-            for key, count in (("41213", 8), ("232540", 3), ("229977", 9)):
+            self.assertEqual(re.findall(r"%[sd]", labels["234224"]), ["%d", "%s"])
+            self.assertEqual(re.findall(r"%[sd]", labels["234226"]), ["%s"])
+            for key, count in (("41213", 8), ("232540", 3), ("229977", 9), ("234211", 3), ("234214", 3)):
                 with self.subTest(language=language, key=key):
                     options = labels[key].split(";")
                     self.assertEqual(len(options), count)

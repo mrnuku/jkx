@@ -336,7 +336,7 @@ cover map loads. Remote download interruption is a separate check.
   cancelled it and returned from Game Options to the invoking button.
   The hidden window ignored Back before and after the explicit test
   opt-in. Repeat on a physical pad with a focused window.
-- `jkx_ui_languages.py` audited 1,925 keys and 18,755 label
+- `jkx_ui_languages.py` audited 1,929 keys and 18,761 label
   references in 15 languages. All IDs resolved with fallback, with no
   malformed entries or missing glyphs. Outcast gained 290 control
   strings per supplemental language, 248 from matching Academy English
@@ -344,16 +344,15 @@ cover map loads. Remote download interruption is a separate check.
   checked 789 required keys per language without fallback.
   The audit now includes loading documents and six native startup phases.
   The Polish audit has no English fallbacks. Chinese, Japanese and
-  Korean still use English for 1,047 keys each after translating 28
-  settings, server, profile and loading keys per language. The audit
+  Korean still use English for 970 keys each. After the first 28
+  settings, server, profile and loading keys, each gained 81 General
+  and storage entries. The audit now checks six storage messages
+  supplied by the session, including the custom save path label. It
   includes inactive routes. Check the per-key consumers in
   `.tmp/jkx/ui-languages.json` before replacing inherited strings.
   At 720p Vulkan, Chinese JK2MP Setup showed the translated saber color,
-  team default and Advanced button. Advanced showed the new gameplay
-  labels but still reported English in the language selector. Inspect
-  the retained Game Options language list and selected index with
-  `sys_lang chinese` before changing the selector. Several adjacent
-  sections also still show English. Width estimates precede fitting and wrapping. See the
+  team default and Advanced button. The Advanced language check above
+  covers the corrected selector. Width estimates precede fitting and wrapping. See the
   Spanish controls check below. French 4:3 captures now show the full
   Outcast saber color caption and Academy download caption. The selected
   footstep value still uses an ellipsis in its closed dropdown.
