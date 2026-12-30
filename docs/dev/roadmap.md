@@ -355,7 +355,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-[Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) is planned across JK2SP, JK2MP, JK3SP and JK3MP under JKX-R05. Start with shared controls, Outcast menus and unified settings.
+[Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) covers JK2SP, JK2MP, JK3SP and JK3MP under JKX-R05. UI0 shared controls are complete. UI1 Outcast homes are next.
 
 [Enhanced Encounters E0–E8](roadmap/jkx.md#enhanced-encounters-campaign) is complete for JK2SP and JK3SP under JKX-R05. Original encounters remain the default.
 

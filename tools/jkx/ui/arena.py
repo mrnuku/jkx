@@ -979,7 +979,8 @@ def _classic_host(doc: Document, visible: dict) -> dict:
     quick = group("solo-settings", {**FULL, "display": keyword("none")}, nodes)
     doc.bind("solo-settings.show", "solo-settings", "display", _sel(solo, "block", "none"))
     panel = group("host-panel", menu_canvas(clip=False), [*shared, host, quick, preview, maps, map_bar])
-    return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy, sky))
+    return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
+                 wide_frame(doc, panel, _and(visible, academy), sky))
 
 
 def _classic_browser(doc: Document, visible: dict) -> dict:
@@ -1151,7 +1152,8 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
         nodes.append(text(ident, value, geometry(ident, (15, 462, 610, 18), (15, 423, 610, 18)), 15, [.45, .85, 1, 1]))
         doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + 100 + slot), "block", "none"))
     panel = group("arena-browser", menu_canvas(clip=False), nodes)
-    return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy, sky))
+    return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
+                 wide_frame(doc, panel, _and(visible, academy), sky))
 
 
 def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:
@@ -1852,6 +1854,14 @@ def _settings(doc, nodes):
     rows.insert(rows.index(by_state["botskill"]) + 1, draft)
 
 
+def _initial_focus(doc, stock, visible, classic):
+    # Entrance timelines also append onActivate commands. Replace only the
+    # inherited focus step so a hidden control never receives initial focus.
+    steps = doc.events["onActivate"]
+    index = steps.index({"op": "focus", "control": stock})
+    steps[index] = {"op": "if", "condition": visible, "then": classic, "else": [steps[index]]}
+
+
 def _create():
     result = create_server_document()
     doc = extend(result)
@@ -1892,10 +1902,11 @@ def _create():
     classic = _and(_s("create.draft.numeric"), _ne(_s("create.host.label0"), ""))
     visible = _or(solo, _and(classic, _not(_s("create.extended"))))
     host = _classic_host(doc, visible)
-    doc.events["onActivate"].append({"op": "if", "condition": _and(visible, _or(solo, _s("create.draft.academy"))),
-                                     "then": [{"op": "if", "condition": solo,
-                                               "then": [{"op": "focus", "control": "solo-mode"}],
-                                               "else": [{"op": "focus", "control": "host-mode"}]}]})
+    _initial_focus(doc, "create_start", visible, [
+        {"op": "if", "condition": solo,
+         "then": [{"op": "setState", "values": {"create.soloRules": False}},
+                  {"op": "focus", "control": "solo-mode"}],
+         "else": [{"op": "focus", "control": "host-mode"}]}])
     doc.events["hostExtended"] = [{"op": "setState", "values": {"create.extended": True}},
                                   {"op": "focus", "control": "create_start"}]
     doc.events["onBack"] = [{"op": "if", "condition": _and(classic, _s("create.extended")),
@@ -1906,8 +1917,6 @@ def _create():
             {"op": "setState", "values": {"create.soloRules": False}},
             {"op": "focus", "control": "solo-mode"}], "else": [{"op": "action", "action": "back"}]}],
         "else": doc.events["onBack"]}]
-    doc.events["onActivate"].append({"op": "if", "condition": solo, "then": [
-        {"op": "setState", "values": {"create.soloRules": False}}, {"op": "focus", "control": "solo-mode"}]})
     doc.events["onDeactivate"].append({"op": "setState", "values": {"create.extended": False, "create.soloRules": False}})
     doc.bind("host-screen.visible", "host-screen", "display", _sel(visible, "block", "none"))
     for node in stock:
@@ -1970,9 +1979,7 @@ def _join():
                                                 for i in range(JOIN_ROWS)}})
 
     nodes["join-panel"]["children"].append(browser)
-    activate = doc.events["onActivate"]
-    activate[-1] = {"op": "if", "condition": visible, "then": [{"op": "focus", "control": "arena-scan"}],
-                    "else": [activate[-1]]}
+    _initial_focus(doc, "join_newlist", visible, [{"op": "focus", "control": "arena-scan"}])
     doc.events["onDeactivate"].append({"op": "setState", "values": {"join.extended": False}})
     for dismiss in ("joinPasswordClear", "joinFavoriteDismiss", "joinLookupHide"):
         doc.events["onDeactivate"].append({"op": "call", "event": dismiss})

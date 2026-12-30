@@ -1,5 +1,9 @@
 # JKX unreleased changes
 
+## Classic multiplayer menus
+
+- In both games, the server browser now opens with Scan selected and Create Server starts on Mode. Academy also plays the browser entrance when motion is enabled.
+
 ## Enhanced encounters
 
 - Both games now offer **Campaign modifiers** on the Classic New Game difficulty screen. Keep the original encounters or request up to 2×, 3× or 4× enemy numbers where space permits. Variety and equipment affect only reinforcements. Bosses and friendly characters stay unchanged.

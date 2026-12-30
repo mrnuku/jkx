@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0 in progress under JKX-R05. UI1–UI7 planned.** Bring Outcast up to the widescreen
+**UI0 complete under JKX-R05. UI1–UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -89,6 +89,24 @@ and dropdowns. The Academy sky and projector stay with Academy.
 `python tools/jkx/ui/generate.py --check` matched all 72 documents
 before and after extraction. This preserves existing actions and geometry,
 including the browser activation issue tracked separately below.
+
+The [screen inventory](../jkx-classic-screens.md) links Classic routes to
+native owners and document state across all four variants. Seven documents
+still lack independent route evidence. Revisit them with their screen
+families before UI7. Check the inventory with
+`python tools/tests/jkx_classic_screens.py`.
+
+The browser had replaced the last activation command, which became the
+entrance timeline when Academy gained motion. Create Server also requested
+focus twice. Both now replace the inherited focus operation by control ID
+and animate only the visible panel. Five checks in
+`tools/tests/jkx_classic_interaction.py` cover the generated bindings,
+motion, dropdowns and modal focus. The staged Vulkan package passed
+`jkx_ui_home_cycle.py --arena` in JK3MP with motion and JK2MP with
+reduced motion. Back restored Join focus and Create opened on Mode.
+At 325 ms Academy was still leaving Play. At 615 ms the browser owned
+focus and accepted Back during its entrance. These probes used retained
+commands. Physical controller and touch checks remain open for UI7.
 
 ## Enhanced Encounters campaign
 
