@@ -7092,6 +7092,10 @@ static bool WritePlayerStarts( mapWriter_t &out, const mapSettings_t &settings, 
 	return true;
 }
 
+bool NonBlockingWorldBrush( const bspShader_t &shader ) {
+	return FilterMask( CollisionPolicy( shader.contents ) ) == 0 && !NonSolidWorldSeal( shader );
+}
+
 bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 			   mapReport_t &report ) {
 	report = mapReport_t( );

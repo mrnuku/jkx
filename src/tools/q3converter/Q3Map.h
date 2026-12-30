@@ -589,6 +589,9 @@ struct mapReport_t {
 bool ReadPlacedTransform( const entityView_t &entities, int index, mapScriptRunner_t &runner, bool academyStatic,
 						  bool multiplayer );
 
+// Keep render batch selection consistent with world brush emission.
+bool NonBlockingWorldBrush( const bspShader_t &shader );
+
 // Writes a world collision map and optional zero-origin static render model.
 // Activates supplied player-start markers, not source campaign logic or portals.
 // The caller owns transactions and must discard partial output on failure.

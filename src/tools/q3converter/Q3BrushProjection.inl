@@ -723,6 +723,10 @@ public:
 		return next[ source ];
 	}
 
+	bool WorldDraw( int id ) const {
+		return id > 0 && id < links.Num( ) && ( links[ id ] & LINKED );
+	}
+
 	bool SharedDraw( int id ) const {
 		return id > 0 && id < links.Num( ) &&
 			   ( links[ id ] & ( MULTIPLE | NONBLOCKING ) ) == ( MULTIPLE | NONBLOCKING );
@@ -731,8 +735,8 @@ public:
 	// Raven may batch several brush sides into one planar draw, even when
 	// only some of the brushes block movement. A projection on the first
 	// solid side cannot claim the render-only portions of the same batch.
-	bool IndexSharedDraws( const bspView_t &bsp, const mapSettings_t &settings, const idList<bool> &sprites,
-						   uint64_t &work ) {
+	bool IndexWorldDraws( const bspView_t &bsp, const mapSettings_t &settings, const idList<bool> &sprites,
+						  uint64_t &work ) {
 		bspModel_t world;
 		if ( !bsp.ReadModel( 0, world ) )
 			return false;
@@ -769,7 +773,7 @@ public:
 					 shader.contents & raven::CONTENTS_FOG )
 					continue;
 				links[ id ] |= ( links[ id ] & LINKED ) ? MULTIPLE : LINKED;
-				if ( material.contents == raven::CONTENTS_TRANSLUCENT )
+				if ( NonBlockingWorldBrush( material ) )
 					links[ id ] |= NONBLOCKING;
 			}
 		}

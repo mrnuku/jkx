@@ -117,7 +117,7 @@ static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t
 	for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
 		skip[ i ] = true;
 		if ( ( *settings.nativeSurfaces )[ i ] ||
-			 ( siblings.HasBrushLink( i ) && !siblings.IsPane( i ) && !siblings.SharedDraw( i ) ) ||
+			 ( siblings.HasBrushLink( i ) && !siblings.IsPane( i ) && !siblings.WorldDraw( i ) ) ||
 			 siblings.Owners( )[ i ] ) {
 			continue;
 		}
@@ -137,10 +137,13 @@ static bool SelectCompiledFaces( const bspView_t &bsp, const brushSiblingIndex_t
 		if ( shader.surfaceFlags & ( raven::SURF_NODRAW | raven::SURF_SKY ) || shader.contents & raven::CONTENTS_FOG ) {
 			continue;
 		}
+		// A brush link describes ownership, not successful UV projection.
+		// After all brush and patch passes, keep the original indexed face
+		// if none of its world sides could represent the drawing.
 		// A compiled mesh can be split into flat per-facet batches by the
 		// Raven compiler. Its material path survives even without smooth
 		// normals or a direct brush link.
-		if ( siblings.SharedDraw( i ) || siblings.IsPane( i ) || !idStr::Icmpn( shader.name, "models/", 7 ) ) {
+		if ( siblings.WorldDraw( i ) || siblings.IsPane( i ) || !idStr::Icmpn( shader.name, "models/", 7 ) ) {
 			skip[ i ] = false;
 			++selected;
 			continue;
@@ -446,7 +449,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 	}
 	if ( brushWorld && withModel && modelIndex == 0 &&
-		 !brushSiblings.IndexSharedDraws( bsp, settings, sprites, settings.geometry.limits.maximumReferences ) ) {
+		 !brushSiblings.IndexWorldDraws( bsp, settings, sprites, settings.geometry.limits.maximumReferences ) ) {
 		return false;
 	}
 	idList<bool> skipFaces;
@@ -538,6 +541,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 				} else if ( compiledFaces && !skipFaces[ j ] ) {
 					status = brushSiblings.SharedDraw( j )				  ? "compiled-shared"
 							 : brushSiblings.IsPane( j )				  ? "compiled-pane"
+							 : brushSiblings.WorldDraw( j )				  ? "compiled-brush"
 							 : !idStr::Icmpn( shader.name, "models/", 7 ) ? "compiled-model"
 																		  : "compiled-curve";
 				} else if ( nativeSurfaces[ j ] ) {
