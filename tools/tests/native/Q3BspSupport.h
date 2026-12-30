@@ -42,6 +42,21 @@ class idStr {
 	char value[ 256 ];
 
 public:
+	static int Hash( const char *text, bool foldCase = false ) {
+		uint32_t hash = 0;
+		for ( uint32_t i = 0; text[ i ]; ++i ) {
+			unsigned char c = text[ i ];
+			if ( foldCase && c >= 'A' && c <= 'Z' ) {
+				c += 'a' - 'A';
+			}
+			hash += c * ( i + 119u );
+		}
+		return int( hash );
+	}
+
+	static int IHash( const char *text ) {
+		return Hash( text, true );
+	}
 	idStr( const char *text = "" ) {
 		assert( strlen( text ) < sizeof( value ) );
 		Copynz( value, text, sizeof( value ) );
@@ -140,3 +155,8 @@ public:
 		entries.push_back( entry );
 	}
 };
+
+#ifndef Q3_ARCHIVE_USE_NATIVE_MATH
+#define MEM_SCOPED_TAG( var, tag )
+#include "src/idlib/containers/HashIndex.h"
+#endif
