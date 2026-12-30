@@ -449,7 +449,9 @@ rejected it even with a valid default configured. The blocking dialog
 focused `jk2-retry-field` or `jk3-retry-field`. Committing the correction
 through the retained editor admitted the client and loaded FFA Raven or
 FFA2 respectively. The fixture restores the isolated favorites file.
-Physical typing, retry cancellation and interrupted transfers remain open.
+With `--cancel` both titles rejected the password, admitted no client
+and returned focus to Play. Reopening Join succeeded in each title.
+Physical typing and interrupted transfers remain open.
 
 Run `python tools/tests/jkx_ui_equipment.py --q4 <retail-root>` for
 in-match edits. On staged 720p Vulkan, Pause → Player selected the second

@@ -49,7 +49,7 @@ FRONT = (
     ("JK3MP", "createserver", "quickBots.visible", "Host", "Quick Bots", "Live UI7 — Changed Alora to Cultist, returned to the calling slot and then to Quick Bots. Cultist joined as client 1."),
     ("JK3MP", "createserver", "create.solo", "SettingsArena", "Solo", "Live UI4 — Open Solo and exit back to Play."),
     ("MP", "connect", "connect.phase", "Connection", "Connect, transfer and retry", "Live UI4/7 — Canceled an unanswered connection. Transfer cancellation passed the retained gate. Repeat during an HTTP download with curl enabled."),
-    ("MP", "msgbox", "jk.retry", "CampaignMessages", "Rejected connection password prompt", "Live UI7 — Correcting the password in each title’s retry field admitted the client and loaded FFA Raven or FFA2."),
+    ("MP", "msgbox", "jk.retry", "CampaignMessages", "Rejected connection password prompt", "Live UI7 — Correcting the password in each title’s retry field admitted the client and loaded FFA Raven or FFA2. Cancel returned to Play without admission and allowed reopening Join."),
     ("JK2SP", "outcast_loading", "jk.shot", "Loading", "Outcast campaign map load", "Live UI7 — Kejim Post opening and Pit level artwork stayed visible through the final tick."),
     ("JK3SP", "academy_loading", "jk.briefing", "Loading", "Academy campaign map load", "Live UI7 — Hoth 2 retained the authored briefing. Yavin1b left the text area empty."),
     ("MP", "arena_loading", "jk.academy", "Loading", "Arena map load including Siege", "Live UI7 — FFA Raven, FFA2 and Siege Korriban listen hosts showed distinct artwork and match text through completion."),

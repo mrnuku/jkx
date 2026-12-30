@@ -5,22 +5,24 @@ from contextlib import ExitStack
 from pathlib import Path
 import time
 
+from jkx_encounter_menu import press
 from jkx_ui_team import MAPS, Station, activate, launch_args, loopback
 
 
-def check_editors(report, field):
+def check_editors(report, field, cancel):
     _, browser, entered = report.partition("joingame.rui focus=password-entry ")
     initial, retry, corrected = entered.partition(f"msgbox.rui focus={field} ")
     passed = "RETAINED_GUI_OPERATION number passed"
-    if not browser or not retry or initial.count(passed) != 3 or corrected.count(passed) != 3:
+    if not browser or not retry or initial.count(passed) != 3 or corrected.count(passed) != (0 if cancel else 3):
         raise RuntimeError("Expected browser password entry followed by the title-specific retry editor")
     if any(" failed" in line for line in report.splitlines() if line.startswith("RETAINED_GUI_OPERATION ")):
         raise RuntimeError("A retained input action failed")
 
 
-def run(q4, home):
+def run(q4, home, cancel):
     arena = MAPS[home]
-    label = f"ui7-password-{home}-{time.time_ns()}"
+    action = "cancel" if cancel else "retry"
+    label = f"ui7-password-{home}-{action}-{time.time_ns()}"
     print(label, flush=True)
     args = launch_args(q4)
     key = "LocalUI7"
@@ -53,10 +55,15 @@ def run(q4, home):
                     'openq4_retainedGui number replace "password-entry" wrong', "wait 4",
                     'openq4_retainedGui number commit "password-entry"', "waitMsec 700",
                     *activate("arena-join"), "waitMsec 6000", report_gui,
-                    f'screenshot "screenshots/{label}.png"', "wait 10",
-                    f'openq4_retainedGui number begin "{field}"', "wait 4",
-                    f'openq4_retainedGui number replace "{field}" {key}', "wait 4",
-                    f'openq4_retainedGui number commit "{field}"', "echo UI7_RETRY_SENT"]
+                    f'screenshot "screenshots/{label}.png"', "wait 10"]
+        if cancel:
+            commands += [*press("back"), "waitMsec 2200", report_gui,
+                         *activate(home + "-front-play"), "waitMsec 1000", report_gui]
+        else:
+            commands += [f'openq4_retainedGui number begin "{field}"', "wait 4",
+                         f'openq4_retainedGui number replace "{field}" {key}', "wait 4",
+                         f'openq4_retainedGui number commit "{field}"']
+        commands.append("echo UI7_RETRY_SENT")
         cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
         stack.callback(cfg.unlink, missing_ok=True)
         # A skipped browser edit would use the valid default and bypass the expected rejection.
@@ -68,8 +75,16 @@ def run(q4, home):
         stack.callback(client.wait, timeout=20)
         stack.callback(client.terminate)
         loopback.wait(client, log, "UI7_RETRY_SENT", timeout=60, server=server.proc)
-        check_editors(log.read_text(errors="replace"), field)
+        report = log.read_text(errors="replace")
+        check_editors(report, field, cancel)
         server.wait("game denied connection for", 10)
+        if cancel:
+            after = report.split(f"msgbox.rui focus={field} ", 1)[1]
+            if (f"jedi.rui focus={home}-front-play " not in after or "multiplayer.rui focus=play-join " not in after
+                    or "client 0 connected." in server.log.read_text(errors="replace")):
+                raise RuntimeError([line for line in after.splitlines() if "RETAINED_GUI path=" in line])
+            print("Canceled retry and reopened Play on", home, flush=True)
+            return
         server.wait("client 0 connected.", 60)
         loopback.wait(client, log, "msec to load " + arena, timeout=90, server=server.proc)
         print("Corrected password accepted on", arena, flush=True)
@@ -79,6 +94,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home", choices=MAPS, action="append")
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--cancel", action="store_true", help="Back out of the rejected password prompt")
     args = parser.parse_args()
     for home in args.home or MAPS:
-        run(args.q4.resolve(strict=True), home)
+        run(args.q4.resolve(strict=True), home, args.cancel)
