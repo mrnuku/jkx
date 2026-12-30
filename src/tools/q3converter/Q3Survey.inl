@@ -109,8 +109,14 @@ public:
 // exporter transactions in one spool, then close each loose output once.
 // The installer and standalone scene command retain their durable commits.
 static bool SurveyScene( const idCmdArgs &args, const char *title ) {
+	// A linked campaign export names its verified destination after the world mode.
+	// Leave destination and source validation to the ordinary scene reader.
+	int world = args.Argc( ) - 1;
+	if ( world >= 9 && !idStr::Cmp( title, "jk2" ) && !idStr::Cmp( args.Argv( world - 1 ), "jk2-next-base" ) ) {
+		world -= 2;
+	}
 	if ( args.Argc( ) < 7 || !cvarSystem->GetCVarBool( "r_hiddenWindow" ) || idStr::Cmp( args.Argv( 3 ), "0" ) ||
-		 idStr::Cmp( args.Argv( args.Argc( ) - 1 ), "brush-world" ) ) {
+		 idStr::Cmp( args.Argv( world ), "brush-world" ) ) {
 		return false;
 	}
 	idCmdArgs scene;

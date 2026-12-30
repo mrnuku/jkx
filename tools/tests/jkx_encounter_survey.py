@@ -184,8 +184,14 @@ def export(row, path, info, base, q4, work):
     with ZipFile(path) as archive, archive.open(info) as source, bsp.open("xb") as target:
         shutil.copyfileobj(source, target)
     options = [] if row.lighting == "retail" else ["trim-lights", "8", "64", "surface-lights", "group-points"]
+    # Match the staged campaign's linkage when comparing with an installed pair.
+    # The converter validates the destination BSP identity and compiled geometry.
+    world = ["brush-world"]
+    if row.name == "jk2/kejim_post" and b'"nextMap" "jk2/kejim_base"' in (
+            RUNTIME / "jkx/maps/jk2/kejim_post.map").read_bytes():
+        world = ["jk2-runners", "brush-world", "jk2-next-base", "kejim_base"]
     run_converter(profile, q4, name, ["+jkxQ3Convert", "--title", title, "survey",
-                                     str(bsp), "0", name, str(base), *options, "brush-world"])
+                                     str(bsp), "0", name, str(base), *options, *world])
     return profile
 
 
