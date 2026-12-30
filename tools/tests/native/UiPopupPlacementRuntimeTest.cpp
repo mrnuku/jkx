@@ -16,7 +16,11 @@ static Json::Value BoundedChoice(bool bar=true) {
     for(const auto& [name,value]:std::map<std::string,double>{{"left",80},{"top",50},{"width",480},{"height",300}})
         parent["properties"][name]=Typed("length",value,"dp");
     auto& choice=*BoxFrameNode(source["root"],"choice");
-    choice["control"]["placementBounds"]="clipped-parent";
+	source[ "state" ][ "detail" ][ "type" ]	   = "number";
+	source[ "state" ][ "detail" ][ "initial" ] = -1;
+	source[ "detail" ][ "state" ]			   = "detail";
+	choice[ "control" ][ "detail" ]			   = 7;
+	choice["control"]["placementBounds"]="clipped-parent";
     choice["properties"]["left"]=Typed("length",40,"dp");choice["properties"]["top"]=Typed("length",240,"dp");
     choice["properties"]["width"]=Typed("length",360,"dp");choice["properties"]["height"]=Typed("length",40,"dp");
     auto& popup=*BoxFrameNode(source["root"],"popup");
