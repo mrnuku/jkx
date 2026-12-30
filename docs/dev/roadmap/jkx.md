@@ -317,11 +317,22 @@ Run `python tools/tests/jkx_classic_screens.py` to check the register.
   free camera and reconnect evidence to Academy's FFA2 checks. Network
   password rejection and retry do not certify the password dialog.
 
+Run `tools/tests/jkx_ui_listen.py` with `--q4 <retail-root>` and
+`--home jk2mp`, then with `--home jk3mp --touch`. Both staged 720p
+Vulkan clients hosted local DM through Play → Create → Begin on
+loopback with the development loose assets and pure checks off.
+The map was preselected. Outcast picked Desann on FFA Raven. Academy
+selected Alora on FFA2 and changed that slot to Cultist in the nested
+Quick Bots picker. Both restored picker focus, reported the local
+player and selected bot playing with navigation ready and returned
+to the right Play button on disconnect. Quick Bots is Academy-only.
+These checks do not qualify public hosting or a physical touch device.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live listen-server creation, interrupted transfer, Power Duel role
+Interrupted transfer, Power Duel role
 changes, vote resolution, Siege results, mounted optics, intermission
 and complete campaign credits still need their respective gameplay
 checks. Recheck the UI3 Vulkan vertex ring warnings during campaign

@@ -40,11 +40,11 @@ Reproduce with the roadmap runs for [homes](roadmap/jkx.md#ui1-outcast-homes-and
 | MP | Server lookup | `menu/joingame` † | `join.lookup.open` | [ArenaJoin](../../src/framework/jkx/ArenaJoin.inl) | Live UI4 — Open lookup and back out. |
 | MP | New favorite | `menu/joingame` † | `join.newFavorite.open` | [ArenaJoin](../../src/framework/jkx/ArenaJoin.inl) | Live UI4 — Focus the address and return to the browser. |
 | MP | Password challenge | `menu/joingame` † | `join.password.open` | [ArenaJoin](../../src/framework/jkx/ArenaJoin.inl) | Unverified — Join a protected server and retry with a corrected password. |
-| MP | Host → mode, map and bot slots | `menu/createserver` † | `create.draft` | [ArenaHost](../../src/framework/jkx/ArenaHost.inl) | Live UI4 — Visit Host. Starting a listen server with Begin remains unverified. |
+| MP | Host → mode, map and bot slots | `menu/createserver` † | `create.draft` | [ArenaHost](../../src/framework/jkx/ArenaHost.inl) | Live UI7 — Begin started FFA Raven and FFA2 with a local player and one selected bot. Disconnect restored Play. |
 | MP | Host → mode picker | `menu/createserver` † | `create.jkModeIndex` | [ArenaHost](../../src/framework/jkx/ArenaHost.inl) | Live UI4 — Cancel and retain the original mode. |
 | MP | Host → Advanced | `menu/createserver` † | `advanced.visible` | [Host](../../src/framework/jkx/Host.inl) | Live UI4 — Enter from a campaign and return without changing its mode. |
-| MP | Host → bot slot | `menu/createserver` † | `create.botOpen` | [ArenaHost](../../src/framework/jkx/ArenaHost.inl) | Unverified — Pick a roster entry and close the list with a touch device. |
-| MP | Quick Bots | `menu/createserver` † | `quickBots.visible` | [Host](../../src/framework/jkx/Host.inl) | Unverified — Change a slot and check focus on return. |
+| MP | Host → bot slot | `menu/createserver` † | `create.botOpen` | [ArenaHost](../../src/framework/jkx/ArenaHost.inl) | Live UI7 — Choose the first bot and restore slot focus on Outcast desktop and Academy touch layouts. |
+| JK3MP | Quick Bots | `menu/createserver` † | `quickBots.visible` | [Host](../../src/framework/jkx/Host.inl) | Live UI7 — Changed Alora to Cultist, returned to the calling slot and then to Quick Bots. Cultist joined as client 1. |
 | JK3MP | Solo | `menu/createserver` † | `create.solo` | [SettingsArena](../../src/framework/jkx/SettingsArena.inl) | Live UI4 — Open Solo and exit back to Play. |
 | MP | Connect, transfer and retry | `menu/connect` | `connect.phase` | [Connection](../../src/framework/jkx/Connection.inl) | Live UI4 — Cancel an unanswered connection. Interrupt a transfer separately. |
 | MP | Connection notice or password prompt | `menu/msgbox` † | `jk.notice` | [CampaignMessages](../../src/framework/jkx/CampaignMessages.inl) | Unverified — Check the actual dialog on rejection and retry from the notice. |
