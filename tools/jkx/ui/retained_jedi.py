@@ -1510,7 +1510,7 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
     """The PC setup.menu options group. Numeric row IDs match the native page."""
     panel = prefix + ("arena-options" if arena else "options")
     base = 91210200 if ja else 90070200
-    x, w, edge, height = (260, 340, 174, 14) if ja else (305, 300, 165, 20)
+    x, w, height = (260, 340, 14) if ja else (294, 340, 20)
     idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
     hot = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
     toggle = (9, 10) if ja else (4, 5)
@@ -1556,8 +1556,12 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
     for row, y, offset, choices in options:
         name = f"{panel}-{row}"
         key = (91211227 if ja else 90071227) if row == 62 else base + offset
+        # Binary rows can give their translated caption more of the value
+        # column. Dropdowns keep the full popup width and arrow clearance.
+        edge = 174 if len(choices) > 2 else 208
+        size = 14 if row == 46 else 15
         text = caption(name + "-label", key, rect(0, 0 if ja else -2, edge, height + 4),
-                       idle, 16 if ja else 17, "right")
+                       idle, size, "right")
         field = f"jk.choice{row}"
         doc.state[field] = {"type": "number", "initial": -1}
         children = [text]
@@ -1567,7 +1571,7 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
                        for index, value in enumerate(choices)]
             control = classic_menu.dropdown(doc, panel, name, verb, entries, _s(field), children, caption, gameplay=True)
             states = classic_menu.focus_states(doc, name, text, idle, active=hot)
-            props = rect(x if ja else 294, y, w if ja else 340, height)
+            props = rect(x, y, w, height)
             if row == 52:
                 props["display"] = keyword("none")
                 doc.bind(name + ".show", name, "display", _sel(_s("jk.hideVoice"), "none", "block"))
@@ -1955,13 +1959,13 @@ def _outcast_player(doc, prefix, caption, rect, detail):
     ):
         ident = name + "-" + suffix
         light = classic_menu.highlight(ident + "-light", {**FULL, "opacity": number(0)})
-        title = caption(ident + "-label", key, rect(0, 0, 128, 20), white, 17, "left")
+        title = caption(ident + "-label", key, rect(0, 0, 166, 20), white, 14, "left")
         children = [light, title]
         control = classic_menu.dropdown(doc, name, ident, verb, [(item, i) for i, item in enumerate(items)],
-                                        _s("jk." + state), children, caption, bounds=(130, 102))
+                                        _s("jk." + state), children, caption, bounds=(168, 112))
         control.update(label="#str_" + str(key), detail=detail(ident, hint),
                        states=classic_menu.focus_states(doc, ident, title, white, light=light["id"]))
-        nodes.append(group(ident, rect(335, y, 250, 20), children, control=control))
+        nodes.append(group(ident, rect(300, y, 298, 20), children, control=control))
     nodes.append(image(name + "-blade", _s("jk.blade"), rect(467, 252, 106, 16)))
     for slot in range(4):
         ident = name + "-head" + str(slot)

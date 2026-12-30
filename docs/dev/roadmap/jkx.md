@@ -317,17 +317,28 @@ cover map loads. Remote download interruption is a separate check.
   4K surface shrank to 1904×1001 because SDL restored visible window
   placement. Hidden captures now retain their requested size. The
   Chinese 4K desktop captures showed all four homes with readable text.
-- `jkx_ui_languages.py` audited 1,918 literal keys and 18,754 label
+- `jkx_ui_pad.py --q4 <retail-root>` passed on all four French homes at
+  960×720 Vulkan with reduced motion. An SDL virtual controller opened
+  and dismissed Quit, entered Settings, navigated the Quality popup,
+  cancelled it and returned from Game Options to the invoking button.
+  The hidden window ignored Back before and after the explicit test
+  opt-in. Repeat on a physical pad with a focused window.
+- `jkx_ui_languages.py` audited 1,925 keys and 18,755 label
   references in 15 languages. All IDs resolved with fallback, with no
   malformed entries or missing glyphs. Outcast gained 290 control
   strings per supplemental language, 248 from matching Academy English
   prompts and 42 separately translated. The Classic asset fixture
   checked 789 required keys per language without fallback.
-  `--strict` still reports 1,077 English fallbacks each in Chinese,
-  Japanese and Korean and three in Polish. Check the inherited language
+  The audit now includes loading documents and six native startup phases.
+  The Polish audit has no English fallbacks. Chinese, Japanese and
+  Korean still use English for 1,075 keys each. Check the inherited language
   banks and per-key consumers in `.tmp/jkx/ui-languages.json` before
   replacing them. Width estimates precede fitting and wrapping. See the
-  Spanish controls check below. Inspect French arena options at 4:3.
+  Spanish controls check below. French 4:3 captures now show the full
+  Outcast saber color caption and Academy download caption. The selected
+  footstep value still uses an ellipsis in its closed dropdown.
+  The module package check also caught a loose-only cinematic dissolve
+  material. Verify its inclusion with `python tools/tests/mod_module.py`.
 - The FFA Raven two-client foundations run added Outcast follow, restart,
   free camera and reconnect evidence to Academy's FFA2 checks.
 
