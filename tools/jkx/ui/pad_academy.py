@@ -105,4 +105,8 @@ def document():
     canvas = anchor(doc, "cc", [
         _show(doc, background, S(doc.boolean("background"))),
         _show(doc, controls, S(doc.boolean("controls")))], scale=1, ident="canvas")
-    return doc.build(ui.group("root", {**ui.FULL, "pointer-events": ui.keyword("none")}, [canvas]))
+    # The second pass paints over a live Moves preview. Only the background
+    # pass may cover the world outside the centered panel.
+    backing = ui.group("backing", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, [])
+    return doc.build(ui.group("root", {**ui.FULL, "pointer-events": ui.keyword("none")},
+                              [_show(doc, backing, S("background")), canvas]))

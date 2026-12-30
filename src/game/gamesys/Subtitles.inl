@@ -200,7 +200,10 @@ void idPlayerView::DrawSubtitles() {
 			visibleLines = 2;
 		}
 	}
-	const float bottom = OpenQ4Subtitles::CanvasBottom(aspect, cinematic, pitch, visibleLines);
+	float bottom = OpenQ4Subtitles::CanvasBottom( aspect, cinematic, pitch, visibleLines );
+	if ( !cinematic && !gameLocal.isMultiplayer && jkxClassicHud::ClassicHudActive( ) ) {
+		bottom = jkxClassicHud::CaptionBottomSP( *player, bottom );
+	}
 	const float aboveBottom = OpenQ4Subtitles::CanvasAboveBottom(aspect);
 	bool		tintChanged = false;
 	for ( int channel = 0; channel < 4; ++channel ) {

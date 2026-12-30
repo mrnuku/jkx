@@ -100,6 +100,7 @@ public:
 	static bool HideStatus( const idPlayer &player );
 	static bool MultiplayerActive( );
 	static int MissionInfoFlashTime( );
+	static float CaptionBottomSP( const idPlayer &player, float bottom );
 	static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 								const idEntity *boss = NULL );
 	static void DrawPanelTurret( const idEntity &panel );

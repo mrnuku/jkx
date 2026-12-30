@@ -350,6 +350,17 @@ bool jkxSaberPreview::RenderLoadout( const idVec4 &rect, int category, const cha
 		view.y		= 0;
 		view.width	= 640;
 		view.height = 480;
+	} else if ( !mp ) {
+		// In-game saber.menu shares the centered campaign canvas. Only
+		// fit the viewport here, keeping the authored crop and projection.
+		const float ratio = ( 640.f * Max( 1, renderSystem->GetScreenHeight( ) ) ) /
+							( 480.f * Max( 1, renderSystem->GetScreenWidth( ) ) );
+		const float sx	  = Min( 1.f, ratio );
+		const float sy	  = Min( 1.f, 1.f / ratio );
+		view.x			  = 320 + ( view.x - 320 ) * sx;
+		view.y			  = 240 + ( view.y - 240 ) * sy;
+		view.width *= sx;
+		view.height *= sy;
 	}
 	view.viewaxis.Identity( );
 	view.time = Sys_Milliseconds( ) - started;

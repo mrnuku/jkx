@@ -178,7 +178,7 @@ void jkx::DrawCampaignSabers( idPlayer &player ) {
 	}
 	renderSystem->SetColor( colorWhite );
 	if ( menu.pointer ) {
-		jkx::DrawMenuCursor( true, false, menu.pointerX, menu.pointerY );
+		jkx::DrawMenuCursor( true, false, menu.pointerX, menu.pointerY, true );
 	}
 	renderSystem->SetUseUIViewportFor2D( viewport );
 }

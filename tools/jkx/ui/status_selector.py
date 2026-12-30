@@ -18,7 +18,8 @@ def icon_rect(offset, force=False, inventory=False):
 
 def document():
     doc = HudDocument("jkx.status_selector")
-    doc.number("hud.scale", 1)
+    scale = S(doc.number("hud.scale", 1))
+    width = S(doc.number("hud.width", 960))
     doc.number("hud.bottom")
     arena, academy, force, inventory, empty = (S(doc.boolean("jk." + key))
                                               for key in ("arena", "academy", "force", "inventory", "empty"))
@@ -61,7 +62,8 @@ def document():
             size = 27 if compact else 30
             node = text_box(key, "#str_230007", face="lowpixel", size=size,
                             colour=[0, 0, 0, .8] if shadow else [1, 1, 1, 1],
-                            baseline=u(476 + shift), center=u(320 + shift), width=u(460))
+                            baseline=u(476 + shift), center=u(320 + shift), width=u(412),
+                            extra={"overflow": ui.keyword("hidden"), "text-overflow": ui.keyword("ellipsis")})
             node["properties"]["display"] = ui.keyword("none")
             top = node["properties"]["top"]["value"]
             doc.bind(key + ".text", key, "text", label)
@@ -70,5 +72,11 @@ def document():
             if not shadow:
                 doc.bind(key + ".ink", key, "color", ink)
             layers.append(node)
+    # The dials stay pinned to the corners as HUD scale changes. Keep
+    # the complete seven-slot inventory (including the right counter)
+    # inside the gap instead of hiding the outer icons behind the dials.
+    margin = op("*", sel(academy, u(112), u(90)), scale)
+    gap = op("-", width, op("*", 2, margin))
+    fit = op("min", scale, op("/", op("max", u(192), gap), u(428)))
     return doc.build(ui.group("selectors", {**ui.FULL, "pointer-events": ui.keyword("none")},
-                              [anchor(doc, "bc", layers)]))
+                              [anchor(doc, "bc", layers, scale=fit)]))

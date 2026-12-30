@@ -103,7 +103,7 @@ def _equipment(doc):
 def document():
     doc = HudDocument("jkx.status_vehicle")
     page = S(doc.string("page"))
-    for key in ("hud.left", "hud.right", "hud.bottom"):
+    for key in ("hud.left", "hud.right", "hud.top", "hud.bottom"):
         doc.number(key)
     doc.number("hud.scale", 1)
     panel = op("==", page, "panel")
@@ -116,8 +116,11 @@ def document():
         doc.bind(name + ".image", name, "image", path)
         return _show(doc, node, AND(panel, op("!=", path, "")))
 
-    left = [image("left-overlay", "overlay", (30, 90, 128, 300))]
-    right = [image("right-overlay", "overlay", (482, 90, 128, 300), True)]
+    # Panel artwork brackets the view, independently of the instrument
+    # scale. A bottom-anchored sight moves off the aim ray as scale grows.
+    overlays = [anchor(doc, "cl", [image("left-overlay", "overlay", (30, 90, 128, 300))], scale=1),
+                anchor(doc, "cr", [image("right-overlay", "overlay", (482, 90, 128, 300), True)], scale=1)]
+    left = []
     health = ui.group("panel-fill", {**rect(18, 439, 87, 19), "background-color": ui.colour([0, 1, 0, .5])})
     doc.bind("panel-fill.width", "panel-fill", "width", op("*", u(87), S(doc.number("fraction"))))
     left.append(_show(doc, ui.group("panel-meter", dict(ui.FULL), [
@@ -151,11 +154,16 @@ def document():
     # CG_DrawATSTHud adds the walker silhouette after the health tics.
     silhouette = artwork("atst_dam", art + "atst_dam", (10, 388, 90, 80))
     for node in (*_walker_dial(), silhouette):
-        center.append(_show(doc, node, op("==", page, "walker")))
+        left.append(_show(doc, node, op("==", page, "walker")))
     reticle = image("reticle", "reticle", (0, 0, 1, 1))
     size = op("*", S(doc.number("reticleSize")), u(1))
     for prop, base in (("left", 320), ("top", 240), ("width", 0), ("height", 0)):
         doc.bind("reticle." + prop, "reticle", prop, op("-", u(base), op("*", .5, size)) if base else size)
-    center.append(reticle)
+    # CG_DrawATSTHud's left dial and centre health bank share one row.
+    # At high scale fit that pair together without pushing the dial out.
+    width = S(doc.number("hud.width", 960))
+    walker_scale = op("min", S("hud.scale"), op("/", width, u(2 * (105 + 120))))
+    scale = sel(op("==", page, "walker"), walker_scale, S("hud.scale"))
     return doc.build(ui.group("vehicle-root", {**ui.FULL, "pointer-events": ui.keyword("none")}, [
-        anchor(doc, "bl", left), anchor(doc, "br", right), anchor(doc, "bc", center), _equipment(doc)]))
+        *overlays, anchor(doc, "bl", left, scale=scale), anchor(doc, "bc", center, scale=scale),
+        anchor(doc, "cc", [reticle], scale=1), _equipment(doc)]))

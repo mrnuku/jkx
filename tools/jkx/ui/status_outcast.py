@@ -224,23 +224,22 @@ def document():
     for channel in "RGB":
         doc.number("tint" + channel, 1)
     frame = _frame(doc)
-    # The Outcast datapad is a stretched 640x480 sheet. The gameplay
-    # dials instead scale independently about the two bottom corners.
-    sx = op("/", S("hud.width"), 960)
-    sheet = ui.group("sheet", {**rect(0, 0, 640, 480), "transform": ui.transform(),
-                               "background-color": ui.colour([0, 0, 0, 1])}, _strips(doc, True))
-    doc.bind("sheet.scale", "sheet", "transform", [op("*", 480, op("-", sx, 1)), 0, sx, 1, 0])
+    # CG_DrawDataPadHUD paints both corner dials and the selector strip
+    # through the datapad's own openings, independently of gameplay HUD scale.
+    sheet = ui.group("sheet", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])},
+                     [anchor(doc, "cc", _strips(doc, True), scale=1, ident="pad-strips")])
     children = [_visible(doc, sheet, S("datapad"))]
     for right in (False, True):
         group = _dial(doc, right, _equipment(doc) if right else _vitals(doc))
         key = group["id"] + "Anchor"
         scale = S("hud.scale")
-        hscale = sel(S("datapad"), sx, scale)
-        vscale = sel(S("datapad"), 1, scale)
+        zoom = sel(S("datapad"), 1, scale)
+        dx = sel(S("datapad"), op("*", -.5 if right else .5, op("-", S("hud.width"), 960)),
+                 op("*", 480 if right else -480, op("-", 1, scale)))
         edge = {"right": 0} if right else {"left": 0}
         bounds = {**ui.absolute(**edge, bottom=0, width=960, height=720), "transform": ui.transform()}
         doc.bind(key + ".scale", key, "transform", [
-            op("*", 480 if right else -480, op("-", 1, hscale)), op("*", 360, op("-", 1, vscale)), hscale, vscale, 0])
+            dx, op("*", 360, op("-", 1, zoom)), zoom, zoom, 0])
         layers = [group]
         if right:
             layers.extend(arena_score(doc, academy=False))

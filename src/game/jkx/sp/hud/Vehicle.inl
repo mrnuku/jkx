@@ -3,6 +3,9 @@
 #include "../../hud/Vehicle.h"
 
 void jkxClassicHud::DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount ) {
+	if ( HideStatus( player ) ) {
+		return;
+	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	const bool academy = player.GetGameTitle( ) == jkx::GAME_JK3;
@@ -55,6 +58,11 @@ static void VehicleResourcesJK3SP( idUserInterface &status, const jkxMount &moun
 }
 
 void jkxClassicHud::DrawVehicleHud( const idPlayer &player, const jkxMount &mount ) {
+	// Both campaigns put vehicle instruments inside CG_DrawStats, skipped
+	// while zoomed. Pickups and selectors use a separate pass.
+	if ( HideStatus( player ) ) {
+		return;
+	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	const idDict &args	 = mount.spawnArgs;

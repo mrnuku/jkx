@@ -50,8 +50,19 @@ static void DrawMoves( idPlayer &player, idUserInterface &gui, idUserInterface &
 	const char				*hint	  = tab ? hints[ control ] : type ? "CHOOSE_MOVE_DESC" : list ? "MOVE_DESC2" : NULL;
 	const idDict			*strings  = gameLocal.FindEntityDefDict( "classic_moves_text", false );
 	gui.SetStateString( "moves_hint", hint && strings ? common->GetLocalizedString( strings->GetString( hint ) ) : "" );
+	const idVec4 box  = pad.Panel( "pad_moves_character_box", idVec4( 285, 38, 330, 360 ) );
+	const float	 edge = pad.Border( "pad_moves_character_box_border", 2 );
 	if ( jkx::MoveCategoryAvailable( player, category ) ) {
-		const idVec4 character = pad.Panel( "pad_moves_character", idVec4( 295, -30, 300, 340 ) );
+		idVec4 character = pad.Panel( "pad_moves_character", idVec4( 295, -30, 300, 340 ) );
+		// The retail model rect extends above the screen. Fit the full
+		// demonstration between the frame and the move description so
+		// an overhead swing cannot paint over the datapad title.
+		const float top = box.y + edge;
+		if ( character.y < top && character.y + character.w > top ) {
+			const float height = character.y + character.w - top;
+			const float width  = character.z * height / character.w;
+			character.Set( character.x + ( character.z - width ) * .5f, top, width, height );
+		}
 		jkxSaberPreview::Draw( player, character + idVec4( 1, 1, -2, -2 ), category,
 							   player.spawnArgs.GetString( "sab_primary", "single_1" ),
 							   player.spawnArgs.GetString( "sab_secondary" ), jkx::MoveAnimation( category, -1 ),
@@ -63,8 +74,8 @@ static void DrawMoves( idPlayer &player, idUserInterface &gui, idUserInterface &
 	PublishPadRect( art, "typeBox", pad.Panel( "pad_moves_move_titles_outline", idVec4( 24, 68, 255, 30 ) ) );
 	art.SetStateFloat( "typeBoxEdge", pad.Border( "pad_moves_move_titles_outline_border", 1 ) );
 	PublishPadRect( art, "listTitle", pad.Panel( "pad_moves_moveslist_title_box", idVec4( 26, 110, 253, 23 ) ) );
-	PublishPadRect( art, "characterBox", pad.Panel( "pad_moves_character_box", idVec4( 285, 38, 330, 360 ) ) );
-	art.SetStateFloat( "characterBoxEdge", pad.Border( "pad_moves_character_box_border", 2 ) );
+	PublishPadRect( art, "characterBox", box );
+	art.SetStateFloat( "characterBoxEdge", edge );
 	PublishPadRect( art, "listBox", pad.Rect( jkx::PAD_LIST ) );
 	art.SetStateFloat( "listBoxEdge", pad.Border( "pad_moves_border", 1 ) );
 	art.SetStateBool( "listFocus", list );

@@ -1083,9 +1083,14 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 	}
 	const bool classic	= jkxClassicHud::ClassicHudActive( );
 	const bool campaign = classic && !gameLocal.isMultiplayer;
+	// Datapad and result pages own their full presentation pass. DrawHUD
+	// still supplies their artwork before the objective document and cursor.
+	const bool campaignPanel =
+		campaign && !campaignCamera &&
+		( player->objectiveSystemOpen || player->health <= 0 || player->spawnArgs.GetBool( "missionStatusShow" ) );
 	// CG_Draw2D draws the zoom mask before selectors. Scrolling text and
 	// captions survive a camera cut, while only misc_camera keeps center text.
-	if ( classic && !hide2D && !intermission ) {
+	if ( classic && !hide2D && !intermission && !campaignPanel ) {
 		if ( !campaign && ( firstPersonEffects || thirdPersonHud ) && hud && g_showHud.GetBool( ) && !campaignCamera &&
 			 !gameLocal.GetCamera( ) && !player->GetPrivateCameraView( ) ) {
 			jkxClassicMatchHud::DrawBeforeZoomMP( *player );
@@ -1110,7 +1115,7 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 			renderSystem->SetUseUIViewportFor2D( true );
 		}
 		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3SP && !intermission && !hide2D && !campaignCamera &&
-			 g_showHud.GetBool( ) ) {
+			 !campaignPanel && g_showHud.GetBool( ) ) {
 			// CG_Draw2D marks Sight at every rank. Debug health bars alone
 			// never enable the lens, even when they reveal the same actors.
 			if ( jkxClassicHud::ClassicHudActive( ) && jkx::ActiveRank( *player, jkx::campaignPower_t::Sight ) > 0 ) {
@@ -1163,12 +1168,12 @@ void idPlayerView::SingleView( idUserInterface *hud, const renderView_t *view, i
 
 	const idPlayer *viewer = gameLocal.GetLocalPlayer( );
 	const bool		scores = classic && gameLocal.isMultiplayer && viewer && viewer->scoreBoardOpen;
-	if ( !hide2D && hud != NULL &&
+	if ( !hide2D && !campaignPanel && hud != NULL &&
 		 !( classic && ( gameLocal.isMultiplayer || intermission || campaignCamera || scores ) ) ) {
 		player->DrawReticle( *view );
 	}
 
-	if ( !hide2D && !( classic && intermission ) ) {
+	if ( !hide2D && !campaignPanel && !( classic && intermission ) ) {
 		if ( !classic ) {
 			DrawGoggles( );
 		} else if ( campaign ) {

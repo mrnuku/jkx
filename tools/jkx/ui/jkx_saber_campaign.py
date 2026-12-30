@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import build_retained_screens as ui
-from remastered_hud_base import HudDocument, AND, NOT, S, op
+from remastered_hud_base import HudDocument, AND, NOT, S, anchor, op
 
 
 def saber_campaign_document() -> dict:
@@ -99,4 +99,5 @@ def saber_campaign_document() -> dict:
         roles.extend((field, field + "Value"))
     roles.extend(f"styleLine{i}" for i in range(8))
     layers.extend(_campaign_labels(doc, roles))
-    return doc.build(ui.group("saber-root", ui.FULL, layers))
+    canvas = anchor(doc, "cc", layers, scale=1, ident="saber-canvas")
+    return doc.build(ui.group("saber-root", {**ui.FULL, "background-color": ui.colour([0, 0, 0, 1])}, [canvas]))

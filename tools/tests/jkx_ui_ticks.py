@@ -26,6 +26,7 @@ import status_standings
 import status_team
 import status_target
 import status_view
+import status_vehicle
 from status_selector import document as selector_document
 from ticks import loading_bar, loading_stage, tick_width
 
@@ -44,6 +45,26 @@ def evaluate(expr, value):
 
 
 class MatchPanels(unittest.TestCase):
+    def test_scaled_instruments(self):
+        vehicles = status_vehicle.document()
+        fields = {b["id"]: b["value"] for b in vehicles["bindings"]}
+        selectors = {b["id"]: b["value"] for b in selector_document()["bindings"]}
+        anchors = {node["id"]: node for node in vehicles["root"]["children"]}
+        self.assertIn("reticle", [n["id"] for n in anchors["anchor-cc"]["children"]])
+        self.assertIn("atst_dam", [n["id"] for n in anchors["anchor-bl"]["children"]])
+        for width in (960, 1280, 1680):
+            for scale in (.5, 1, 1.4, 2):
+                state = {"hud.width": width, "hud.scale": scale, "page": "walker"}
+                self.assertEqual([evaluate(x, state) for x in fields["anchor-cc.scale"]], [0, 0, 1, 1, 0])
+                dial = evaluate(fields["anchor-bl.scale"][2], state)
+                self.assertEqual(dial, evaluate(fields["anchor-bc.scale"][2], state))
+                self.assertLessEqual(2 * 1.5 * (105 + 120) * dial, width + .001)
+                for academy in (False, True):
+                    state["jk.academy"] = academy
+                    strip = evaluate(selectors["anchor-bc.scale"][2], state)
+                    self.assertLessEqual(strip, scale)
+                    self.assertLessEqual(1.5 * (428 * strip + 2 * (112 if academy else 90) * scale), width + .001)
+
     def test_force_cost_rings(self):
         from jkx_player_setup import force_allocation_document
 

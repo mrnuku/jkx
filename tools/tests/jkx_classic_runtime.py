@@ -35,15 +35,21 @@ def preserve_profile(extra_saves=()):
                 path.write_bytes(data)
 
 
+def hud_box(image, box):
+    # Match the 720-high retained canvas. A hidden SDL window can change
+    # drawable size after Vulkan has created its initial swapchain.
+    scale = image.height / 720
+    left = (image.width - 1280 * scale) / 2
+    return tuple(round(value * scale + (left if i % 2 == 0 else 0)) for i, value in enumerate(box))
+
+
 def check_inventory(empty: Path, equipped: Path):
     from PIL import Image
 
     def icon_pixels(path):
         # Count cyan pixels in the icon strip above the localized item label.
         with Image.open(path) as image:
-            if image.size != (1280, 720):
-                raise RuntimeError(f"Unexpected gauge capture size {image.size}")
-            strip = image.crop((401, 615, 870, 690)).convert("RGB")
+            strip = image.crop(hud_box(image, (401, 615, 870, 690))).convert("RGB")
             colors = strip.getcolors(strip.width * strip.height)
             return sum(count for count, (r, g, b) in colors
                        if g > 110 and b > 90 and min(g, b) > r + 35)
@@ -58,14 +64,11 @@ def check_notice(notice: Path, expired: Path):
 
     def counts(path):
         with Image.open(path) as image:
-            if image.size != (1280, 720):
-                raise RuntimeError(f"Unexpected notice capture size {image.size}")
-            # Classic draws the centered lines at y=320 and 345 on a 480-high
-            # canvas. The retained subtitle backing can dim just the second
-            # line. Count bright glyphs separately, away from speaker labels.
+            # The speaker and speech must both stay above the two orange
+            # notice rows. Count white glyphs away from the notice itself.
             red = image.convert("RGB").getchannel("R")
-            return [sum(red.crop(box).histogram()[180:]) for box in
-                    ((420, 480, 860, 517), (420, 518, 860, 556), (132, 510, 396, 650))]
+            return [sum(red.crop(hud_box(image, box)).histogram()[180:]) for box in
+                    ((420, 480, 860, 517), (420, 518, 860, 556), (132, 405, 396, 468))]
 
     title, objective, speech = counts(notice)
     if speech < 200:
@@ -161,6 +164,8 @@ def main():
             if stem == "yavin1b":
                 # Yavin starts empty. Exercise both the warning and a populated carousel.
                 actions.append(("equipped", ["give inventory", "wait 6", "invnext"]))
+            actions.extend([("maximum", ["ui_hudScale 2", "invnext"]),
+                            ("stock", ["cg_hudStyle stock"]), ("resumed", ["cg_hudStyle classic"])])
             for name, action in actions:
                 commands.extend([*action, "waitMsec 420", f'screenshot "screenshots/{prefix}-{stem}-{name}.png"',
                                  "wait 4", "ui_hudScale 1"])
