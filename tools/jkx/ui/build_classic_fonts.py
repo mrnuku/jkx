@@ -41,8 +41,16 @@ def build(language, region, digest):
     path = source(region, f"NotoSans{region}%5Bwght%5D.ttf", digest)
     font = TTFont(path, recalcTimestamp=False)
     needed = set(range(32, 127))
+    # The language picker lists every language in its own script. Its foreign
+    # names may use other bundled faces. Local prose must fit this face alone.
+    names = {f'"#str_{key}"' for key in range(989910, 989925)}
     for table in (CONTENT / "strings").glob(f"{language}_*.lang"):
-        needed.update(ord(c) for c in table.read_text(encoding="utf8") if c.isprintable())
+        for line in table.read_text(encoding="utf8").splitlines():
+            chars = {ord(c) for c in line if c.isprintable()}
+            fields = line.split(maxsplit=1)
+            if fields and fields[0] in names:
+                chars.intersection_update(font.getBestCmap())
+            needed.update(chars)
     if missing := needed.difference(font.getBestCmap()):
         raise ValueError((language, sorted(missing)))
     options = subset.Options()
@@ -65,3 +73,15 @@ def build(language, region, digest):
 if __name__ == "__main__":
     for language, args in FACES.items():
         build(language, *args)
+    # Check the language picker and all Classic supplements against the
+    # combined glyph coverage used by the retained renderer.
+    faces = [CONTENT / "fonts" / language / "lowpixel.ttf" for language in FACES]
+    faces.append(ROOT / "content/baseoq4/pak0/fonts/lowpixel.ttf")
+    available = set()
+    for path in faces:
+        with TTFont(path) as face:
+            available.update(face.getBestCmap())
+    for table in (CONTENT / "strings").glob("*_jkx*.lang"):
+        missing = {ord(c) for c in table.read_text(encoding="utf8") if c.isprintable()} - available
+        if missing:
+            raise ValueError((table, sorted(missing)))

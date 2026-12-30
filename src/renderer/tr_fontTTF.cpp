@@ -1632,6 +1632,25 @@ bool idRenderSystemLocal::GetRetainedFontMetrics(const char* face, int pixels, r
 	return face && retainedFontCache.Metrics(face,pixels,out);
 }
 bool idRenderSystemLocal::GetRetainedFontGlyph(const char* face, int pixels, unsigned int scalar, renderFontGlyph_t& out) {
+	// A display face can cover Latin text but lack the current language's
+	// glyphs. Select the face before Resolve substitutes '?' so atlas entries
+	// and page restores use the actual font that supplied each glyph.
+	if ( face && scalar >= 128 && scalar <= 0x10ffff ) {
+		idTrueTypeFont *primary = ttfFonts.FindFace( face );
+		if ( primary && !primary->GlyphForCodepoint( scalar ) ) {
+			idStr localized = face;
+			localized.StripFilename();
+			localized.AppendPath( "lowpixel" );
+			const char *fallbacks[] = { localized.c_str(), "fonts/lowpixel", "fonts/korean/lowpixel",
+										"fonts/japanese/lowpixel", "fonts/chinese/lowpixel" };
+			for ( const char *path : fallbacks ) {
+				idTrueTypeFont *alternate = ttfFonts.FindFace( path );
+				if ( alternate && alternate != primary && alternate->GlyphForCodepoint( scalar ) ) {
+					return retainedFontCache.Glyph( path, pixels, scalar, out );
+				}
+			}
+		}
+	}
 	return face && retainedFontCache.Glyph(face,pixels,scalar,out);
 }
 void idRenderSystemLocal::ResetRetainedFontCache() {

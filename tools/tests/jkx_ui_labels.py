@@ -69,15 +69,43 @@ class Labels(unittest.TestCase):
         with self.assertRaises(ValueError):
             classic_label("raw", "PLAY", (0, 0, 130, 24), 22, (1, 1, 1, 1))
 
-    def test_hungarian_academy_menus(self):
+    def test_academy_menus(self):
         root = TOOLS.parent / "content/jkx"
         required = set()
         for menu in (root / "guis/menu").rglob("*.rui"):
             required.update(re.findall(r"#str_912[0-9]+", menu.read_text(encoding="utf-8")))
-        source = (root / "strings/hungarian_jkx_classic.lang").read_text(encoding="utf-8")
-        entries = re.findall(r'^\s*"(#str_912[0-9]+)"\s+"[^"]+"', source, re.M)
         self.assertIn(KEYS["jk3sp"], required)
-        self.assertEqual(sorted(key for key in required if entries.count(key) != 1), [])
+        # Many menu pages resolve a bank plus an index in the session or game.
+        # Compare those keys and their argument lists without requiring retail files.
+        languages = {p.name.removesuffix("_jkx.lang") for p in (root / "strings").glob("*_jkx.lang")}
+        banks = {}
+        for language in sorted(languages - {"english", "french", "german", "spanish"}):
+            source = (root / f"strings/{language}_jkx_classic.lang").read_text(encoding="utf-8")
+            entries = re.findall(r'^\s*"(#str_(?:912|9114)\d+)"\s+"([^"\n]+)"\s*$', source, re.M)
+            table = dict(entries)
+            with self.subTest(language=language):
+                self.assertEqual(len(entries), len(table))
+                self.assertFalse(required - table.keys())
+                self.assertFalse([k for k, v in entries if not v.strip() or "\ufffd" in v])
+                banks[language] = {k: re.findall(r"%[dis]|\\+[nt]", v) for k, v in entries
+                                   if int(k[5:]) >= 91205000 or k.startswith("#str_9114")}
+        # A clean checkout has no converted retail files. Still require the
+        # complete shared inventory, including numbered argument slots.
+        inventory = set().union(*banks.values())
+        formats = {"#str_91210989": ["%d", "%s", "%s"], "#str_91211502": ["%s"],
+                   "#str_91211503": ["%i"], "#str_91211504": ["%i"], "#str_91211506": ["%s"]}
+        for language, bank in banks.items():
+            with self.subTest(language=language):
+                self.assertFalse(inventory - bank.keys())
+                for key, arguments in formats.items():
+                    self.assertEqual(bank[key], arguments)
+        converted = TOOLS.parent / ".install/jkx/strings"
+        for table in converted.glob("english_jk3*.lang"):
+            for key, value in re.findall(r'"(#str_\d+)"\s+"([^"\n]*)"', table.read_text(encoding="utf-8-sig")):
+                if key in inventory:
+                    expected = re.findall(r"%[dis]|\\+[nt]", value)
+                    for language, bank in banks.items():
+                        self.assertEqual(bank[key], expected, f"{language} {key}")
 
     def test_supplemental_home_languages(self):
         root = TOOLS.parent / "content/jkx"
