@@ -1,7 +1,16 @@
 // Copyright (C) 2026 JKX
 #include "../../../src/game/jkx/ai/NPCLoadout.h"
+#include "../../../src/game/jkx/sp/ai/EncounterChoices.h"
 
 namespace {
+static_assert( jkx::EncounterArmor( 0, 0, 0 ) == 0 && jkx::EncounterArmor( 1, 34, 0 ) == 15 &&
+			   jkx::EncounterArmor( 1, 35, 0 ) == 0 && jkx::EncounterArmor( 2, 30, 0 ) == 25 &&
+			   jkx::EncounterArmor( 2, 29, 10 ) == 50 && jkx::EncounterArmor( 2, 0, 80 ) == 80 );
+static_assert( jkx::EncounterWeapon( 0, 0 ) == 0 && jkx::EncounterWeapon( 1, 8 ) == 2 &&
+			   jkx::EncounterWeapon( 2, 19 ) == 1 && jkx::EncounterWeapon( 2, 40 ) == 0 );
+static_assert( jkx::EncounterDraw( 123, "jk2/pit", 12, 1, 0 ) == jkx::EncounterDraw( 123, "JK2\\Pit", 12, 1, 0 ) &&
+			   jkx::EncounterDraw( 123, "jk2/pit", 12, 1, 1 ) != jkx::EncounterDraw( 123, "jk2/pit", 12, 1, 0 ) &&
+			   jkx::EncounterDraw( 123, "jk2/pit", 12, 2, 0 ) != jkx::EncounterDraw( 123, "jk2/pit", 12, 1, 0 ) );
 constexpr bool InitialNPCWeapons( ) {
 	using V = jkx::gameVariant_t;
 	using W = jkx::weapon_t;

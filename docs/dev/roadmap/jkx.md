@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E4 implemented under JKX-R05. E5–E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E5 implemented under JKX-R05. E6–E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -130,6 +130,37 @@ A second activation awarded none. The player blocked one position and a
 ledge failed support. These were controlled placements in a mixed-title
 scene. E8 still needs real campaign waves, cleanup and objective progression,
 capacity exhaustion and higher densities. E6 owns reload checks.
+
+### E5 reinforcement variety and equipment
+
+The runtime builds each pool from the title's available converted NPC
+declarations. Require a compatible role, faction, collision envelope and
+weapon. Preserve cold-weather models and keep swamp and saboteur variants
+within their families. Only ordinary infantry can draw an officer or
+commander. Existing squad AI retains its rank and leadership decisions.
+
+Both modifiers default to zero. Initial tuning for playtesting follows.
+
+| Setting | 1 | 2 |
+|---|---|---|
+| `jkx_enemyVariety` | Weight 16 for the original profile | Weight 4 for the original profile |
+| `jkx_enemyEquipment` | 8% per rifle, 35% chance of 15 armor | 20% per rifle, 30% chance of 50 armor and 45% chance of 25 |
+
+Each available peer has weight 4 and each specialist weight 1. Within
+256 units of a living generated specialist, skip further promotions and
+rifle upgrades. Added rifles use primary repeater or flechette fire.
+No rocket launchers or explosives enter the upgrade pool. Shield grants
+stop at 50 and never reduce existing armor. Type, weapon and armor rolls
+use independent channels. E6 must carry settings and the automatic seed
+beyond the current map and verify save and restart behavior.
+
+Release combat policy fixtures passed. In `tools/tests/jkx_encounter_gear.py`
+on Vulkan Pit, both the Outcast stormtrooper and Academy snowtrooper lost
+10 of 50 shield points to an E-11 hit. Each fired its assigned primary
+attack and dropped the corresponding repeater or flechette pickup. The
+3× Outcast wave produced one officer and one ordinary trooper in addition
+to its original. Campaign-wide balance and observed frequencies remain
+for E8.
 
 ### Encounter qualification
 

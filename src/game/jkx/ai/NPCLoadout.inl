@@ -33,7 +33,12 @@ static void InitNPCLoadout( jkxNPC &actor, gameVariant_t variant ) {
 	const char	  *authored = args.GetString( "npc_weapon" );
 	const weapon_t selected = NPCWeaponForName( variant, authored );
 	const bool	   unarmed	= args.GetBool( "weapon_none" );
-	const bool	   profile	= !unarmed && NPCProfileWeapon( variant, selected );
+	// Authored Outcast actors always use the team loadout. Only generated
+	// infantry may replace it with a single selected campaign rifle.
+	const bool reinforcement =
+		variant == gameVariant_t::JK2SP && args.GetBool( "reinforcement_extra" ) &&
+		( selected == weapon_t::WP_BLASTER || selected == weapon_t::WP_REPEATER || selected == weapon_t::WP_FLECHETTE );
+	const bool profile = !unarmed && ( reinforcement || NPCProfileWeapon( variant, selected ) );
 	// A mounted weapon has its own equipment owner. Do not silently equip
 	// the team blaster for a weapon outside the portable weapon table.
 	const bool	 fallback = !unarmed && *kind && *team &&
@@ -45,7 +50,7 @@ static void InitNPCLoadout( jkxNPC &actor, gameVariant_t variant ) {
 	if ( profile ) {
 		loadout			 = npcLoadout_t( selected );
 		const char *list = args.GetString( "npc_weapons_list" );
-		if ( *list ) {
+		if ( !reinforcement && *list ) {
 			idLexer lexer( list, idStr::Length( list ), "npc_weapons_list", LEXFL_NOERRORS | LEXFL_NOWARNINGS );
 			idToken token;
 			while ( lexer.ReadToken( &token ) ) {

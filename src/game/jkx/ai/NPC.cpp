@@ -877,6 +877,10 @@ void jkxNPC::Spawn( ) {
 			fl.noknockback = true;
 		}
 		jkx::PrecacheNPCWeapons( spawnArgs, variant );
+		if ( spawnArgs.GetBool( "reinforcement_extra" ) && !spawnArgs.GetBool( "weapon_none" ) ) {
+			// Replace the inherited rifle before the first visible frame.
+			EnsureWeaponAttachment( jkxWeaponFire::AttackName( jkxWeaponFire::Equipped( *this ) ) );
+		}
 		if ( variant == jkx::gameVariant_t::JK3SP &&
 			 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_BLASTER_PISTOL ) {
 			MountPistolsJK3( );

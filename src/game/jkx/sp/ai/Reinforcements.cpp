@@ -3,17 +3,22 @@
 #include "../../../Target.h"
 #include "../../../Trigger.h"
 #include "../../../ai/AI_Manager.h"
+#include "../../../WorldSpawn.h"
+#include "../../weapon/WeaponFire.h"
+#include "../../ai/NPCLoadout.h"
 #include "../../GameTitle.h"
 #include "../../ai/NPC.h"
 #include "../Spawn.h"
 #include "Reinforcements.h"
 #include "EncounterRole.h"
+#include "EncounterChoices.h"
 
 namespace jkx {
 static idCVar density( "jkx_enemyDensity", "1", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_NOCHEAT,
 					   "SP enemy density requested for eligible encounters", 1, 4 );
 
 #include "ReinforcementSite.inl"
+#include "EncounterRoster.inl"
 
 static bool ReinforcementCapacity( ) {
 	// Leave room for every pending finite wave plus transient combat entities.
@@ -83,7 +88,7 @@ void SpawnReinforcements( idEntity &source, idEntity &original ) {
 		// Inherit equipment from the resolved declaration only. ICARUS identities,
 		// progression callbacks, keys and activation targets belong to the original.
 		idDict args;
-		args.Set( "classname", actor.GetEntityDefName( ) );
+		ChooseReinforcement( source, actor, i, feet, args );
 		args.Set( "title", GameTitleName( actor.GetGameTitle( ) ) );
 		args.SetVector( "origin", feet );
 		args.SetFloat( "angle", source.spawnArgs.GetFloat( "angle" ) );
@@ -94,6 +99,12 @@ void SpawnReinforcements( idEntity &source, idEntity &original ) {
 		idEntity *extra = NULL;
 		if ( gameLocal.SpawnEntityDef( args, &extra ) && extra ) {
 			++spawned;
+			if ( LogEnabled( d_ai, 2 ) ) {
+				gameLocal.Printf( "JKX reinforcement source=%s slot=%d actor=%s profile=%s weapon=%s armor=%d\n",
+								  source.GetName( ), i, extra->GetName( ), extra->GetEntityDefName( ),
+								  extra->spawnArgs.GetString( "weapon_attack" ),
+								  extra->spawnArgs.GetInt( "npc_shield" ) );
+			}
 		}
 	}
 	if ( LogEnabled( d_ai, 2 ) ) {
