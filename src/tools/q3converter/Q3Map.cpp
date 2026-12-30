@@ -1,6 +1,7 @@
 // Copyright (C) 2026 JKX
 #include "Q3Map.h"
 #include "Q3Encounter.h"
+#include "Q3Formation.h"
 #include "../../idlib/containers/HashIndex.h"
 #include "../../game/jkx/common/script/BehaviorFields.h"
 #include "Q3ArenaNPC.h"
@@ -3993,8 +3994,29 @@ static bool WriteFaller( mapWriter_t &out, const mapScriptRunner_t &runner ) {
 	return true;
 }
 
+// Store feet, not Raven origins. These keys describe optional sites on an
+// existing entity. They must never add a flood seed or change its origin.
+static void WriteFormation( mapWriter_t &out, const formationSlots_t *slots ) {
+	if ( !slots ) {
+		return;
+	}
+	out.Text( "\"reinforcement_count\" \"" );
+	out.Integer( slots->count );
+	out.Text( "\"\n" );
+	for ( int i = 0; i < slots->count; ++i ) {
+		char key[ 40 ];
+		idStr::snPrintf( key, sizeof( key ), "reinforcement_%d_origin", i + 1 );
+		out.RawVectorKey( key, slots->floor[ i ].feet );
+		out.Text( "\"reinforcement_" );
+		out.Integer( i + 1 );
+		out.Text( "_density\" \"" );
+		out.Integer( i + 2 );
+		out.Text( "\"\n" );
+	}
+}
+
 static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
-							   const mapScriptRunner_t &runner ) {
+							   const mapScriptRunner_t &runner, const formationSlots_t *slots ) {
 	out.Text( runner.actorSpawnCombat
 				  ? "{\n\"classname\" \"combat_actor_spawner\"\n\"name\" \"q3_combat_actor_spawner_"
 				  : "{\n\"classname\" \"cinematic_actor_spawner\"\n\"name\" \"q3_cinematic_actor_spawner_" );
@@ -4098,6 +4120,7 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 	out.VectorKey( "source_origin", runner.origin );
 	out.VectorKey( "origin", runner.origin );
 	out.Text( "\"actor_z_offset\" \"-24\"\n" );
+	WriteFormation( out, slots );
 	if ( !WriteCampaignCarrier( out, runner ) ) {
 		return false;
 	}
@@ -4110,7 +4133,7 @@ static bool WriteActorSpawner( mapWriter_t &out, const mapSettings_t &settings, 
 }
 
 static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
-								const mapScriptRunner_t &runner ) {
+								const mapScriptRunner_t &runner, const formationSlots_t *slots ) {
 	const bool cockpitActor =
 		runner.actorKind == MAP_ACTOR_CINEMATIC_JAN || runner.actorKind == MAP_ACTOR_CINEMATIC_KYLE;
 	const bool	cinematic3Actor = runner.actorKind == MAP_ACTOR_CINEMATIC3_KYLE ||
@@ -4219,6 +4242,7 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 		out.Text( "\"source_spawnflags\" \"224\"\n" );
 	}
 	const float footOffset	= ( cockpitActor || cinematic3Actor ) ? 0.0f : 24.0f;
+	WriteFormation( out, slots );
 	const float origin[ 3 ] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] - footOffset };
 	out.VectorKey( "origin", origin );
 	out.Text( "}\n" );
@@ -6045,7 +6069,7 @@ static bool WriteRelayOrScriptRunner( mapWriter_t &out, const mapSettings_t &set
 }
 
 static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report,
-							mapReport_t &asteroidDeclarations, int runnerIndex ) {
+							mapReport_t &asteroidDeclarations, int runnerIndex, const formationSlots_t *slots ) {
 	const mapScriptRunner_t &runner = settings.scriptRunners[ runnerIndex ];
 	if ( runner.worldTarget ) {
 		return true;
@@ -6069,10 +6093,10 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 		++report.encounters[ EncounterDecision( settings, runner ) ];
 	}
 	if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
-		return WriteActorSpawner( out, settings, report, runner );
+		return WriteActorSpawner( out, settings, report, runner, slots );
 	}
 	if ( runner.actorKind != MAP_ACTOR_NONE ) {
-		return WriteCampaignActor( out, settings, report, runner );
+		return WriteCampaignActor( out, settings, report, runner, slots );
 	}
 	if ( runner.cockpitSound[ 0 ] != '\0' ) {
 		return WriteCockpitSound( out, runner );
@@ -7187,8 +7211,13 @@ bool WriteMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSett
 	if ( !WriteSiegeRadarMarkers( out, settings, report ) ) {
 		return false;
 	}
+	encounterPlan_t plan;
+	if ( !plan.Build( bsp, settings, report ) ) {
+		return false;
+	}
 	for ( int i = 0; i < settings.scriptRunnerCount; ++i ) {
-		if ( !Poll( settings, report ) || !WriteMapRunner( bsp, out, settings, report, asteroidDeclarations, i ) ) {
+		if ( !Poll( settings, report ) ||
+			 !WriteMapRunner( bsp, out, settings, report, asteroidDeclarations, i, plan.Slots( i ) ) ) {
 			report.failedRunner = settings.scriptRunners[ i ].sourceEntity;
 			return false;
 		}

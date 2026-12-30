@@ -510,6 +510,9 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 								counts[ ENCOUNTER_ELIGIBLE ], counts[ ENCOUNTER_CINEMATIC ], counts[ ENCOUNTER_CARRIER ],
 								counts[ ENCOUNTER_PROTECTED ], counts[ ENCOUNTER_REPEAT ], counts[ ENCOUNTER_OBJECTIVE ],
 								counts[ ENCOUNTER_SCRIPT ], counts[ ENCOUNTER_UNSUPPORTED ] );
+				common->Printf( "jkxQ3Convert: encounter floors rejected %d, additional slots per tier %d %d %d\n",
+								mapReport.unsupportedFloors, mapReport.formationSlots[ 0 ],
+								mapReport.formationSlots[ 1 ], mapReport.formationSlots[ 2 ] );
 			}
 			if ( success && ( mapReport.vehicleCount || mapReport.deferredVehicles ) ) {
 				common->Printf( "jkxQ3Convert: mobile actors %d deferred %d\n", mapReport.vehicleCount,

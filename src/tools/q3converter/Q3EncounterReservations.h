@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Q3Map.h"
+#include "Q3ArenaNPC.h"
 
 namespace q3converter {
 
@@ -41,7 +42,7 @@ public:
 			if ( !type ) {
 				continue;
 			}
-			const bool actor = Prefix( source, *type, "NPC_" );
+			const bool actor = Prefix( source, *type, "NPC_" ) || source.Equal( *type, "misc_atst_drivable" );
 			const bool goal	 = Prefix( source, *type, "waypoint_navgoal" ) || source.Equal( *type, "path_corner" );
 			const bool exit	 = source.Equal( *type, "target_level_change" );
 			if ( !actor && !goal && !exit && !source.Equal( *type, "misc_teleporter_dest" ) &&
@@ -56,8 +57,11 @@ public:
 			if ( exit ) {
 				exits.Append( i );
 			}
-			if ( field || actor ) {
-				ReserveOrigin( origin, actor ? 16 : goal ? 24 : 48 );
+			if ( actor ) {
+				const footprint_t hull = ActorFootprint( source, i, type );
+				ReserveOrigin( origin, hull.radius, hull.height );
+			} else if ( field ) {
+				ReserveOrigin( origin, goal ? 24 : 48 );
 				if ( goal ) {
 					goals.Append( i );
 				}
@@ -78,12 +82,15 @@ public:
 			}
 			const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
 			if ( runner.actorSpawnDef[ 0 ] || runner.actorKind != MAP_ACTOR_NONE || runner.mouseSpawner ) {
-				ReserveOrigin( runner.origin, 16 );
+				const footprint_t hull =
+					ActorFootprint( source, runner.sourceEntity, source.LastField( runner.sourceEntity, "classname" ),
+									runner.actorSpawnDef );
+				ReserveOrigin( runner.origin, hull.radius, hull.height );
 				float start[] = { runner.origin[ 0 ], runner.origin[ 1 ], runner.origin[ 2 ] };
 				// Patrol arguments can contain delays or script names. Only
 				// connect actual named navigation goals in argument order.
 				for ( const char *key : { "parm1", "parm2", "parm3", "parm4", "parm5" } ) {
-					if ( !Link( source, goals, source.LastField( runner.sourceEntity, key ), start, work ) ) {
+					if ( !Link( source, goals, source.LastField( runner.sourceEntity, key ), start, work, hull ) ) {
 						return false;
 					}
 				}
@@ -190,13 +197,69 @@ private:
 		return field.length >= length && !idStr::Icmpn( source.StringData( field ), prefix, length );
 	}
 
-	void ReserveOrigin( const float origin[ 3 ], float radius ) {
+	struct footprint_t {
+		float radius;
+		float height;
+	};
+
+	static footprint_t ActorFootprint( const entityView_t &source, int index, const entityString_t *type,
+									   const char *definition = "" ) {
+		// mount.def gives the autonomous walker twice the legacy driver's width.
+		if ( type && source.Equal( *type, "misc_atst_drivable" ) ) {
+			return { 40, 272 };
+		}
+		if ( type && source.Equal( *type, "NPC_Droid_ATST" ) ) {
+			return { 80, 272 };
+		}
+		const bool	vehicle = type && source.Equal( *type, "NPC_Vehicle" );
+		const char *role	= vehicle ? VehicleProfile( source, index, false ) : NULL;
+		// Academy's named spawners override NPC_type. In particular bit 1
+		// selects a mutant even on an ordinary NPC_Monster_Rancor.
+		if ( type && Prefix( source, *type, "NPC_Monster_" ) ) {
+			role = AcademySpecialist( source, index, *type, false ).role;
+		}
+		const entityString_t *alias			   = source.LastField( index, "NPC_type" );
+		static constexpr char campaignPrefix[] = "jk3_campaign_npc_";
+		if ( !idStr::Icmpn( definition, campaignPrefix, sizeof( campaignPrefix ) - 1 ) ) {
+			role = definition + ( sizeof( campaignPrefix ) - 1 );
+		}
+		char profile[ 64 ];
+		if ( !role ) {
+			role = alias && source.CopyString( *alias, profile, sizeof( profile ) ) ? profile : "";
+		}
+		// Dimensions are the feet-relative collision boxes emitted from
+		// retail width and height in Q3ArenaNPC.inl and Q3Vehicles.inl.
+		if ( !idStr::Icmp( role, "mutant_rancor" ) ) {
+			return { 120, 350 };
+		}
+		if ( !idStr::Icmp( role, "rancor" ) ) {
+			return { 60, 160 };
+		}
+		if ( !idStr::Icmp( role, "wampa" ) ) {
+			return { 30, 128 };
+		}
+		if ( !idStr::Icmp( role, "atst" ) || !idStr::Icmp( role, "atst_vehicle" ) ) {
+			return { 80, 272 };
+		}
+		if ( !idStr::Icmp( role, "tauntaun" ) || !idStr::Icmp( role, "wildtauntaun" ) ||
+			 !idStr::Icmp( role, "swoop" ) || !idStr::Icmp( role, "swoop_cin" ) || !idStr::Icmp( role, "swoop_mp" ) ||
+			 !idStr::Icmp( role, "swoop_mp2" ) || !idStr::Icmp( role, "swoop_red" ) ) {
+			// Cover the entire 128 x 32 mount at any yaw, including the
+			// speeder's hover clearance rather than just its central hull.
+			return { 66, 68 };
+		}
+		// Dormant aircraft and unrecognized vehicle profiles get the maximum
+		// width and height of the supported SP fighter collision hulls.
+		return vehicle ? footprint_t{ 250, 300 } : footprint_t{ 16, 68 };
+	}
+
+	void ReserveOrigin( const float origin[ 3 ], float radius, float height = 68 ) {
 		const float feet[] = { origin[ 0 ], origin[ 1 ], origin[ 2 ] - 24 };
-		Reserve( feet, radius, 68 );
+		Reserve( feet, radius, height );
 	}
 
 	bool Link( const entityView_t &source, const idList<int> &goals, const entityString_t *target, float start[ 3 ],
-			   uint64_t &work ) {
+			   uint64_t &work, footprint_t hull = { 20, 68 } ) {
 		if ( !target || !target->length ) {
 			return true;
 		}
@@ -213,7 +276,7 @@ private:
 			if ( !source.FieldNumbers( *source.LastField( goals[ i ], "origin" ), end, 3 ) ) {
 				return false;
 			}
-			ReserveOrigin( start, 20 );
+			ReserveOrigin( start, hull.radius < 20 ? 20 : hull.radius, hull.height );
 			for ( int axis = 0; axis < 3; ++axis ) {
 				sites[ sites.Num( ) - 1 ].travel[ axis ] = end[ axis ] - start[ axis ];
 				start[ axis ]							 = end[ axis ];

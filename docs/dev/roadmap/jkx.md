@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E2 complete under JKX-R05. E3–E8 pending.** Offer optional reinforcements on every JK2SP
+**E0–E3 complete under JKX-R05. E4–E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -86,6 +86,28 @@ The Release RBSP fixture passed both SP profiles, mixed waves, separation,
 authored reservations, density order, seam and MP reset checks. E3 connects
 the planner to the map writer. E4 retains responsibility for live actors
 and paths that only become known when scripts execute.
+
+### E3 editable encounter slots
+
+The native writer stores `reinforcement_count` and one-based
+`reinforcement_N_origin` (feet) and `reinforcement_N_density` (minimum tier)
+on the original actor or spawner. All tiers coexist in one export. The planner
+also reserves the footprints of walkers, large creatures and mounts. E4 will
+consume these positions after the authored spawn succeeds.
+
+| SP map | Eligible sources | Rejected floors | Extra positions at 2× | At 3× | At 4× | Export check |
+|---|---:|---:|---:|---:|---:|---|
+| Kejim Post | 46 | 8 | 34 | 66 | 93 | Loose and packed map bytes identical |
+| Yavin1b | 0 | 0 | 0 | 0 | 0 | Both outputs identical, 31 cinematic and five protected sources |
+| Hoth 2 | 29 | 11 | 17 | 31 | 43 | Experimental loose export |
+
+Release client, dedicated server and native RBSP fixtures passed. Repeated
+fixture exports preserved original skill masks and origins. Compared with
+the staged maps, the only additional record in the class, origin, skill and
+flood comparison on Kejim Post and Yavin1b was a static at zero with
+`noFlood 1`. Hoth 2 matched throughout. Clean Kejim packaging also verified
+the fix for unquoted shader paths in the Heavy Repeater effect. These are
+candidate counts before live checks. No playable maps or bakes were replaced.
 
 ### Encounter qualification
 

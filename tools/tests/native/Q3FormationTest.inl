@@ -1,7 +1,38 @@
 // Copyright (C) 2026 JKX
 #include "src/tools/q3converter/Q3Formation.h"
 
+#include "src/tools/q3converter/Q3EncounterReservations.h"
+
+static void TestHeavyReservations( ) {
+	const char					text[] = R"map({ classname worldspawn }
+{ classname misc_atst_drivable origin "0 0 24" }
+{ classname NPC_Droid_ATST origin "500 0 24" }
+{ classname NPC_Monster_Rancor origin "1000 0 24" spawnflags 1 }
+{ classname NPC_Monster_Wampa origin "1500 0 24" }
+{ classname NPC_Vehicle NPC_type tauntaun origin "2000 0 24" }
+)map";
+	const idList<unsigned char> bytes  = EntityFixture( text, sizeof( text ) );
+	bspView_t					bsp;
+	entityView_t				entities;
+	mapSettings_t				settings;
+	settings.entities = &entities;
+	encounterReservations_t sites;
+	uint64_t				work = 10000;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ) && sites.Init( bsp, settings, work ),
+		   "heavy reservation sources" );
+	const float blocked[][ 3 ] = { { 52, 0, 0 }, { 580, 0, 240 }, { 1110, 0, 300 }, { 1542, 0, 0 }, { 2080, 0, 0 } };
+	bool		available;
+	for ( const float *point : blocked ) {
+		Check( sites.Available( point, 16, 68, work, available ) && !available, "reserve heavy actor footprint" );
+	}
+	const float clear[][ 3 ] = { { 80, 0, 0 }, { 1542, 0, 129 } };
+	for ( const float *point : clear ) {
+		Check( sites.Available( point, 16, 68, work, available ) && available, "heavy actor clearance" );
+	}
+}
+
 static void TestFormations( ) {
+	TestHeavyReservations( );
 	fixture_t fixture;
 	const char text[] = R"map({ classname worldspawn }
 { classname NPC_Stormtrooper targetname wave origin "0 0 24" }
@@ -87,6 +118,22 @@ static void TestFormations( ) {
 		}
 		Check( report.formationSlots[ 0 ] == 5 && report.formationSlots[ 1 ] >= report.formationSlots[ 2 ] &&
 				   report.formationSlots[ 2 ] > 0, "density tier reservations" );
+		actors[ 0 ].excludedSkills = 3;
+		testFile_t	first, second;
+		mapReport_t exportReport;
+		const bool	written =
+			WriteMap( bsp, 0, first, settings, exportReport ) && WriteMap( bsp, 0, second, settings, exportReport );
+		Check( written && first.bytes.Num( ) == second.bytes.Num( ) &&
+				   !memcmp( first.bytes.Ptr( ), second.bytes.Ptr( ), first.bytes.Num( ) ),
+			   "deterministic encounter map" );
+		first.bytes.Append( 0 );
+		const char *map = reinterpret_cast<const char *>( first.bytes.Ptr( ) );
+		Check( strstr( map, "\"spawn_excluded_skills\" \"3\"" ) && strstr( map, "\"reinforcement_1_density\" \"2\"" ) &&
+				   strstr( map, "\"reinforcement_2_density\" \"3\"" ) &&
+				   strstr( map, "\"reinforcement_3_density\" \"4\"" ) &&
+				   strstr( map, "\"reinforcement_1_origin\" \"" ) && strstr( map, "\"origin\" \"0 0 24\"" ) &&
+				   !strstr( map, "\"noFlood\"" ),
+			   "slot tags must preserve skill filters and authored flood origins" );
 		settings.multiplayerArena = true;
 		Check( plan.Build( bsp, settings, report ) && !plan.Slots( 0 ), "no SP positions after MP switch" );
 	}
