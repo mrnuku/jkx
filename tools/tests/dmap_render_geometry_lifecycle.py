@@ -135,7 +135,7 @@ def validate_map_resolution_contract() -> None:
     require_order(
         load,
         (
-            "dmapGlobals.dmapFile->Parse(filename)",
+            "dmapGlobals.dmapFile->Parse( filename, DmapCompilerWriteRoot( NULL ) != NULL )",
             "dmapGlobals.dmapFile->Resolve();",
             "dmapGlobals.dmapFile->GetNumEntities()",
             "ProcessMapEntity( dmapGlobals.dmapFile->GetEntity(i) );",

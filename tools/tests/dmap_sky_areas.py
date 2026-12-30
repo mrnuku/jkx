@@ -71,7 +71,8 @@ def main() -> None:
     # the single-area shortcut and the leaf both mark before making triangles,
     # which a skycaulk side never produces
     assert put.count("MarkSkyArea( e, side, area );") == 1, "the single-area shortcut must mark the area"
-    assert put.count("MarkSkyArea( e, side, node->area );") == 1, "the leaf must mark its area"
+    assert put.count("MarkSkyArea( e, side, visible->area );") == 1, "the visible leaf must mark its area"
+    assert put.index("MarkSkyArea( e, side, visible->area );") < put.rindex("TriListForSide( side, w );")
     assert put.index("MarkSkyArea( e, side, area );") < put.index("TriListForSide( side, w );")
     assert "bool					sky;" in header or "bool sky;" in header, "uArea_t must carry the sky flag"
     write = function(output, "static void WriteOutputSurfaces(")

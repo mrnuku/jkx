@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <stdexcept>
@@ -26,11 +27,26 @@ static float DotProduct( const idVec3 &a, const idVec3 &b ) {
 struct idDrawVert {
 	idVec3 xyz{}, normal{};
 	std::array<float, 2> st{};
-	float unused[8]{};
+	unsigned char		 color[ 4 ]{ };
+	float				 unused[ 7 ]{ };
 	void Clear() { *this = {}; }
 };
 static_assert( sizeof( idDrawVert ) == 64, "match the production vertex allocation size" );
+
+enum deform_t {
+	DFRM_NONE,
+	DFRM_FLARE
+};
+
+struct idMaterial {
+	deform_t deform;
+
+	deform_t Deform( ) const {
+		return deform;
+	}
+};
 struct mapTri_t {
+	const idMaterial *material = nullptr;
 	mapTri_t *next = nullptr;
 	idDrawVert v[3];
 };
@@ -113,7 +129,9 @@ static void CompareWithLinearSearch( const std::vector<idDrawVert> &input ) {
 	for ( const auto &tri : tris ) {
 		for ( const auto &vert : tri.v ) {
 			size_t match = 0;
-			while ( match < expectedVerts.size() && !MatchVert( &expectedVerts[match], &vert ) ) { match++; }
+			while ( match < expectedVerts.size( ) && !MatchVert( &expectedVerts[ match ], &vert, true ) ) {
+				match++;
+			}
 			if ( match == expectedVerts.size() ) { expectedVerts.push_back( vert ); }
 			expectedIndexes.push_back( int( match ) );
 		}
@@ -145,6 +163,18 @@ static void ExpectFailure( mapTri_t *tri, const char *message ) {
 int main() {
 	try {
 		CompareWithLinearSearch( {} );
+		auto blue			  = Vertex( 1 );
+		blue.color[ 2 ]		  = 255;
+		auto	   colored	  = Triangles( { Vertex( 1 ), blue, Vertex( 2 ) } );
+		idMaterial material	  = { DFRM_NONE };
+		colored[ 0 ].material = &material;
+		srfTriangles_t *mesh  = ShareMapTriVerts( colored.data( ) );
+		Require( mesh->numVerts == 3, "lost a vertex color seam" );
+		R_FreeStaticTriSurf( mesh );
+		material.deform = DFRM_FLARE;
+		mesh			= ShareMapTriVerts( colored.data( ) );
+		Require( mesh->numVerts == 2, "flare corners should ignore vertex color" );
+		R_FreeStaticTriSurf( mesh );
 		// Epsilon matches across positive/negative bucket boundaries on every
 		// axis, ambiguous matches, UV seams, hard normals and smoothed normals.
 		std::vector<idDrawVert> vertices;
