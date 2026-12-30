@@ -2198,9 +2198,9 @@ static idStr VoiceSampleStem( const idStr &member ) {
 
 static bool MechanicalCues( assetSet_t &assets, const idStr &model, const idDict &counts, const idDict &first,
 							idDict &commands );
-#include "Q3Duelists.inl"
 static bool BindRigAnimations( assetSet_t &assets, const char *model, const idStr &mesh, const char *idle, bool outcast,
-							   idDict &seen, idStr &output );
+							   idDict &seen, idStr &output, bool cinematic = false );
+#include "Q3Duelists.inl"
 #include "Q3Vehicles.inl"
 
 bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role, const char *actor,
@@ -2480,7 +2480,7 @@ static bool MechanicalCues( assetSet_t &assets, const idStr &model, const idDict
 }
 
 static bool BindRigAnimations( assetSet_t &assets, const char *model, const idStr &mesh, const char *idle, bool outcast,
-							   idDict &seen, idStr &output ) {
+							   idDict &seen, idStr &output, bool cinematic ) {
 	const idStr title = outcast ? "jk2" : "jk3";
 	const idStr root  = "models/" + title + "/";
 	idDict		clips;
@@ -2494,7 +2494,7 @@ static bool BindRigAnimations( assetSet_t &assets, const char *model, const idSt
 	}
 	idDict upper;
 	idDict lower;
-	if ( mech || protocol || !idStr::Icmp( model, "atst" ) || !idStr::Icmp( model, "tauntaun" ) ) {
+	if ( cinematic || mech || protocol || !idStr::Icmp( model, "atst" ) || !idStr::Icmp( model, "tauntaun" ) ) {
 		const idStr				 path = va( "models/players/%s/%s.cfg", model, outcast ? "animsounds" : "animevents" );
 		idList<animationSound_t> sounds;
 		if ( !ReadAnimationSounds( assets, path, sounds, outcast ) || !sounds.Num( ) ) {
@@ -3214,6 +3214,11 @@ static bool CinematicModels( assetSet_t &assets, const castLibrary_t &scene, boo
 
 static bool WriteCastModels( assetSet_t &assets, idStr &out, castLibrary_t &scene ) {
 	const idStr				 prefix = scene.settings.GetString( "rolePrefix" );
+	for ( const castRig_t &rig : castRigs ) {
+		if ( scene.roles.GetBool( rig.role ) ) {
+			out += va( "entityDef %s%s\n{\n\"inherit\" \"academy_%s\"\n}\n", prefix.c_str( ), rig.role, rig.role );
+		}
+	}
 	idDict					 seen;
 	idList<cinematicModel_t> models;
 	if ( !CinematicModels( assets, scene, false, models ) ) {

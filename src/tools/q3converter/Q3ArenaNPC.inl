@@ -1028,19 +1028,18 @@ static bool ExportMutantBreath( assetSet_t &assets, uint64_t &output, idList<idS
 static bool ExportMarkAmmo( const char *base, assetSet_t &assets, idStr &out, idList<idStr> &owned, uint64_t &output,
 							uint64_t &work );
 
-static void ExportCampaignBeasts( const char *base ) {
-	assetSet_t assets;
-	if ( !OpenSources( base, assets ) ) {
-		return;
-	}
+static bool ExportCampaignBeasts( const char *base, assetSet_t &assets ) {
 	idList<idStr> owned;
 	idStr		  decl;
 	uint64_t	  work	  = 512u * 1024u * 1024u;
 	uint64_t	  output  = 512u * 1024u * 1024u;
 	const char	 *roles[] = { "wampa",		 "rancor", "mutant_rancor", "sand_creature", "sand_creature_fast",
 							  "minemonster", "glider" };
-	bool		  ok	  = ExportSandEffects( assets, output, owned ) && ExportMutantBreath( assets, output, owned );
-	ok					  = ok && ExportMarkAmmo( base, assets, decl, owned, output, work );
+	bool		  ok	  = ExportSandEffects( assets, output, owned ) && ExportMutantBreath( assets, output, owned ) &&
+							ExportMarkAmmo( base, assets, decl, owned, output, work );
+	if ( !ok ) {
+		common->Warning( "jkxQ3Convert: could not export campaign beast effects or ammunition" );
+	}
 	for ( const char *role : roles ) {
 		if ( !ok ) {
 			break;
@@ -1057,9 +1056,17 @@ static void ExportCampaignBeasts( const char *base ) {
 	if ( ok && PublishSceneMedia( idStr( "def/" ) + outputNamespace.assets + "_campaign_beasts.def", decl.c_str( ),
 								  decl.Length( ), output, owned ) ) {
 		common->Printf( "jkxQ3Convert: exported campaign beasts\n" );
-		return;
+		return true;
 	}
 	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
+	}
+	return false;
+}
+
+static void ExportCampaignBeasts( const char *base ) {
+	assetSet_t assets;
+	if ( OpenSources( base, assets ) ) {
+		ExportCampaignBeasts( base, assets );
 	}
 }

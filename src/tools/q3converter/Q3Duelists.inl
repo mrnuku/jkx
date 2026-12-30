@@ -694,6 +694,46 @@ static idStr AcademyAppearanceMesh( idDict &models, const idStr &key, const char
 	return models.GetString( key );
 }
 
+// A cinematic-only rig has no combat locomotion. Use its own ROOT pose
+// and clip table, including model-local BOTH_CIN_* and frame sounds.
+static bool CastRigProfiles( assetSet_t &assets, const idList<assetReference_t> &sources, bool plan, idStr &out ) {
+	idDict seen;
+	for ( const castRig_t &rig : castRigs ) {
+		idDict profile;
+		if ( !ReadActorProfile( assets, sources, rig.role, profile ) ) {
+			return false;
+		}
+		const idStr model = profile.GetString( "playerModel" );
+		const idStr skin  = profile.GetString( "customSkin", "default" );
+		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ||
+			 idStr::Icmp( profile.GetString( "weapon" ), "wp_none" ) ) {
+			return false;
+		}
+		const idStr root = "models/players/" + model + "/";
+		const idStr mesh = idStr( "cin_rig_" ) + rig.role;
+		if ( plan ) {
+			out += "skeletal-skin " + root + "model.glm " + root + model + ".gla " + root + "model_" + skin + ".skin " +
+				   mesh + "\n";
+			continue;
+		}
+		out += "model " + mesh + "_model {\nmesh models/jk3/" + mesh +
+			   ".md5mesh\noffset ( 0 0 24 )\n"
+			   "channel torso ( *upper_lumbar )\nchannel legs ( *model_root -*upper_lumbar )\n";
+		if ( !BindRigAnimations( assets, model, mesh, "ROOT", false, seen, out, true ) ) {
+			return false;
+		}
+		out += va( "}\nentityDef academy_%s\n{\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n"
+				   "\"model\" \"%s_model\"\n\"npc_type\" \"%s\"\n\"playerModel\" \"%s\"\n\"team\" \"%d\"\n",
+				   rig.role, mesh.c_str( ), rig.role, model.c_str( ),
+				   !idStr::Icmp( profile.GetString( "playerTeam" ), "team_enemy" ) ? 1 : 0 );
+		NPCProfileFields( profile, out );
+		out += "\"cinematic\" \"1\"\n\"passive\" \"1\"\n\"ignore_enemies\" \"1\"\n\"behavior\" \"bs_cinematic\"\n"
+			   "\"neverDormant\" \"1\"\n\"weapon_none\" \"1\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 64\"\n"
+			   "\"ik_numLegs\" \"0\"\n}\n";
+	}
+	return true;
+}
+
 static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	const bool				 plan = task == "duelists-plan";
 	const bool				 base = task == "academy_reborn";
@@ -713,7 +753,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	if ( !base && !ScriptAppearanceRequests( assets, skinRequests, scriptedRigs ) ) {
 		return false;
 	}
-	if ( !base && !DroidProfiles( assets, sources, plan, out, droidSounds ) ) {
+	if ( !base && ( !DroidProfiles( assets, sources, plan, out, droidSounds ) ||
+					!CastRigProfiles( assets, sources, plan, out ) ) ) {
 		return false;
 	}
 	for ( const char *role : academyCombatRoles ) {

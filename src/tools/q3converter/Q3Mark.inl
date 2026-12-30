@@ -276,10 +276,17 @@ static bool ExportMarkAmmo( const char *base, assetSet_t &assets, idStr &out, id
 		const campaignSupply_t *supply = CampaignSupply( name );
 		const idStr				stem	  = idStr( outputNamespace.academy ? "campaign_mark_" : "mark_" ) + name;
 		const idStr				classname = idStr( outputNamespace.academy ? "jk3_mark_" : "mark_" ) + name;
-		if ( !supply || !ExportStaticMd3( base, supply->model, stem, &owned ) ) {
+		if ( !supply ) {
 			return false;
 		}
-		const idStr model = outputNamespace.Assets( "models" ) + stem + ".lwo";
+		// The installer already owns the unscaled pickup models. Mark drops
+		// need their own item declarations, not another copy of each mesh.
+		const staticItem_t item		 = { supply->model };
+		const bool		   installed = ConversionContext( ).recipe && ConversionContext( ).recipe->installedOutput;
+		if ( !( installed ? item.Export( base, owned ) : ExportStaticMd3( base, supply->model, stem, &owned ) ) ) {
+			return false;
+		}
+		const idStr model = installed ? item.Path( ) : outputNamespace.Assets( "models" ) + stem + ".lwo";
 		out += va( "entityDef %s {\n\"inherit\" \"campaign_ammo\"\n\"spawnclass\" \"idMoveableItem\"\n"
 				   "\"model\" \"%s\"\n\"source_classname\" \"%s\"\n\"inv_name\" \"%s\"\n"
 				   "\"%s\" \"%d\"\n\"snd_acquire\" \"%s\"\n}\n",
