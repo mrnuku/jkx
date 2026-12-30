@@ -1267,6 +1267,11 @@ def campaign_bindings(doc, root):
         layers = []
         for leaf, x, y, w, h in _campaign_layers(ja):
             name = prefix + leaf
+            if leaf == "menu1":
+                continue
+            if leaf == "menu3":
+                layers.append(classic_menu.outcast_beam(name, (x, y, w, h), False))
+                continue
             layers.append(picture(name, "", {**rect(x, y, w, h), "pointer-events": keyword("none")}, fit="fill"))
             doc.bind(name + ".image", name, "image", _sel(visible, f"q4-decl/jk{game}/controls/{leaf}", ""))
         layers.append(text(prefix + "heading", f"#str_{base + (4 if ja else 2)}",
@@ -1279,8 +1284,8 @@ def campaign_bindings(doc, root):
                      (1, 102, 128, (0, 1, 2, 4, 6, 7, 8, 9, 11)), (0, 3, 5, range(10)),
                      (4, 202, 228, (1, 2, 3, 4, 5, 7, 8, 9)), (5, 204, 244, (1, 3, 4, 5, 6))])
         if not ja:
-            layers.insert(4, _emblem(doc, prefix + "logo", visible, rect(-123, 48, 400, 400)))
-            for layer, intensity in ((layers[3], .5), (layers[5], .25)):
+            layers.insert(3, _emblem(doc, prefix + "logo", visible, rect(-122, 49, 398, 398)))
+            for layer, intensity in ((layers[2], .5), (layers[4], .25)):
                 layer["properties"]["image-color"] = colour([intensity, intensity, intensity, 1])
         sections.extend([(7, 300, 0, ()), (6, 204 if ja else 206, 246, (3,) if ja else ())])
         if mp:
@@ -1428,10 +1433,9 @@ def campaign_bindings(doc, root):
         frame = prefix + "page"
         layer = group(frame, {**classic_menu.canvas(), "display": keyword("none")}, layers)
         doc.bind(frame + ".show", frame, "display", _sel(visible, "block", "none"))
-        if ja:
-            root["children"].extend(classic_menu.wide_frame(doc, layer, visible, academy_ui.sky, ("onActivate", "jkBindings", "jkReturnDevices")))
-        else:
-            root["children"].append(layer)
+        background = academy_ui.sky if ja else classic_menu.outcast_sky
+        root["children"].extend(classic_menu.wide_frame(doc, layer, visible, background,
+                                                        ("onActivate", "jkBindings", "jkReturnDevices")))
 
 
 def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
@@ -1489,13 +1493,13 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
         field = f"jk.choice{row}"
         doc.state[field] = {"type": "number", "initial": -1}
         children = [text]
-        if ja and len(choices) > 2:
+        if len(choices) > 2:
             verb = {46: "jkChoice46", 51: "jkLanguage", 52: "jkVoice", 55: "jkFootsteps"}[row]
             entries = [(f"#str_{(989910 if row == 51 else base) + value}", index)
                        for index, value in enumerate(choices)]
             control = classic_menu.dropdown(doc, panel, name, verb, entries, _s(field), children, caption, gameplay=True)
             states = classic_menu.focus_states(doc, name, text, idle, active=hot)
-            props = rect(x, y, w, height)
+            props = rect(x if ja else 294, y, w if ja else 340, height)
             if row == 52:
                 props["display"] = keyword("none")
                 doc.bind(name + ".show", name, "display", _sel(_s("jk.hideVoice"), "none", "block"))
@@ -1654,63 +1658,15 @@ def _driver_info(doc, prefix, ja, art, caption, rect, detail):
 
 
 def _video_panel(doc, prefix, ja, art, caption, rect, detail):
-    """The PC setup.menu video group. Retain the slots for legacy renderer options."""
+    """Keep display mode and restart decisions in the native System page."""
     panel = prefix + "video1"
     base = 91210113 if ja else 90070111
-    x, y, w, edge, step = (260, 188, 340, 174, 14) if ja else (305, 171, 300, 165, 20)
-    idle = [.615, .615, .956, 1] if ja else [1, 1, 1, 1]
-    focus = [1, 1, 1, 1] if ja else [.235, .882, .847, 1]
-    nodes = []
-    modes = (3, 4, 6, 7, 8, 9, 10, 12) if ja else tuple(range(3, 11))
-    rows = [(17, 0, 5, "Preset", range(5), 0), (19, 2, 15, "Mode", modes, 7),
-            (20, 3, 20, None, (), 0), (21, 4, 24, "Full", (0, 1), 22),
-            (22, 5, 29, None, (), 0), (23, 6, 32, "Detail", (3, 2, 1, 0), 26),
-            (24, 7, 34, None, (), 0), (25, 8, 38, "Filter", (1, 0), 36),
-            (26, 9, 40, None, (), 0)]
-    rows.append((27, 10, 42, "Sync", (0, 1), 22) if ja else (18, 1, 45, None, (), 0))
-    if ja:
-        nodes = academy_ui.graphics(doc, panel, caption)
-        rows = []
-    for row, slot, offset, prop, choices, first in rows:
-        key = base + offset
-        name = f"{panel}-{row}"
-        top = y + slot * step
-        if not prop:
-            nodes.append(caption(name, key, rect(x, top, edge, 18), [.35, .35, .48, 1], 16, "right"))
-            continue
-        children = [caption(name + "-label", key, rect(0, 0, edge, 18), idle, 16, "right")]
-        field = "jk.v" + prop
-        doc.state[field] = {"type": "number", "initial": -1}
-        selected = _s(field)
-        box = {**rect(edge + 8, 0, w - edge - 8, 19), "display": keyword("none")}
-        for i, value in enumerate(choices):
-            ident = name + "-value" + str(i)
-            option = 31 if row == 23 and i == 3 else first + i
-            children.append(caption(ident, base + option, box, idle, 16, "left"))
-            doc.bind(ident + ".show", ident, "display", _sel(_eq(selected, value), "block", "none"))
-        if row == 19:
-            ident = name + "-size"
-            children.append(caption(ident, 200001, box, idle, 16, "left"))
-            doc.bind(ident + ".value", ident, "text", _s("jk.vSize"))
-            native = _eq(selected, -1)
-            native = _sel(_eq(selected, 5 if ja else 12), True, native)
-            doc.bind(ident + ".show", ident, "display", _sel(native, "block", "none"))
-        for event, step_value in ((name, row), ("onRightClick::" + name, -row)):
-            doc.events[event] = [{"op": "setState", "values": {"jk.videoRow": step_value, "jk.optionTitle": 3 if ja else 2}},
-                                 {"op": "action", "action": "jkVideo"}]
-        states = doc.states(name, {
-            state: [(child["id"], "color", colour(focus if hot else idle)) for child in children]
-            for state, hot in (("default", False), ("hover", True), ("focus", True), ("pressed", True), ("disabled", False))
-        })
-        nodes.append(group(name, rect(x, top, w, step), children, control={
-            "role": "button", "label": "#str_" + str(key), "detail": detail(name, key + 1), "states": states, "event": name}))
+    nodes = classic_menu.graphics(doc, panel, caption, ja)
 
     def command(suffix, action, key, box, tint, hint=None):
         name = panel + suffix
         glow = art(name + "-glow", "menu_blendbox2" if suffix == "-apply" else "menu_buttonback",
                    {**FULL, "opacity": number(0)})
-        if suffix == "-apply" and not ja:
-            glow["properties"]["image-color"] = colour([1, .5, .5, 1])
         text = caption(name + "-label", key, rect(0, (box[3]-16)/2, box[2], 20), tint, 17)
         states = doc.states(name, {
             state: [(glow["id"], "opacity", number(1 if hot else 0)),
@@ -1729,8 +1685,6 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
         apply["children"][1]["properties"]["text-align"] = keyword("right")
     doc.bind(panel + ".apply", apply["id"], "display", _sel(_s("jk.dirty"), "block", "none"))
     nodes.append(apply)
-    if not ja:
-        nodes.append(command("-display", "settingsDisplay", 229900, (455, 383, 150, 21), idle))
     confirm = []
     if not ja:
         red = art(panel + "-warning", "menu_boxred", rect(300, 171, 300, 250))
@@ -1741,11 +1695,7 @@ def _video_panel(doc, prefix, ja, art, caption, rect, detail):
         red["properties"]["display"] = keyword("none")
         doc.bind(panel + ".red", red["id"], "display", _sel(_s("jk.arena"), "block", "none"))
         confirm.append(red)
-    if ja:
-        confirm.append(caption(panel + "-prompt", 989982, rect(264, 262, 332, 24), [1, .77, .23, 1], 17))
-    for i, index in enumerate(() if ja else (71, 70, 49)):
-        confirm.append(caption(panel + "-prompt" + str(i), base + index,
-                               rect(305, (230, 248, 300)[i], 290, 20), [1, 1, 0, 1], 17))
+    confirm.append(caption(panel + "-prompt", 989982, rect(264 if ja else 300, 262, 332 if ja else 300, 24), [1, .77, .23, 1], 17))
     for suffix, action, index, left in (("-no", "jkApplyNo", 52, 305), ("-yes", "jkApplyYes", 50, 467)):
         confirm.append(command(suffix, action, (42501 if index == 50 else 42502) if ja else base + index, (left, 386, 120, 32),
                                [1, .682, 0, 1] if ja else [.65, .65, 1, 1], 91210184 if ja and index == 50 else base + index + 1))
@@ -1780,7 +1730,7 @@ def _more_video(doc, prefix, ja, art, caption, rect, detail):
     options = ([(36, 267, 2, None), (38, 287, 7, (4, 5, 6)), (37, 301, 11, toggle),
                 (39, 343, 17, toggle), (40, 359, 19, None)] if ja else
                [(36, 251, 2, None), (38, 271, 8, (100, 101, 102)), (41, 291, -35, toggle),
-                (37, 311, 6, toggle), (39, 331, 10, toggle), (40, 351, 12, toggle)])
+                (37, 311, 6, toggle), (39, 331, 10, toggle), (40, 351, 12, None)])
     if ja:
         options.insert(3, (43, 329, 15, toggle))
         doc.bind(panel + ".grey-x", panel + "-grey", "left", _sel(_s("jk.arena"), 280*1.5, 290*1.5))
@@ -2031,6 +1981,7 @@ def setup_pages(doc, stock_nodes):
     doc.state["jk.hideVoice"] = {"type": "boolean", "initial": False}
     doc.state["jk.censored"] = {"type": "boolean", "initial": False}
     doc.state["jk.option"] = {"type": "number", "initial": 0}
+    doc.state["jk.paused"] = {"type": "boolean", "initial": False}
     doc.state["jk.optionTitle"] = {"type": "number", "initial": 0}
     doc.events["jk-setup-game"] = [{"op": "setState", "values": {"jk.option": 0}},
                                    {"op": "action", "action": "jkOptions"}]
@@ -2070,7 +2021,6 @@ def setup_pages(doc, stock_nodes):
                                    {"op": "action", "action": "jkOptions"}]
     for flag in ("video", "dirty", "defer", "confirm"):
         doc.state["jk." + flag] = {"type": "boolean", "initial": False}
-    doc.state["jk.vSize"] = {"type": "string", "initial": ""}
     doc.state["jk.videoRow"] = {"type": "number", "initial": 0}
     doc.state["jk.tail"] = {"type": "string", "initial": ""}
     for verb in ("jkVideo", "jkApply", "jkApplyNo", "jkApplyYes", "jkKeep", "jkDiscard"):
@@ -2094,7 +2044,7 @@ def setup_pages(doc, stock_nodes):
         setup = 91210102 if ja else 90070100
 
         def art(node, material, box):
-            if ja and material in ("menu_buttonback", "menu_blendbox", "menu_blendbox2"):
+            if material in ("menu_buttonback", "menu_blendbox", "menu_blendbox2"):
                 return classic_menu.highlight(node, box)
             if material in ("slider", "sliderthumb"):
                 return slider_part(node, {**box, "pointer-events": keyword("none")},
@@ -2108,13 +2058,14 @@ def setup_pages(doc, stock_nodes):
                          "overflow": keyword("hidden"), "pointer-events": keyword("none")})
 
         layers = _campaign_layers(ja)
-        nodes = [art(prefix + name, name, rect(*box)) for name, *box in layers
-                 if not ja or name not in ("main_background", "menu_boxes_left", "menu_boxes_right", "main_centerblue")]
+        nodes = [classic_menu.outcast_beam(prefix + name, box, False) if name == "menu3" else
+                 art(prefix + name, name, rect(*box)) for name, *box in layers
+                 if name not in ("menu1", "main_background", "menu_boxes_left", "menu_boxes_right", "main_centerblue")]
         if ja:
             nodes.append(academy_ui.header(prefix + "rail"))
         if not ja:
-            nodes.insert(4, _emblem(doc, prefix + "emblem", visible, rect(-122, 49, 398, 398)))
-            for node, glow in ((nodes[3], .5), (nodes[5], .25)):
+            nodes.insert(3, _emblem(doc, prefix + "emblem", visible, rect(-122, 49, 398, 398)))
+            for node, glow in ((nodes[2], .5), (nodes[4], .25)):
                 node["properties"]["image-color"] = colour([glow, glow, glow, 1])
         nodes.append(caption(prefix + "title", 200009 if ja else setup, rect(*layers[-1][1:]), [.549, .854, 1, 1] if ja else white, 15))
         reset = [art(prefix + "red", "menu_boxred", rect(257, 182, 343, 228) if ja else rect(300, 171, 300, 250))]
@@ -2174,13 +2125,21 @@ def setup_pages(doc, stock_nodes):
             button(route, key, key + 1, (x[slot], y, 130, 24), event="jk-setup-" + destination)
             nodes[-1]["properties"]["display"] = keyword("none")
             doc.bind(prefix + route + ".scope", nodes[-1]["id"], "display",
-                     _sel(_s("jk.arena"), "block" if arena else "none", "none" if arena else "block"))
+                     _sel(_and(_not(_s("jk.paused")), _eq(_s("jk.arena"), arena)), "block", "none"))
         button("controls", bar + 4, bar + 5, (x[2], y, 130, 24))
+        nodes[-1]["properties"]["display"] = keyword("block")
+        doc.bind(prefix + "controls.scope", prefix + "controls", "display",
+                 _sel(_s("jk.paused"), "none", "block"))
         nodes.extend([art(prefix + "current", "menu_buttonback", rect(x[3], y, 130, 24)),
                       caption(prefix + "setup", bar + 6, rect(x[3], y + 4, 130, 16), white)])
-        if ja:
-            button("back", 200018, 91210101, (59, 444, 130, 24))
+        button("back", 200018, 91210101 if ja else None, (59 if ja else 115, 444, 130, 24))
+        if not ja:
+            nodes[-1]["properties"]["display"] = keyword("none")
+            doc.bind(prefix + "back.scope", prefix + "back", "display", _sel(_s("jk.paused"), "block", "none"))
         button("exit", bar + 8, bar + 9, (255 if ja else 115, 444, 130, 24))
+        nodes[-1]["properties"]["display"] = keyword("block")
+        doc.bind(prefix + "exit.scope", prefix + "exit", "display", _sel(_s("jk.paused"), "none", "block"))
+        button("display", 229900, None, (31, 353, 210, 26) if ja else (298, 444, 152, 24), action="settingsDisplay")
         if not ja:
             button("player", 90071229, 90071230, (120, 173, 170, 30), side=True)
             nodes[-1]["properties"]["display"] = keyword("none")
@@ -2194,9 +2153,9 @@ def setup_pages(doc, stock_nodes):
             if ja:
                 # The engine owns display modes and rollback, independently
                 # of the renderer feature draft.
-                button(route, (41098, 229900, 229901, 200084, 200010, 989969)[i],
+                button(route, (41098, 91210105, 229901, 200084, 200010, 989969)[i],
                        None, (31, 185 + 28 * i, 210, 26), side=True,
-                       action="settingsDisplay" if i == 1 else action)
+                       action=action)
                 sidebar.append(nodes.pop())
                 continue
             button(route, 90070180 if i == 3 else mods if i == 4 else key, setup + 8 if i == 4 else key + 1,
@@ -2219,7 +2178,7 @@ def setup_pages(doc, stock_nodes):
                 "border-color": colour([0, 0, .6, 1]), "border-width": length(1.5),
                 "box-sizing": keyword("border-box"), "pointer-events": keyword("none")}, []))
         else:
-            nodes.append(art(prefix + "background", "menu_box1", rect(300, 171, 300, 250)))
+            nodes.append(art(prefix + "background", "menu_box1", rect(290, 171, 344, 250)))
         opener, driver = _driver_info(doc, prefix, ja, art, caption, rect, description)
         second = _more_video(doc, prefix, ja, art, caption, rect, description)
         second["children"].append(opener)
@@ -2275,25 +2234,15 @@ def setup_pages(doc, stock_nodes):
                                          "left": length(50, "%"),
                                          "margin-left": length(-480)}, nodes + hints)
         doc.bind(prefix + "visible", prefix + "frame", "display", _sel(visible, "block", "none"))
-        if ja:
-            classic_menu.entrance(doc, frame, visible)
-            sky = academy_ui.sky(prefix + "sky")
-            sky["properties"]["display"] = keyword("none")
-            doc.bind(prefix + "sky-visible", sky["id"], "display", _sel(visible, "block", "none"))
-            pages.append(sky)
-        pages.append(frame)
+        background = academy_ui.sky if ja else classic_menu.outcast_sky
+        pages.extend(classic_menu.wide_frame(doc, frame, visible, background))
         focus = [{"op": "focus", "control": prefix + "video"}]
         if not ja:
             focus.append({"op": "if", "condition": _s("jk.player"),
                           "then": [{"op": "focus", "control": prefix + "player"}]})
         for section in ("controls", "display", "game", "audio"):
-            control = prefix + section
-            if section == "display":
-                focus.append({"op": "if", "condition": _and(_s("from_display"), _s("jk.video2")),
-                              "then": [{"op": "focus", "control": prefix + "more"}]})
-            else:
-                focus.append({"op": "if", "condition": _s("from_" + section),
-                              "then": [{"op": "focus", "control": control}]})
+            focus.append({"op": "if", "condition": _s("from_" + section),
+                          "then": [{"op": "focus", "control": prefix + section}]})
         doc.events["onActivate"].append({"op": "if", "condition": visible, "then": focus})
     pages.extend(video_warning(doc, _s("jk.defer"), _s("jk.defer"), setup=True))
     return pages

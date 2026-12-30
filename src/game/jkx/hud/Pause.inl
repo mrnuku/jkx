@@ -323,6 +323,12 @@ static void PauseInput( const char *op, bool control ) {
 	ActivatePause( row );
 }
 
+static void OpenSessionSetup( ) {
+	const int title = controls.academy ? 3 : 2;
+	CloseControls( );
+	cmdSystem->BufferCommandText( CMD_EXEC_NOW, va( "classicHost settings %d", title ) );
+}
+
 static void ActivatePause( int row ) {
 	if ( !PauseAvailable( row ) ) {
 		return;
@@ -366,13 +372,12 @@ static void ActivatePause( int row ) {
 		controls.row   = 0;
 		return;
 	}
-	if ( row == ( arena ? 5 : 3 ) && OpenSetup( ) ) {
+	if ( row == ( arena ? 5 : 3 ) ) {
+		OpenSessionSetup( );
 		return;
 	}
 	CloseControls( );
-	if ( row == ( arena ? 5 : 3 ) ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_NOW, arena ? "classicHost" : "classicHost settings" );
-	} else if ( arena ) {
+	if ( arena ) {
 		PauseArenaAction( row );
 	}
 }

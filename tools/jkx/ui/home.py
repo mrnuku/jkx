@@ -2,7 +2,7 @@
 """Disconnected main.menu and quit.menu for the four Jedi front ends."""
 import build_retained_screens as ui
 from academy import movie_window, projector, sky, wings
-from classic_menu import canvas as menu_canvas, entrance
+from classic_menu import canvas as menu_canvas, entrance, outcast_beam
 from labels import classic_button, classic_label
 from panels import artwork, rect
 from retained_jedi import ACADEMY_TITLE_ART, ARENA_EMBLEMS, _emblem, _logo_state
@@ -32,21 +32,6 @@ def show(doc, node, condition):
     node["properties"]["display"] = ui.keyword("none")
     doc.bind(ident + ".visible", ident, "display", sel(condition, "block", "none"))
     return node
-
-
-def outcast_beam(name, box, red):
-    # menu3 is opaque. menu3r adds the second saber over the starfield.
-    colors = ("000000", "000000", "000000", "000000", "220301", "5a0700", "8f221d",
-              "c7726f", "e5bcba", "e2b2b2", "bc5954", "81160e", "4b0601", "170200",
-              "000000", "000000", "000000") if red else (
-              "000002", "000002", "000002", "000201", "010042", "0c0da5", "5d5db3",
-              "8888ae", "aaa9af", "a2a1af", "7d7daf", "494bb0", "010099", "000026",
-              "000000", "000000", "000000")
-    edge = {"fraction": 1}
-    fill = ui.linear((0, 0), (edge, 0), [(i / 16, ui.rgb("#" + c)) for i, c in enumerate(colors)])
-    quad = [(0, 0), (edge, 0), (edge, edge), (0, edge)]
-    return ui.vector(name, {**rect(*box), "pointer-events": ui.keyword("none")},
-                     [ui.path("beam", quad, fill=fill, **({"blend": "additive"} if red else {}))])
 
 
 def backdrop(doc, ident, visible, title, mp, quit_page):

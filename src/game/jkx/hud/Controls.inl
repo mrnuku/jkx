@@ -373,9 +373,13 @@ void ControlsCommand( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( MenuEqual( op, "pause" ) ) {
+		OpenPause( );
+		return;
+	}
 	if ( MenuEqual( op, "setup" ) ) {
-		if ( OpenPause( ) ) {
-			OpenSetup( );
+		if ( controls.pause || OpenPause( ) ) {
+			OpenSessionSetup( );
 		}
 		return;
 	}

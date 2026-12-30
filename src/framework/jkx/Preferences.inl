@@ -24,7 +24,7 @@ static void Session_SetupDisplay( idUserInterface *child, idUserInterface *paren
 static void Session_ReturnDisplay( idUserInterface *parent ) {
 	const int campaign = parent->State( ).GetInt( "jk.setup" );
 	if ( campaign == 2 || campaign == 3 ) {
-		Session_CampaignVideo( parent, campaign == 3, 0 );
+		Session_CampaignVideo( parent, 0 );
 	}
 }
 

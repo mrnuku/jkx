@@ -9,6 +9,7 @@ void PublishClassicBindings( idUserInterface *gui );
 bool HandleClassicControls( idUserInterface *gui, const char *request );
 void PlayBindingSelection( );
 void OpenClassicArenaPage( const idStr &route );
+void OpenClassicPauseSettings( int title );
 void HandleJediHome( idUserInterface *gui );
 void OpenJediCampaignAction( const char *route, int title );
 void OpenJediArenaAction( const char *route, int title );

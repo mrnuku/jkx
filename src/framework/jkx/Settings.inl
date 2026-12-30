@@ -225,7 +225,7 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 				break;
 			}
 		}
-		if ( change ) {
+		if ( change && ( !more || !GraphicsOverride( option ) ) ) {
 			if ( selection >= count )
 				return;
 			const int	next  = selection >= 0 ? selection : ( Max( index, 0 ) + delta + count ) % count;
@@ -238,6 +238,27 @@ static void Session_CampaignOptions( idUserInterface *gui, bool academy, int req
 		}
 		gui->SetStateInt( field, index );
 	}
+}
+
+void idSessionLocal::OpenClassicPauseSettings( int title ) {
+	if ( !mapSpawned || guiActive || ( title != 2 && title != 3 ) ||
+		 idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) ) {
+		return;
+	}
+	idUserInterface *page = RetainedSettingsPage( );
+	if ( page ) {
+		Session_ResetCampaignSetup( page );
+		page->SetStateInt( "jk.setup", title );
+		page->SetStateBool( "jk.paused", true );
+		page->SetStateBool( "jk.arena", IsMultiplayer( ) );
+		if ( title == 2 ) {
+			Session_PublishOutcastLogo( page );
+		}
+		if ( OpenRetainedSettingsPage( NULL ) ) {
+			return;
+		}
+	}
+	cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "classicControls pause\n" );
 }
 
 bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const char *request ) {
@@ -280,7 +301,7 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 																						 : "sound/jk3/interface/esc" );
 			}
 			if ( yes ) {
-				Session_CampaignVideo( gui, setupTitle == 3, 1 );
+				Session_CampaignVideo( gui, 1 );
 				gui->SetStateString( "jk.route", "" );
 			}
 			gui->StateChanged( common->GetPresentationTime( ) );
@@ -317,7 +338,7 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 				gui->SetStateString( "jk.route", "" );
 			}
 			gui->SetStateBool( "jk.defer", false );
-			Session_CampaignVideo( gui, setupTitle == 3, apply ? 1 : 0 );
+			Session_CampaignVideo( gui, apply ? 1 : 0 );
 			gui->StateChanged( common->GetPresentationTime( ) );
 			if ( apply || ( resume && !tail.IsEmpty( ) ) ) {
 				gui->SetStateBool( "jk.resume", resume );
@@ -326,14 +347,14 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 			}
 			return true;
 		}
-		if ( setupTitle == 3 && gui->State( ).GetBool( "jk.video" ) ) {
+		if ( gui->State( ).GetBool( "jk.video" ) ) {
 			const char *const verbs[] = { "jkQuality", "jkShadow", "jkSun", "jkAA" };
 			const int		  rows[]  = { 17, 18, 19, 27 };
 			int				  field, option;
 			if ( Session_RetainedValueRequest( request, verbs, 4, field, option ) ) {
 				const int row = rows[ field ];
-				if ( option >= 0 && option < ( row == 17 ? 5 : academyGraphics[ row - 18 ].count ) ) {
-					AcademyGraphicsDraft( gui, row, option );
+				if ( option >= 0 && option < ( row == 17 ? 5 : classicGraphics[ row - 18 ].count ) ) {
+					ClassicGraphicsDraft( gui, row, option );
 					gui->StateChanged( common->GetPresentationTime( ) );
 					if ( menuSoundWorld )
 						menuSoundWorld->PlayShaderDirectly( buttonSound );
@@ -354,7 +375,7 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 				gui->SetStateString( "jk.tail", request );
 				gui->SetStateBool( "jk.defer", true );
 			} else {
-				Session_CampaignVideo( gui, setupTitle == 3, row );
+				Session_CampaignVideo( gui, row );
 			}
 			gui->StateChanged( common->GetPresentationTime( ) );
 			return true;
@@ -448,9 +469,10 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 			int				  field	  = -1;
 			int				  value	  = 0;
 			if ( Session_RetainedValueRequest( request, verbs, 2, field, value ) ) {
-				if ( field == 0 && value >= 50 && value <= 300 ) {
+				if ( field == 0 && value >= 50 && value <= 300 && !GraphicsOverride( "r_gamma" ) ) {
 					cvarSystem->SetCVarFloat( "r_gamma", value * 0.01f );
-				} else if ( field == 1 && setupTitle == 3 && value >= 1 && value <= 16 &&
+				} else if ( field == 1 && value >= 1 && value <= 16 && !GraphicsOverride( "image_anisotropy" ) &&
+							value <= renderSystem->GetGLConfig( ).maxTextureAnisotropy &&
 							renderSystem->GetGLConfig( ).anisotropicAvailable ) {
 					cvarSystem->SetCVarInteger( "image_anisotropy", value );
 				} else {
@@ -480,13 +502,13 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 			gui->StateChanged( common->GetPresentationTime( ) );
 			return true;
 		}
-		if ( setupTitle == 3 && gui->State( ).GetBool( "jk.options" ) ) {
+		if ( gui->State( ).GetBool( "jk.options" ) ) {
 			const char *const verbs[] = { "jkChoice46", "jkLanguage", "jkVoice", "jkFootsteps" };
 			const int		  rows[]  = { 46, 51, 52, 55 };
 			int				  field, option;
 			if ( Session_RetainedValueRequest( request, verbs, 4, field, option ) ) {
-				if ( option >= 0 && ( field != 0 || !arenaSetup ) ) {
-					Session_CampaignOptions( gui, true, rows[ field ], option );
+				if ( option >= 0 && ( field != 0 || !arenaSetup ) && ( field != 3 || setupTitle == 3 ) ) {
+					Session_CampaignOptions( gui, setupTitle == 3, rows[ field ], option );
 					gui->StateChanged( common->GetPresentationTime( ) );
 					if ( menuSoundWorld )
 						menuSoundWorld->PlayShaderDirectly( buttonSound );
@@ -550,6 +572,12 @@ bool idSessionLocal::HandleClassicSettingsRequest( idUserInterface *gui, const c
 		}
 	}
 	if ( !idStr::Icmp( request, "settingsBack" ) ) {
+		if ( gui->State( ).GetBool( "jk.paused" ) && mapSpawned ) {
+			Session_ResetCampaignSetup( gui );
+			SetGUI( NULL, NULL );
+			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, "classicControls pause\n" );
+			return true;
+		}
 		gui->SetStateBool( "jk.mods", false );
 		gui->SetStateBool( "jk.video2", false );
 		gui->SetStateBool( "jk.mix", false );

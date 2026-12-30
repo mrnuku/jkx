@@ -12750,6 +12750,9 @@ void idSessionLocal::Init() {
 	common->Printf( "-------- Initializing Session --------\n" );
 
 	Session_RegisterClassicCommands( );
+#ifndef ID_DEDICATED
+	jkx::CaptureGraphicsOverrides( );
+#endif
 	cmdSystem->AddCommand( "writePrecache", Sess_WritePrecache_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes precache commands" );
 
 	VideoCapture_Init();

@@ -1,10 +1,10 @@
 # Copyright (C) 2026 JKX
-"""Academy front-end geometry and the JKX graphics editor."""
+"""Academy front-end geometry."""
 from math import cos, sin, tau
 
 import build_retained_screens as ui
 from panels import rect
-from classic_menu import dropdown, focus_states, highlight
+from classic_menu import highlight
 from retained_join_game import _eq, _s, _sel
 
 
@@ -157,55 +157,6 @@ def header(name):
                              stroke=ui.stroke(ui.solid(ui.rgb("#525bd1")), 2)))
     return ui.vector(name, {**ui.FULL, "pointer-events": ui.keyword("none")}, paths)
 
-
-def graphics(doc, panel, caption):
-    # The row numbers also identify the draft controls in Graphics.inl.
-    toggle = {0: 41121, 1: 41120}
-    rows = [
-        ("quality", 989971, {0: 229974, 1: 989960, 2: 989961, 3: 989962, 4: 989963}),
-        ("shadow", 233300, {0: 41121, 1: 989970, 2: 989967, 3: 232552}),
-        ("sun", 989964, {0: 229914, 512: 989974, 1024: 989975, 2048: 989976, 4096: 989977}),
-        ("cascade", 989965, toggle),
-        ("pbr", 989972, toggle),
-        ("grid", 989968, toggle),
-        ("ao", 232633, toggle),
-        ("tone", 41084, toggle),
-        ("bloom", 41082, toggle),
-        ("wind", 989966, toggle),
-        ("aa", 989973, {0: 41121, 1: 989978, 2: 989979, 3: 989980, 4: 989981}),
-    ]
-    nodes = []
-    for i, (field, key, values) in enumerate(rows):
-        state = "jk.quality" if i == 0 else "jk.gfx." + field
-        doc.state[state] = {"type": "number", "initial": 0}
-        name = panel + "-" + field
-        light = highlight(name + "-light", {**ui.FULL, "opacity": ui.number(0)})
-        idle = [1, .72, .12, 1] if not i else [.74, .81, 1, 1]
-        text = caption(name + "-caption", key, rect(7, 0, 199, 18), idle, 16, "left")
-        children = [light, text]
-        if len(values) > 2:
-            verb = {"quality": "jkQuality", "shadow": "jkShadow", "sun": "jkSun", "aa": "jkAA"}[field]
-            entries = [(f"#str_{label}", index) for index, label in enumerate(values.values())]
-            selected = _s(state)
-            if field == "sun":
-                # Non-standard console values remain unchanged until explicitly replaced.
-                entries.append(("#str_229974", 5, False))
-                selected = 5
-                for index, size in enumerate(values):
-                    selected = _sel(_eq(_s(state), size), index, selected)
-            control = dropdown(doc, panel, name, verb, entries, selected, children, caption)
-        else:
-            doc.events[name] = [{"op": "setState", "values": {"jk.videoRow": 17+i, "jk.optionTitle": 3}},
-                                {"op": "action", "action": "jkVideo"}]
-            for value, label in values.items():
-                ident = name + "-value" + str(value)
-                children.append(caption(ident, label, {**rect(204, 0, 118, 18), "display": ui.keyword("none")}, [.4, .94, 1, 1], 16, "right"))
-                doc.bind(ident + ".show", ident, "display", _sel(_eq(_s(state), value), "block", "none"))
-            control = {"role": "button", "event": name}
-        states = focus_states(doc, name, text, idle, light=light["id"])
-        nodes.append(ui.group(name, rect(265, 188 + 18*i, 330, 18), children, control={
-            **control, "label": "#str_" + str(key), "states": states}))
-    return nodes
 
 def vector_layers(page):
     """Keep authored rectangles, visibility and transition targets on the outer node."""

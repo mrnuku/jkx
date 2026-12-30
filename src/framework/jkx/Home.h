@@ -59,6 +59,7 @@ inline home_t ParseHome( const char *text ) {
 	return { 0, false };
 }
 
+void CaptureGraphicsOverrides( );
 homeAvailability_t InstalledHomes( );
 home_t PreferredHome( );
 void RememberHome( home_t choice );

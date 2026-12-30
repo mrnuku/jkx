@@ -37,7 +37,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "CampaignOptions.h"
 #include "ControlCapture.h"
 #ifndef ID_DEDICATED
-static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row );
+static void Session_CampaignVideo( idUserInterface *gui, int row );
 #endif
 #include "Session_local.h"
 #include "jkx/Home.h"

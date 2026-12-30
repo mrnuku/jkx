@@ -309,72 +309,8 @@ bool idSessionLocal::HandleClassicCampaignRequest( idUserInterface *gui, const c
 
 #include "Graphics.inl"
 
-static void Session_OutcastVideoDraft( idUserInterface *gui, int row ) {
-	const int				width	 = renderSystem->GetScreenWidth( );
-	const int				height	 = renderSystem->GetScreenHeight( );
-	const char			   *filter	 = cvarSystem->GetCVarString( "image_filter" );
-	const jkx::videoDraft_t original = { 4,
-										 jkx::SetupMode( width, height ),
-										 cvarSystem->GetCVarBool( "r_fullscreen" ),
-										 cvarSystem->GetCVarInteger( "image_picmip" ),
-										 !idStr::Icmp( filter, "GL_LINEAR_MIPMAP_LINEAR" )	  ? 0
-										 : !idStr::Icmp( filter, "GL_LINEAR_MIPMAP_NEAREST" ) ? 1
-																							  : -1,
-										 width,
-										 height };
-	jkx::videoDraft_t		draft	 = original;
-	if ( row ) {
-		draft.preset	 = gui->State( ).GetInt( "jk.vPreset" );
-		draft.mode		 = gui->State( ).GetInt( "jk.vMode" );
-		draft.fullscreen = gui->State( ).GetInt( "jk.vFull" );
-		draft.picmip	 = gui->State( ).GetInt( "jk.vDetail" );
-		draft.filter	 = gui->State( ).GetInt( "jk.vFilter" );
-	}
-	if ( row == 1 ) {
-		if ( draft.Apply( original, cvarSystem ) ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, "vid_restart\n" );
-		}
-	} else if ( row ) {
-		const int direction = 1;
-		switch ( row < 0 ? -row : row ) {
-			case 17:
-				draft.Preset( ( draft.preset + direction + 5 ) % 5 );
-				break;
-			case 19:
-				draft.mode = jkx::NextVideoMode( draft.mode, false, direction );
-				break;
-			case 21:
-				draft.fullscreen = !draft.fullscreen;
-				break;
-			case 23:
-				draft.picmip = draft.picmip < 0 || draft.picmip > 3 ? 3 : ( draft.picmip - direction + 4 ) % 4;
-				break;
-			case 25:
-				draft.filter = draft.filter <= 0 ? 1 : 0;
-				break;
-			default:
-				return;
-		}
-		if ( row != 17 && row != -17 && row != 27 && row != -27 ) {
-			draft.preset = 4;
-		}
-	}
-	gui->SetStateInt( "jk.vPreset", draft.preset );
-	gui->SetStateInt( "jk.vMode", draft.mode );
-	gui->SetStateInt( "jk.vFull", draft.fullscreen );
-	gui->SetStateInt( "jk.vDetail", draft.picmip );
-	gui->SetStateInt( "jk.vFilter", draft.filter );
-	gui->SetStateInt( "jk.vSync", cvarSystem->GetCVarInteger( "r_swapInterval" ) != 0 );
-	gui->SetStateString( "jk.vSize", va( "%d x %d", width, height ) );
-	gui->SetStateBool( "jk.dirty", row != 1 && draft.Changed( original ) );
-}
-
-static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row ) {
-	if ( academy ) {
-		AcademyGraphicsDraft( gui, row );
-	} else {
-		Session_OutcastVideoDraft( gui, row );
-	}
+static void Session_CampaignVideo( idUserInterface *gui, int row ) {
+	ClassicGraphicsDraft( gui, row );
 	gui->SetStateBool( "jk.mods", false );
 	gui->SetStateBool( "jk.video", true );
 	gui->SetStateBool( "jk.player", false );
@@ -386,12 +322,12 @@ static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row )
 static void Session_ResetCampaignSetup( idUserInterface *page ) {
 	page->SetStateBool( "jk.arena", false );
 	page->SetStateInt( "jk.setup", 0 );
+	page->SetStateBool( "jk.paused", false );
 	page->SetStateString( "jk.route", "" );
 	page->SetStateBool( "jk.more", false );
 	page->SetStateBool( "jk.driver", false );
 	page->SetStateBool( "jk.defer", false );
 	page->SetStateBool( "jk.confirm", false );
-	AcademyGraphicsDraft( page, 0 );
-	Session_CampaignVideo( page, false, 0 );
+	Session_CampaignVideo( page, 0 );
 }
 #endif

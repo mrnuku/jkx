@@ -161,9 +161,14 @@ static void Session_DemoEntryText(const demoLibraryEntry_t& entry, sessionDemoTe
 struct fileTIME_T { int index; ID_TIME_T timeStamp; };
 struct glconfig_t {
     bool anisotropicAvailable = true;
+    bool GLSLProgramAvailable = false, GLSL130Available = false, cubeMapAvailable = false;
+    bool disableARB2Interactions = false;
+    int maxTextureSize = 16384, maxTextureUnits = 8, maxTextureImageUnits = 16;
+    float maxTextureAnisotropy = 16.0f;
+    struct { bool hasFixedFunctionCompatibility = false, hasFBO = false; } backendCaps;
     int glVersion = 0, colorBits = 32, depthBits = 24, stencilBits = 8;
     const char* vendor_string = "vendor";
-    const char* version_string = "1.3";
+    const char* version_string = "Vulkan 1.3";
     const char* renderer_string = "device";
     const char* extensions_string = nullptr;
 };
@@ -216,7 +221,7 @@ struct idDict {
         auto at = values.begin(); std::advance(at, index); pair.key = at->first; pair.value = at->second; return &pair;
     }
 };
-enum { CVAR_ARCHIVE = 1 << 16 };
+enum { CVAR_GUI = 1, CVAR_INTEGER = 2, CVAR_ARCHIVE = 1 << 16 };
 struct CVarSystem {
     std::map<std::string, std::string> strings;
     std::set<std::string> archived;
@@ -229,6 +234,12 @@ struct CVarSystem {
     float GetCVarFloat(const char* name) const { return static_cast<float>(std::atof(GetCVarString(name))); }
     void SetCVarFloat(const char* name, float value, int flags = 0) { char text[32]; std::snprintf(text, sizeof(text), "%g", value); strings[name] = text; if (flags & CVAR_ARCHIVE) archived.insert(name); }
 } cvarSystemObject, *cvarSystem = &cvarSystemObject;
+struct idCVar {
+    const char* name;
+    idCVar(const char* key, const char*, int, const char*, int, int) : name(key) {}
+    int GetInteger() const { return cvarSystem->GetCVarInteger(name); }
+    void SetInteger(int value) { cvarSystem->SetCVarInteger(name,value); }
+};
 // The sound system's devices, as the stock AUDIO page lists them.
 static idStr audioDeviceNames, audioDeviceValues;
 static void BuildMainMenuAudioDeviceChoices(idStr& names, idStr& values) { names = audioDeviceNames; values = audioDeviceValues; }
@@ -437,7 +448,7 @@ struct idKeyInput {
     static const char* KeyNumToString(int key, bool) { static std::string name; name = key == 0x8b ? "F1" : "#str_07133"; return name.c_str(); }
 };
 enum { SE_NONE = 0, CMD_EXEC_APPEND = 1, SE_KEY = 2, SE_MOUSE = 3 };
-enum { CMD_EXEC_NOW = 4 };
+enum { CMD_EXEC_NOW = 4, CMD_EXEC_INSERT = 5 };
 enum { K_ESCAPE = 27, K_ENTER = 13, K_JOY3 = 199, K_JOY4 = 200, K_JOY7 = 203, K_JOY8 = 204 };
 int idKeyInput::MenuControllerKey(int key) { return swapped && (key == K_JOY3 || key == K_JOY4) ? (key == K_JOY3 ? K_JOY4 : K_JOY3) : key; }
 struct sysEvent_t { int evType = SE_NONE, evValue = 0, evValue2 = 0; };
@@ -523,6 +534,10 @@ struct idCmdArgs {
     const char* Argv(int index) const { return index>=0 && index<Argc() ? args[index].c_str() : ""; }
     void AppendArg(const char* arg) { args.push_back(arg); }
 };
+static std::vector<idCmdArgs> startupCommands;
+int Com_GetNumStartupCommandLines() { return static_cast<int>(startupCommands.size()); }
+const idCmdArgs* Com_GetStartupCommandLine(int index) { return &startupCommands.at(index); }
+namespace jkx { void CaptureGraphicsOverrides(); }
 struct CommandSystem {
     std::vector<std::string> buffered;
     void BufferCommandText(int, const char* text) { buffered.push_back(text); }
@@ -1513,6 +1528,37 @@ int main() {
                   cvarSystemObject.GetCVarInteger("cg_crosshairForceHint")==1);
         }
     }
+    {   // Launch arguments take priority over a preset even after startup discards its command lines.
+        cvarSystemObject = CVarSystem{};
+        idUserInterface page("guis/menu/settings.rui");
+        startupCommands.emplace_back("set r_shadowMapSunSize 512",false);
+        startupCommands.emplace_back("seta r_rendererModernQuality 0",false);
+        cvarSystemObject.SetCVarInteger("r_shadowMapSunSize",512);
+        jkx::CaptureGraphicsOverrides();
+        startupCommands.clear();
+        Session_CampaignVideo(&page,0);
+        ClassicGraphicsDraft(&page,17,3);
+        CHECK(page.state["jk.quality"]=="0" && page.state["jk.gfx.sun"]=="512" &&
+              page.state["jk.gfx.pbr"]=="0" && page.state["jk.gfx.wind"]=="1");
+        Session_CampaignVideo(&page,1);
+        CHECK(cvarSystemObject.GetCVarInteger("r_shadowMapSunSize")==512 &&
+              !cvarSystemObject.GetCVarBool("r_pbrMaterials") && cvarSystemObject.GetCVarBool("r_wind"));
+        graphicsOverrides.Clear();
+    }
+    for (int title : {2,3}) for (bool multiplayer : {false,true}) {
+        auto s = Session(true,true);
+        cvarSystemObject.strings["fs_game"]="jkx";
+        cvarSystemObject.strings["cg_hudStyle"]="classic";
+        s.multiplayer=multiplayer;
+        s.guiActive=nullptr;
+        s.OpenClassicPauseSettings(title);
+        auto* page=s.guiRetainedSettingsPage;
+        CHECK(page && s.guiActive==page && page->State().GetBool("jk.paused"));
+        CHECK(page->State().GetInt("jk.setup")==title && page->State().GetBool("jk.arena")==multiplayer);
+        s.HandleRetainedSettingsPageRequest(page,"settingsBack");
+        CHECK(!s.guiActive && !page->State().GetBool("jk.paused") && !page->State().GetInt("jk.setup"));
+        CHECK(commands.buffered.size()==1 && commands.buffered.back()=="classicControls pause\n");
+    }
     for (int title : {2,3}) for (const std::string route : {"back","new","exit","load","controls"}) {
         auto s = Session(true);
         s.PreloadRetainedScreens(); s.UpdateRetainedHome();
@@ -1527,15 +1573,18 @@ int main() {
         s.HandleRetainedSessionRequest(page,"jkMixer");
         CHECK(page->state["jk.mix"]!="1");
         page->state["jk.setup"]=std::to_string(title);
-        CHECK(page->state["jk.video"]=="1" && page->state["jk.vSize"]=="3840 x 2160");
+        CHECK(page->state["jk.video"]=="1" && page->state["jk.quality"]=="0");
+        s.HandleRetainedSessionRequest(page,"jkQuality 5");
+        CHECK(page->state["jk.dirty"]=="0");
         page->state["jk.optionTitle"]=std::to_string(title);
         auto video = [&](int row){ page->state["jk.videoRow"]=std::to_string(row); s.HandleRetainedSessionRequest(page,"jkVideo"); };
-        video(19);
-        CHECK(page->state["jk.vMode"]=="3" && page->state["jk.dirty"]=="1");
-        video(-19);
-        CHECK(page->state["jk.vMode"]==(title==3?"12":"4"));
-        video(17);
-        CHECK(page->state["jk.vMode"]=="4" && page->state["jk.vFull"]=="1");
+        s.HandleRetainedSessionRequest(page,"jkQuality 3");
+        CHECK(page->state["jk.quality"]=="3" && page->state["jk.dirty"]=="1");
+        CHECK(page->state["jk.gfx.sun"]=="2048" && page->state["jk.gfx.pbr"]=="1");
+        s.HandleRetainedSessionRequest(page,"jkSun 2");
+        CHECK(page->state["jk.quality"]=="0" && page->state["jk.gfx.sun"]=="1024");
+        s.HandleRetainedSessionRequest(page,"jkSun 5");
+        CHECK(page->state["jk.gfx.sun"]=="1024" && !cvarSystemObject.GetCVarInteger("r_shadowMapSunSize"));
         CampaignSoundWorld applyAudio;
         s.menuSoundWorld=&applyAudio;
         s.HandleRetainedSessionRequest(page,"jkApply");
@@ -1604,21 +1653,17 @@ int main() {
         video(21);
         CHECK(cvarSystemObject.strings["r_mode"]==oldMode && page->state["jk.dirty"]=="1");
         const size_t beforeVideoApply=commands.buffered.size();
-        Session_CampaignVideo(page, title==3, 1);
-        CHECK(page->state["jk.dirty"]=="0" && cvarSystemObject.GetCVarBool("r_fullscreen")!=oldFull);
-        CHECK(commands.buffered.size()==beforeVideoApply+1 && commands.buffered.back()=="vid_restart\n");
-        // The 3840x2160 display is outside the classic mode list. Applying
-        // a toggle carries its size into the newly active window settings.
-        if (oldFull) {
-            CHECK(cvarSystemObject.strings["r_mode"]==oldMode &&
-                  cvarSystemObject.strings["r_customWidth"]==oldCustomWidth &&
-                  cvarSystemObject.strings["r_customHeight"]==oldCustomHeight);
-            CHECK(cvarSystemObject.strings["r_windowWidth"]=="3840" && cvarSystemObject.strings["r_windowHeight"]=="2160");
-        } else {
-            CHECK(cvarSystemObject.strings["r_mode"]=="-1" && cvarSystemObject.strings["r_customWidth"]=="3840" &&
-                  cvarSystemObject.strings["r_customHeight"]=="2160");
-            CHECK(cvarSystemObject.strings["r_windowWidth"]==oldWindowWidth && cvarSystemObject.strings["r_windowHeight"]==oldWindowHeight);
-        }
+        CHECK(!cvarSystemObject.GetCVarBool("r_pbrMaterials"));
+        Session_CampaignVideo(page, 1);
+        CHECK(page->state["jk.dirty"]=="0" && cvarSystemObject.GetCVarBool("r_pbrMaterials") &&
+              cvarSystemObject.GetCVarBool("r_rendererModernQuality"));
+        // Applying effects leaves the user's actual display configuration alone.
+        CHECK(commands.buffered.size()==beforeVideoApply && cvarSystemObject.GetCVarBool("r_fullscreen")==oldFull);
+        CHECK(cvarSystemObject.strings["r_mode"]==oldMode &&
+              cvarSystemObject.strings["r_customWidth"]==oldCustomWidth &&
+              cvarSystemObject.strings["r_customHeight"]==oldCustomHeight &&
+              cvarSystemObject.strings["r_windowWidth"]==oldWindowWidth &&
+              cvarSystemObject.strings["r_windowHeight"]==oldWindowHeight);
         page->state["jk.optionTitle"]="0";
         cvarSystemObject.strings["s_volume"]="1.5";
         s.HandleRetainedSessionRequest(page,"jkMixer");
@@ -1669,7 +1714,7 @@ int main() {
         displayFixture.config.glVersion=0;
         displayFixture.config.extensions_string=nullptr;
         s.HandleRetainedSessionRequest(page,"jkDriver");
-        CHECK(page->state["jk.driver1"]=="1.3: device" && page->state["jk.driver2"].empty() && page->state["jk.driver4"].empty());
+        CHECK(page->state["jk.driver1"]=="Vulkan 1.3: device" && page->state["jk.driver2"].empty() && page->state["jk.driver4"].empty());
         s.HandleRetainedSessionRequest(page,"jkDriverEscape");
         CHECK(page->state["jk.driver"]=="0");
 
@@ -1690,8 +1735,12 @@ int main() {
         displayFixture.config.anisotropicAvailable=true;
         choose(35);
         CHECK(page->state["jk.filterAvailable"]=="1");
+        displayFixture.config.maxTextureAnisotropy=8;
         s.HandleRetainedSessionRequest(page,"jkFilter 12");
-        CHECK(cvarSystemObject.GetCVarInteger("image_anisotropy")== (title==3 ? 12 : 1));
+        CHECK(cvarSystemObject.GetCVarInteger("image_anisotropy")==1);
+        displayFixture.config.maxTextureAnisotropy=16;
+        s.HandleRetainedSessionRequest(page,"jkFilter 12");
+        CHECK(cvarSystemObject.GetCVarInteger("image_anisotropy")==12);
         choose(0);
         s.HandleRetainedSessionRequest(page,"jkGamma 200");
         CHECK(cvarSystemObject.GetCVarFloat("r_gamma")==1.75f);
@@ -7821,6 +7870,13 @@ def check_jkx_documents(adapter, menu):
             elif op == 'settings.player.set':
                 assert args['cvar'] in player, (name, key, args)
             elif op == 'ui.state.set':
+                if name == 'singleplayer' and key in ('encounters-density', 'encounters-variety',
+                                                       'encounters-equipment', 'encounters-seed'):
+                    # The pending campaign draft is consumed on confirmation.
+                    field = 'jk.' + key.removeprefix('encounters-')
+                    assert field in doc['state'] and action['input'] == 'number', key
+                    assert args == {'key': field, 'value': {'input': 'value'}}, (name, key)
+                    continue
                 assert args['value'] == {'input': 'value'} and args['event'] in doc['events'], (name, key)
                 if action['input'] == 'number':
                     events = {'wins': 'arenaWins', 'seconds': 'arenaWarmuptime', 'minping': 'advancedMinping',
@@ -7915,8 +7971,8 @@ def check_jkx_documents(adapter, menu):
     for part, x, y in (("name", 335, 191), ("saber", 335, 231), ("team", 335, 291), ("head3", 511, 312)):
         props = setup["jk2-setup-profile-page-" + part]["properties"]
         assert [props[key]["value"] for key in ("left", "top")] == [x * 1.5, y * 1.5]
-    assert setup["jk2-setup-video2-40"]["control"]["role"] == "button"
-    assert setup["jk3-setup-video2-40"]["control"]["role"] == "slider"
+    for title in (2, 3):
+        assert setup[f"jk{title}-setup-video2-40"]["control"]["role"] == "slider"
     for row, y in ((36, 274), (37, 302), (43, 330), (39, 344), (40, 358)):
         strip = setup[f"jk3-setup-video2-{row}-strip-arena"]["properties"]
         assert [strip[k]["value"] for k in ("top", "height")] == [1.5 * y, 21]
@@ -7927,16 +7983,24 @@ def check_jkx_documents(adapter, menu):
             assert f"jk{title}-{panel}-{absent}" not in nodes
             props = nodes[f"jk{title}-{panel}-{route}"]["properties"]
             assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, 130, 24)]
+    for title, x, y in ((2, 294, 175), (3, 265, 188)):
+        for i, field in enumerate(("quality", "shadow", "sun", "cascade", "pbr", "grid", "ao",
+                                   "tone", "bloom", "wind", "aa")):
+            row = setup[f"jk{title}-setup-video1-{field}"]
+            props = row["properties"]
+            assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [
+                v * 1.5 for v in (x, y + 18*i, 330, 18)]
+            assert row["control"]["role"] == ("choice" if field in ("quality", "shadow", "sun", "aa") else "button")
     for suffix, x, y, w, h in (
-        ("2-setup-background", 300, 171, 300, 250), ("3-setup-background", 260, 185, 340, 225),
-        ("2-setup-video1-19-strip", 305, 211, 300, 20), ("3-setup-video1-19-strip", 260, 218, 340, 14),
-        ("3-setup-video1-27-strip", 260, 328, 340, 20), ("3-setup-video2-36-strip", 260, 267, 340, 20),
+        ("2-setup-background", 290, 171, 344, 250), ("3-setup-background", 260, 185, 340, 225),
+        ("3-setup-video2-36-strip", 260, 267, 340, 20),
         ("3-setup-mix-music-strip", 260, 218, 340, 14), ("2-setup-options-53-strip", 305, 391, 300, 20),
-        ("3-setup-options-55-strip", 260, 260, 340, 14),
     ):
         props = setup["jk" + suffix]["properties"]
         assert [props[key]["value"] for key in ("left", "top", "width", "height")] == [v * 1.5 for v in (x, y, w, h)]
         assert props["pointer-events"]["value"] == "none"
+    assert setup["jk3-setup-options-55"]["control"]["role"] == "choice"
+    assert all(f"jk3-setup-options-55-option-{i}" in setup for i in range(4))
     assert {name: action['arguments']['command'] for name, action in settings_document['actions'].items()
          if action['operation'] == 'session.menu' and not name.startswith('notice')} == \
         {**{verb: verb for verb, _ident in page_sections}, 'back': 'settingsBack', 'settingsDefaults': 'settingsDefaults',
@@ -8021,6 +8085,10 @@ def main() -> int:
                        'guis/menu/keyboard.rui',
                        # Phase 1 user storage: non-interactive gameplay capture confirmation toast
                        'guis/hud/capture_notice.rui'}
+            if source is menu:
+                # The session recognizes the Classic title by its resolved path.
+                # check_jkx_documents verifies the JKX-owned document and route.
+                allowed.add('guis/menu/jedi.rui')
             assert path in allowed, f'{name} names an ungated retained document {path}'
     check_jkx_documents(adapter, menu)
     # The message box presents the retained pop-up only behind the gate, found
@@ -8383,14 +8451,15 @@ def main() -> int:
                 assert len(generator.tip_lines(text)) <= 2, (key, language, generator.tip_lines(text))
     assert 'PrepareRetainedLevel( spawnMapPath, isMultiplayerLoad );' in function_body(session, 'void idSessionLocal::LoadLoadingGui(')
     update = function_body(menu, 'void idSessionLocal::UpdateRetainedHome(')
-    assert 'const bool context = Session_RetainedScreensEnabled() &&' in update
+    assert re.search(r'const bool context = Session_RetainedScreensEnabled\(\s*\) &&', update)
     # The home is updated before the frame pump's no-GUI return, so closing
     # the menu (resume) retires the pause screen instead of leaving it drawn.
     frame = function_body(menu, 'void idSessionLocal::GuiFrameEvents(')
     assert frame.index('UpdateRetainedHome();') < frame.index('ClearMenuControllerRepeatState();\n\t\treturn;\n\t}\n\n\tif ( guiActive ) {'), \
         'GuiFrameEvents must update the retained home before returning without a GUI'
     assert 'if ( !Session_RetainedScreensEnabled() || legacy == NULL ) {' in function_body(menu, 'idUserInterface *idSessionLocal::SelectRetainedLoadingGui(')
-    assert 'guiLoading = SelectRetainedLoadingGui( guiLoading, isMultiplayerLoad, document );' in function_body(session, 'void idSessionLocal::LoadLoadingGui(')
+    assert re.search(r'guiLoading\s+= SelectRetainedLoadingGui\( guiLoading, isMultiplayerLoad, document \);',
+                     function_body(session, 'void idSessionLocal::LoadLoadingGui('))
     assert 'if ( guiRetainedHome != NULL && guiActive == guiMainMenu ) {' in function_body(menu, 'void idSessionLocal::MenuEvent(')
     assert '"ui_retainedStatus", Session_RetainedStatus_f' in session
     # The Strogg pause: the session asks the game the command the game answers.
@@ -8560,11 +8629,11 @@ def main() -> int:
     # The on-screen keyboard's keys while it types into the console, each mapped to a console key.
     console_keys = function_body(menu, 'void idSessionLocal::HandleConsoleKeyboardRequest(')
     handled |= set(re.findall(r'\{ "(osk[A-Za-z]*)", openq4::CON_OSK_[A-Z_]+ \}', console_keys))
-    # These two optional host dialogs have their request flags computed in
-    # the shared join handler. Their verbs are exclusive to the JKX page.
+    # The shared session routes the Jedi home and two optional join dialogs.
+    # Their verbs are exclusive to the JKX documents.
     jkx_verbs = cpp_allowlist((ROOT / 'src/ui/jkx/InterfaceCommands.inl').read_text(encoding='utf-8'),
                               'bool JKXSessionMenuCommand(')
-    assert handled & jkx_verbs == {'joinPasswordOpen', 'joinInfo'}
+    assert handled & jkx_verbs == {'jediHome', 'joinPasswordOpen', 'joinInfo'}
     handled -= jkx_verbs
     assert allowlist == handled, f'allowlist {sorted(allowlist)} differs from session handlers {sorted(handled)}'
     for relative in ('content/baseoq4/pak0/guis/menu/title.rui', 'content/baseoq4/pak0/guis/menu/pause.rui',
@@ -8681,7 +8750,7 @@ def check_session_handlers(menu: str, session: str, tips_table: str, *, auxiliar
     create_presets = menu[presets_start:menu.index("// A setting's value as the page offers it.", presets_start)]
     bodies = [gate_functions, tables, campaign_page, weapon_order,
               (ROOT / 'src/framework/CampaignOptions.h').read_text(encoding="utf-8").replace("#pragma once", ""),
-              'static void Session_CampaignVideo( idUserInterface *gui, bool academy, int row );',
+              'static void Session_CampaignVideo( idUserInterface *gui, int row );',
               fragment('CampaignTransfers.inl', 'bool idSessionLocal::HandleClassicAbort('),
               fragment('CampaignSlots.inl', 'static constexpr int Session_SaveOrdinal('),
               fragment('CampaignSlots.inl', 'static idStr Session_NextCampaignSlot('),

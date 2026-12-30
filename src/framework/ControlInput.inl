@@ -8,6 +8,12 @@ static void Session_ClassicHost( const idCmdArgs &args ) {
 		 !cvarSystem->GetCVarBool( "ui_retained" ) ) {
 		return;
 	}
+#ifndef ID_DEDICATED
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "settings" ) ) {
+		sessLocal.OpenClassicPauseSettings( atoi( args.Argv( 2 ) ) );
+		return;
+	}
+#endif
 	if ( sessLocal.IsMultiplayer( ) ) {
 		sessLocal.SetGUI( game->StartMenu( ), NULL );
 		return;
