@@ -7,7 +7,8 @@ from contextlib import contextmanager
 from build_retained_screens import (ASPECT_STATE, CANVAS_W, FULL, U, Document, absolute, colour,
                                     fit_narrow, font, group, keyword, label, length, number, path,
                                     picture, solid, text_times, typeface, variant_is, vector, walk_nodes)
-from academy import wide_frame
+from academy import sky
+from classic_menu import canvas as menu_canvas, wide_frame
 from composition import extend, match_number_row, text_row
 from retained_create_server import (CAPTURE_TYPES, CREATE_TABS, FRAG_TYPES, MAP_ROWS, OPTIONS, ROW_PITCH,
                                     SETTINGS, VALUE_X, among, create_server_document, show_when)
@@ -977,9 +978,8 @@ def _classic_host(doc: Document, visible: dict) -> dict:
         button("solo-"+name, event, bounds, bounds, title, enabled=has_selection if name == "next" else None)
     quick = group("solo-settings", {**FULL, "display": keyword("none")}, nodes)
     doc.bind("solo-settings.show", "solo-settings", "display", _sel(solo, "block", "none"))
-    panel = group("host-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, [*shared, host, quick, preview, maps, map_bar])
-    return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy))
+    panel = group("host-panel", menu_canvas(clip=False), [*shared, host, quick, preview, maps, map_bar])
+    return group("host-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy, sky))
 
 
 def _classic_browser(doc: Document, visible: dict) -> dict:
@@ -1150,9 +1150,8 @@ def _classic_browser(doc: Document, visible: dict) -> dict:
             value = _sel(_s("join.favorite"), caption(33), value)
         nodes.append(text(ident, value, geometry(ident, (15, 462, 610, 18), (15, 423, 610, 18)), 15, [.45, .85, 1, 1]))
         doc.bind(ident + ".show", ident, "display", _sel(_eq(_s("join.detail"), JOIN_ROWS + 100 + slot), "block", "none"))
-    panel = group("arena-browser", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                  "margin-left": length(-480), "background-color": colour([0, 0, 0, 1])}, nodes)
-    return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy))
+    panel = group("arena-browser", menu_canvas(clip=False), nodes)
+    return group("arena-screen", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, wide_frame(doc, panel, academy, sky))
 
 
 def _server_dialogs(doc: Document) -> tuple[dict, dict, dict, dict]:

@@ -1,7 +1,8 @@
 # Copyright (C) 2026 JKX
 """Disconnected main.menu and quit.menu for the four Jedi front ends."""
 import build_retained_screens as ui
-from academy import entrance, movie_window, projector, sky, wings
+from academy import movie_window, projector, sky, wings
+from classic_menu import canvas as menu_canvas, entrance
 from labels import classic_button, classic_label
 from panels import artwork, rect
 from retained_jedi import ACADEMY_TITLE_ART, _emblem, _logo_state
@@ -125,8 +126,7 @@ def page(doc, variant, quit_page):
         for action, key, x in (("title", "#str_989944" if academy else "#str_989945", 115),
                                ("mode", "#str_42000" if mp else "#str_200002", 325)):
             layers.append(show(doc, button(action, key, (x, 408, 200, 24), size=19), S("jedi." + action)))
-    frame = ui.group(ident + "-canvas", {**ui.absolute(top=0, width=960, height=720), "left": ui.length(50, "%"),
-                                         "margin-left": ui.length(-480), "overflow": ui.keyword("hidden")}, layers)
+    frame = ui.group(ident + "-canvas", menu_canvas(), layers)
     if academy:
         entrance(doc, frame, op("==", S("jedi.variant"), variant), ("onActivate", "jediQuit" if quit_page else "jediStay"))
     layout = [sky(ident + "-sky"), frame] if academy else [frame]

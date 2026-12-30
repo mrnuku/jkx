@@ -2,7 +2,8 @@
 """Classic multiplayer.menu, rules.menu and quit.menu in the retained front end."""
 from build_retained_screens import (FULL, absolute, colour, group, keyword, label, length,
                                     number, picture, track, transform, typeface)
-from academy import movie_window, projector, wings, wide_frame
+from academy import movie_window, projector, sky, wings
+from classic_menu import canvas as menu_canvas, wide_frame
 from retained_jedi import ACADEMY_TITLE_ART, classic_name_field, _emblem, _logo_state, _creation
 from retained_join_game import _and, _eq, _ne, _not, _or, _s, _sel
 from retained_saves import PLACEHOLDER
@@ -424,8 +425,7 @@ def classic_play(doc, stock, returns):
     doc.events["onActivate"].append({"op": "if",
         "condition": _and(_and(visible, academy), _and(playing, _not(_s("motion_reduced")))),
         "then": [{"op": "playTimeline", "timeline": "arenaNavigation"}]})
-    panel = group("play-panel", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                  "margin-left": length(-480), "background-color": colour([0,0,0,1])}, panels)
-    screen = group("play-screen", {**FULL, "display": keyword("none"), "background-color": colour([0,0,0,1])}, wide_frame(doc, panel, academy) + editors)
+    panel = group("play-panel", menu_canvas(clip=False), panels)
+    screen = group("play-screen", {**FULL, "display": keyword("none"), "background-color": colour([0,0,0,1])}, wide_frame(doc, panel, academy, sky) + editors)
     doc.bind("play-screen.show", "play-screen", "display", _sel(visible, "block", "none"))
     return screen

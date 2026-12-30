@@ -36,7 +36,7 @@ def _patch(name, ident):
     from ticks import _strip
 
     if name.startswith("academy-"):
-        from academy import highlight
+        from classic_menu import highlight
         return ui.group(ident, {**ui.FULL, "pointer-events": ui.keyword("none")},
                         [highlight(ident + "-light", ui.FULL)])
 

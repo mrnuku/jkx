@@ -7,6 +7,7 @@ from retained_join_game import _and, _eq, _not, _s, _sel
 from composition import match_number_row
 from scrollbar import classic_scrollbar
 import academy as academy_ui
+import classic_menu
 from slider import slider_part
 
 
@@ -58,15 +59,11 @@ def _encounters(doc):
                      "text-align": keyword(align), "pointer-events": keyword("none")})
 
     def control(name, text):
-        return doc.states(name, {
-            mode: [(name + "-light", "opacity", number(int(hot))),
-                   (text["id"], "color", colour([1, 1, 1, 1] if hot else ink))]
-            for mode, hot in (("default", False), ("hover", True), ("focus", True),
-                              ("pressed", True), ("disabled", False))})
+        return classic_menu.focus_states(doc, name, text, ink, light=name + "-light")
 
     ink, gold = [.76, .86, 1, 1], [1, .74, .18, 1]
     panel = "encounters-panel"
-    nodes = [academy_ui.highlight("encounters-band", absolute(left=0, top=20, width=660, height=42)),
+    nodes = [classic_menu.highlight("encounters-band", absolute(left=0, top=20, width=660, height=42)),
              caption("encounters-heading", 989983, absolute(left=0, top=27, width=660, height=30), gold, 22)]
     for i, (field, keys) in enumerate((
             ("density", (989988, 989997, 989998, 989999)),
@@ -78,10 +75,10 @@ def _encounters(doc):
         doc.state[state] = {"type": "number", "initial": start}
         box = absolute(left=82, top=90 + i*50, width=495, height=30)
         text = caption(name + "-caption", 989984+i, absolute(left=12, top=0, width=293, height=27), ink, 16, "left")
-        children = [academy_ui.highlight(name + "-light", {**FULL, "opacity": number(0)}), text]
+        children = [classic_menu.highlight(name + "-light", {**FULL, "opacity": number(0)}), text]
         if keys:
             entries = [(f"#str_{key}", index) for index, key in enumerate(keys, start)]
-            choice = academy_ui.dropdown(doc, panel, name, name, entries, _s(state), children, caption)
+            choice = classic_menu.dropdown(doc, panel, name, name, entries, _s(state), children, caption)
             row = group(name, box, children, control={**choice, "label": f"#str_{989984+i}",
                                                       "states": control(name, text)})
         else:
@@ -102,7 +99,7 @@ def _encounters(doc):
                          "white-space": keyword("normal")}, ink, 16))
     back = caption("encounters-back-label", 989995, FULL, ink, 19)
     nodes.append(group("encounters-back", absolute(left=210, top=411, width=240, height=30),
-                       [academy_ui.highlight("encounters-back-light", {**FULL, "opacity": number(0)}), back],
+                       [classic_menu.highlight("encounters-back-light", {**FULL, "opacity": number(0)}), back],
                        control={"role": "button", "label": "#str_989995", "event": "jk-applyModifiers",
                                 "states": control("encounters-back", back)}))
     frame = group(panel, {**absolute(top=130, width=660, height=460), "left": length(50, "%"),
@@ -270,8 +267,7 @@ def new_game(doc):
             video = image("jk3-videologo", "video/jk3/ja01.roq", rect(200, 144, 256, 256), playing)
             video = academy_ui.movie_window(video)
             video["properties"]["transform"] = transform()
-            scene = group("jk3-backdrop", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                          "margin-left": length(-480), "overflow": keyword("hidden"), "pointer-events": keyword("none")},
+            scene = group("jk3-backdrop", {**classic_menu.canvas(), "pointer-events": keyword("none")},
                           [blue, video])
             panels.append(group("jk3-movie", {**FULL, "display": keyword("none"), "pointer-events": keyword("none"),
                                 "background-color": colour([0, 0, 0, 1])}, [academy_ui.sky("jk3-movie-sky"), scene]))
@@ -291,8 +287,7 @@ def new_game(doc):
             front[4]["properties"]["image-color"] = colour([.3, .3, .3, 1])
             front.insert(4, _emblem(doc, "jk2-main-emblem", main, rect(-122, 49, 398, 398)))
         front.extend(navigation(title, "main", main))
-        canvas = group(title + "-main-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                                              "margin-left": length(-480), "overflow": keyword("hidden")}, front)
+        canvas = group(title + "-main-frame", classic_menu.canvas(), front)
         panels.append(group(title + "-main", {**FULL, "display": keyword("none"), **background},
                             [canvas], modal={"initialFocus": title + "-main-newGame", "back": "jk-cancel"}))
         doc.bind(title + ".main", title + "-main", "display", _sel(main, "block", "none"))
@@ -384,8 +379,7 @@ def new_game(doc):
                                  "jk-stay", visible=leaving))
         quit_nodes.append(button("yes", "#str_" + str(bank + 7), (454 if ja else 375, 444, 130, 24),
                                  "jk-confirmExit", visible=leaving))
-        quit_frame = group(title + "-quit-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                                                   "margin-left": length(-480), "overflow": keyword("hidden")}, quit_nodes)
+        quit_frame = group(title + "-quit-frame", classic_menu.canvas(), quit_nodes)
         panels.append(group(title + "-quit", {**FULL, "display": keyword("none"),
                                              "background-color": colour([0, 0, 0, 1])}, [academy_ui.sky("jk3-quit-sky"), quit_frame] if ja else [quit_frame],
                             modal={"initialFocus": title + "-no", "back": "jk-stay"}))
@@ -404,8 +398,7 @@ def new_game(doc):
         controls = group(title + "-rank-controls", {**FULL, "display": keyword("block")}, nodes[art_count:],
                          modal={"initialFocus": title + "-rank1", "back": "jk-home"})
         doc.bind(title + ".ranks", controls["id"], "display", _sel(_s("jk.modifiers"), "none", "block"))
-        frame = group(title + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                                         "margin-left": length(-480), "overflow": keyword("hidden")},
+        frame = group(title + "-frame", classic_menu.canvas(),
                       [*nodes[:art_count], controls])
         panels.append(group(title + "-new", {**FULL, "display": keyword("none"), **background}, [frame]))
         doc.bind(title + ".visible", title + "-new", "display", _sel(show, "block", "none"))
@@ -585,15 +578,14 @@ def _creation(doc, rect, image, navigation, *, arena=False):
             nodes.append(academy_ui.editor_art(ident, material, box) or
                          image(ident, "q4-decl/jk3/" + directory + material, rect(*box), show))
         nodes.extend(navigation("jk3", name, show))
-        frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                                         "margin-left": length(-480), "overflow": keyword("hidden")}, nodes + children)
+        frame = group(name + "-frame", classic_menu.canvas(), nodes + children)
         if stage == 2:
             events = ("jaden-next",)
         elif arena:
             events = ("roster-custom-1",)
         else:
             events = ("jkEnterJaden", "jkSaberEscape")
-        academy_ui.entrance(doc, frame, _s("play.academy" if arena else "jk.academy"), events)
+        classic_menu.entrance(doc, frame, _s("play.academy" if arena else "jk.academy"), events)
         doc.bind(name + ".visible", name, "display", _sel(show, "block", "none"))
         return group(name, {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])},
                      [academy_ui.sky(name + "-sky"), frame], modal={"initialFocus": focus, "back": back})
@@ -1022,9 +1014,8 @@ def load_browser(doc, rows, chosen, root):
     for part in parts:
         declare_visibility(part)
     shown("jk-load-panel", active)
-    frame = group("jk-load-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                                    "margin-left": length(-480), "overflow": keyword("hidden")}, parts)
-    return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, academy_ui.wide_frame(doc, frame, ja))
+    frame = group("jk-load-frame", classic_menu.canvas(), parts)
+    return group("jk-load-panel", {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, 1])}, classic_menu.wide_frame(doc, frame, ja, academy_ui.sky))
 
 
 def video_warning(doc, live, can_apply, setup=False):
@@ -1101,8 +1092,7 @@ def video_warning(doc, live, can_apply, setup=False):
                                         "opacity": number(1)},
                                [glow, caption], control={"role": "button", "label": key(index), "event": ("jk-" + event if setup else event),
                                                          "detail": index, "states": states}))
-        frame = group(name + "-frame", {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                                         "margin-left": length(-480)}, nodes)
+        frame = group(name + "-frame", classic_menu.canvas(clip=False), nodes)
         doc.bind(name + ".visible", name, "display", _sel(visible, "block", "none"))
         pages.append(group(name, {**FULL, "display": keyword("none"), "background-color": colour([0, 0, 0, .65])},
                            [frame], modal={"initialFocus": name + "-discard", "back": "jk-cancel-tail" if setup else "continueEditing"}))
@@ -1430,12 +1420,10 @@ def campaign_bindings(doc, root):
                 {"op": "setState", "values": {"jk.deviceTitle": game, "jk.bindTitle": 0}},
                 *doc.events["tab_mouse"], {"op": "focus", "control": "tab-mouse"}]))
         frame = prefix + "page"
-        layer = group(frame, {**absolute(top=0, width=960, height=720), "left": length(50, "%"),
-                              "margin-left": length(-480), "overflow": keyword("hidden"),
-                              "display": keyword("none")}, layers)
+        layer = group(frame, {**classic_menu.canvas(), "display": keyword("none")}, layers)
         doc.bind(frame + ".show", frame, "display", _sel(visible, "block", "none"))
         if ja:
-            root["children"].extend(academy_ui.wide_frame(doc, layer, visible, ("onActivate", "jkBindings", "jkReturnDevices")))
+            root["children"].extend(classic_menu.wide_frame(doc, layer, visible, academy_ui.sky, ("onActivate", "jkBindings", "jkReturnDevices")))
         else:
             root["children"].append(layer)
 
@@ -1499,12 +1487,8 @@ def _game_panel(doc, prefix, ja, caption, rect, detail, arena=False):
             verb = {46: "jkChoice46", 51: "jkLanguage", 52: "jkVoice", 55: "jkFootsteps"}[row]
             entries = [(f"#str_{(989910 if row == 51 else base) + value}", index)
                        for index, value in enumerate(choices)]
-            control = academy_ui.dropdown(doc, panel, name, verb, entries, _s(field), children, caption, gameplay=True)
-            states = doc.states(name, {
-                state: [(text["id"], "color", colour(hot if active else idle))]
-                for state, active in (("default", False), ("hover", True), ("focus", True),
-                                      ("pressed", True), ("disabled", False))
-            })
+            control = classic_menu.dropdown(doc, panel, name, verb, entries, _s(field), children, caption, gameplay=True)
+            states = classic_menu.focus_states(doc, name, text, idle, active=hot)
             props = rect(x, y, w, height)
             if row == 52:
                 props["display"] = keyword("none")
@@ -2105,7 +2089,7 @@ def setup_pages(doc, stock_nodes):
 
         def art(node, material, box):
             if ja and material in ("menu_buttonback", "menu_blendbox", "menu_blendbox2"):
-                return academy_ui.highlight(node, box)
+                return classic_menu.highlight(node, box)
             if material in ("slider", "sliderthumb"):
                 return slider_part(node, {**box, "pointer-events": keyword("none")},
                                    material == "sliderthumb", doc, show=visible)
@@ -2286,7 +2270,7 @@ def setup_pages(doc, stock_nodes):
                                          "margin-left": length(-480)}, nodes + hints)
         doc.bind(prefix + "visible", prefix + "frame", "display", _sel(visible, "block", "none"))
         if ja:
-            academy_ui.entrance(doc, frame, visible)
+            classic_menu.entrance(doc, frame, visible)
             sky = academy_ui.sky(prefix + "sky")
             sky["properties"]["display"] = keyword("none")
             doc.bind(prefix + "sky-visible", sky["id"], "display", _sel(visible, "block", "none"))

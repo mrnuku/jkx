@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Classic UI rework campaign
 
-**UI0–UI7 planned under JKX-R05.** Bring Outcast up to the widescreen
+**UI0 in progress under JKX-R05. UI1–UI7 planned.** Bring Outcast up to the widescreen
 and interaction standard of the Academy front end. Keep each game's
 retail composition, colors, typography, sounds and motion. Start with
 UI0–UI2 so both titles can use the same settings and controls before
@@ -70,6 +70,25 @@ returns to the selected home and respects installed title availability.
   retail and JKX views, transitions and actual actions in the staged
   Vulkan runtime. Record fixture, live and physical-device evidence
   separately. Keep unavailable hardware and service checks explicit.
+
+### UI0 baseline and shared components
+
+The hidden Vulkan home cycle exercised JK2SP → JK3SP → JK3MP → JK2MP
+→ JK2SP with pointer and focus input. All three runs reached the expected
+home and initial focus. SDL resized the requested 960, 1280 and 1680 by
+720 windows on the secondary display. The Hungarian, German and French
+captures measured 970×752, 1290×752 and 1690×752 respectively.
+`tools/tests/jkx_ui_home_cycle.py` checks the requested initial swapchain
+and each capture against its latest drawable. Exact aspect ratios still
+need separate qualification. The German Outcast home shows black side
+bands beside the original centered artwork.
+
+`tools/jkx/ui/classic_menu.py` owns the centered canvas, independent
+background and entrance layers, vector focus strip, control feedback
+and dropdowns. The Academy sky and projector stay with Academy.
+`python tools/jkx/ui/generate.py --check` matched all 72 documents
+before and after extraction. This preserves existing actions and geometry,
+including the browser activation issue tracked separately below.
 
 ## Enhanced Encounters campaign
 

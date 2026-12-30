@@ -18,9 +18,9 @@ def cycle(q4, width, language):
     config = game / "configs" / (label + ".cfg")
     config.parent.mkdir(parents=True, exist_ok=True)
     settings = {
-        "r_screen": 0, "r_mode": -1, "r_windowWidth": width, "r_windowHeight": 720,
+        "r_screen": 1, "r_mode": -1, "r_windowWidth": width, "r_windowHeight": 720,
         "r_customWidth": width, "r_customHeight": 720, "r_fullscreenDesktop": 0,
-        "r_borderless": 1, "r_borderlessDefaultMigrated": 1,
+        "r_borderless": 0, "r_borderlessDefaultMigrated": 1,
         "r_multiSamples": 0, "in_mouse": 0, "in_joystick": 0, "s_noSound": 1,
         "ui_retained": 1, "cg_hudStyle": "classic", "ui_jediHome": HOMES[0],
         "com_showFPS": 0, "com_showLightCount": 0, "developer": 0, "sys_lang": language,
@@ -60,12 +60,19 @@ def cycle(q4, width, language):
     expected.insert(1, "jk2sp-front-loadGame")
     if tuple(choices) != HOMES or focus != expected or f"Vulkan: created swapchain {width}x720" not in log:
         raise ValueError(f"{path}: unexpected cycle {choices}, focus {focus}")
+    # SDL may resize the hidden surface when moving to the second screen.
+    # Use the drawable Vulkan actually presented for each screenshot.
     for shot in shots:
+        before, written, _ = log.partition("Wrote screenshots/" + shot.name)
+        sizes = re.findall(r"Vulkan: created swapchain (\d+)x(\d+)", before)
+        if not written or not sizes:
+            raise ValueError(f"Missing Vulkan capture {shot}")
+        drawable = tuple(map(int, sizes[-1]))
         with shot.open("rb") as stream:
             header = stream.read(24)
-        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:]) != (width, 720):
+        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:]) != drawable:
             raise ValueError(f"Unexpected frame {shot}")
-    print(f"Passed {label}, review {shots[0].parent}", flush=True)
+    print(f"Passed {label} at {drawable}, review {shots[0].parent}", flush=True)
 
 
 if __name__ == "__main__":
