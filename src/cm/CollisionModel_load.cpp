@@ -1594,8 +1594,8 @@ idFixedWinding *idCollisionModelManagerLocal::WindingOutsideBrushes( idFixedWind
 	if ( cm_windingList->numWindings == 1 ) {
 		return &cm_windingList->w[0];
 	}
-	// if not the world model
-	if ( numModels != 0 ) {
+	// Only the world can be clipped by the static area tree.
+	if ( procNodes == NULL ) {
 		return w;
 	}
 	// check if winding fragments would be chopped away by the proc BSP tree
@@ -2945,13 +2945,9 @@ void idCollisionModelManagerLocal::PolygonFromWinding( idCollisionModelLocal *mo
 
 	contents = material->GetContentFlags();
 
-	// if this polygon is part of the world model
-	if ( numModels == 0 ) {
-		// if the polygon is fully chopped away by the proc bsp tree
-		if ( ChoppedAwayByProcBSP( *w, plane, contents ) ) {
-			model->numRemovedPolys++;
-			return;
-		}
+	if ( ChoppedAwayByProcBSP( *w, plane, contents ) ) {
+		model->numRemovedPolys++;
+		return;
 	}
 
 	// get one winding that is not or only partly contained in brushes
@@ -4443,6 +4439,13 @@ void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool f
 			mapEnt = buildMapFile->GetEntity(i);
 
 			idCollisionModelLocal *collisionModel = CollisionModelForMapEntity( buildMapFile, mapEnt );
+			if ( i == 0 ) {
+				// dmap can compile several maps with other models still cached.
+				// Limit BSP clipping to entity zero regardless of cache occupancy.
+				Mem_Free( procNodes );
+				procNodes	 = NULL;
+				numProcNodes = 0;
+			}
 			if ( collisionModel != NULL ) {
 				StoreModel( collisionModel, i == 0 ? 0 : -1 );
 				if ( numInlinedProcClipModels > 0 && numModels == PROC_CLIPMODEL_INDEX_START ) {
@@ -4450,10 +4453,6 @@ void idCollisionModelManagerLocal::BuildModels( const idMapFile *mapFile, bool f
 				}
 			}
 		}
-
-		// free the proc bsp which is only used for data optimization
-		Mem_Free( procNodes );
-		procNodes = NULL;
 
 		// write the collision models to a file
 		WriteCollisionModelsToFile( mapFile->GetName( ), 0, numModels, mapFile->GetGeometryCRC( ), savePath );
