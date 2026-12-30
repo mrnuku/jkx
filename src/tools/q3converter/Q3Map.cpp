@@ -1,5 +1,6 @@
 // Copyright (C) 2026 JKX
 #include "Q3Map.h"
+#include "Q3Encounter.h"
 #include "../../idlib/containers/HashIndex.h"
 #include "../../game/jkx/common/script/BehaviorFields.h"
 #include "Q3ArenaNPC.h"
@@ -6063,6 +6064,9 @@ static bool WriteMapRunner( const bspView_t &bsp, mapWriter_t &out, const mapSet
 	}
 	if ( runner.faller ) {
 		return WriteFaller( out, runner );
+	}
+	if ( !settings.multiplayerArena && ( runner.actorSpawnDef[ 0 ] || runner.actorKind != MAP_ACTOR_NONE ) ) {
+		++report.encounters[ EncounterDecision( settings, runner ) ];
 	}
 	if ( runner.actorSpawnDef[ 0 ] != '\0' ) {
 		return WriteActorSpawner( out, settings, report, runner );

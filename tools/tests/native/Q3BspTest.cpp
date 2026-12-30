@@ -13,6 +13,7 @@
 #include "src/tools/q3converter/Q3Lwo.h"
 #include "src/tools/q3converter/Q3Md3.h"
 #include "src/tools/q3converter/Q3Map.h"
+#include "src/tools/q3converter/Q3Encounter.h"
 #include "src/tools/q3converter/Q3ArenaNPC.h"
 #include "src/tools/q3converter/Q3GestureSound.h"
 #include "src/tools/q3converter/Q3AnimationFire.h"
@@ -5493,6 +5494,69 @@ static void TestPointTriangleOcclusion( ) {
 	Check( trace.Build( bsp, opaque, 1, settings, work ) &&
 			   TrimPointLight( bsp, world, light, rays, settings.limits, work, bounds, &trace ) && !bounds.trimmed,
 		   "ineligible material trimmed a point light" );
+}
+
+static void TestEncounterSources( ) {
+	static const char	  text[] = R"map({ classname worldspawn }
+{ classname NPC_Stormtrooper targetname wave }
+{ classname NPC_Stormtrooper spawnscript first }
+{ classname NPC_Stormtrooper closetarget next }
+{ classname NPC_Stormtrooper message key }
+)map";
+	idList<unsigned char> bytes	 = EntityFixture( text, sizeof( text ) );
+	bspView_t			  bsp;
+	entityView_t		  entities;
+	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ) && entities.Open( bsp ), "encounter sources" );
+	mapSettings_t settings;
+	settings.entities		= &entities;
+	mapScriptRunner_t actor = { };
+	actor.actorSpawnCombat	= true;
+	idStr::Copynz( actor.targetName, "wave", sizeof( actor.targetName ) );
+	for ( int title = 0; title < 2; ++title ) {
+		settings.academyScene = title != 0;
+		settings.jk2Campaign  = !settings.academyScene;
+		idStr::Copynz( actor.actorSpawnDef, title ? "academy_snowtrooper" : "stormtrooper",
+					   sizeof( actor.actorSpawnDef ) );
+		const encounterDecision_t expected[] = { ENCOUNTER_ELIGIBLE, ENCOUNTER_SCRIPT, ENCOUNTER_OBJECTIVE,
+												 ENCOUNTER_CARRIER };
+		for ( int i = 1; i <= 4; ++i ) {
+			actor.sourceEntity = i;
+			Check( EncounterDecision( settings, actor ) == expected[ i - 1 ], "wave, raw script, target and carrier" );
+		}
+		actor.sourceEntity		  = 1;
+		settings.multiplayerArena = true;
+		Check( EncounterDecision( settings, actor ) == ENCOUNTER_UNSUPPORTED, "no MP encounters" );
+		settings.multiplayerArena = false;
+		actor.actorSpawnFlags	  = 32;
+		Check( EncounterDecision( settings, actor ) == ENCOUNTER_CINEMATIC, "cinematic infantry" );
+		actor.actorSpawnFlags = 0;
+		actor.actorCount	  = -1;
+		Check( EncounterDecision( settings, actor ) == ENCOUNTER_REPEAT, "no unbounded reinforcement waves" );
+		actor.actorCount			 = 1;
+		const char *protectedRoles[] = { "jan",
+										 "rosh_penin_noforce",
+										 "academy_kyle",
+										 "academy_boba_fett",
+										 "tavion",
+										 "academy_stormtrooper_boss",
+										 "gonk",
+										 "academy_mouse",
+										 "default_imperial",
+										 title ? "outcast_storm_pair" : "academy_storm_pair" };
+		for ( const char *role : protectedRoles ) {
+			Check( EncounterRole( role, settings.academyScene ) == encounterRole_t::Protected,
+				   "protected encounter profile" );
+		}
+	}
+	settings.academyScene	 = false;
+	settings.jk2Campaign	 = true;
+	actor.actorSpawnDef[ 0 ] = 0;
+	actor.actorKind			 = MAP_ACTOR_STORMTROOPER;
+	Check( EncounterDecision( settings, actor ) == ENCOUNTER_SCRIPT, "direct actor identity" );
+	actor.targetName[ 0 ] = 0;
+	Check( EncounterDecision( settings, actor ) == ENCOUNTER_ELIGIBLE, "direct ordinary infantry" );
+	actor.actorKind = MAP_ACTOR_JAN_ARMED_READY;
+	Check( EncounterDecision( settings, actor ) == ENCOUNTER_PROTECTED, "direct companion" );
 }
 
 static void TestWorldRay( ) {
@@ -12366,6 +12430,7 @@ int main( int argc, char **argv ) {
 	TestProjectorSourceWalls( );
 	TestWorldTriangleOcclusion( );
 	TestPointTriangleOcclusion( );
+	TestEncounterSources( );
 	TestWorldRay( );
 	TestCoreShieldBevels( );
 	TestBaseCoolantHurt( );

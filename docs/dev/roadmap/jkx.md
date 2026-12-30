@@ -8,7 +8,7 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## Enhanced Encounters campaign
 
-**E0–E8 planned under JKX-R05.** Offer optional reinforcements on every JK2SP
+**E0 complete under JKX-R05. E1–E8 pending.** Offer optional reinforcements on every JK2SP
 and JK3SP map with eligible enemies. Keep the original campaign as the default.
 Treat this as a replayability feature outside retail parity scoring. Leave
 JK2MP and JK3MP exports, spawning, settings and network traffic unchanged.
@@ -30,6 +30,30 @@ or upgrade an authored actor.
 | E6 | Persist campaign settings, seed, activation identity, selected variants and consumed slots across saves, restarts and map transitions. Derive stable draws from the seed, map, source entity, wave and slot without consuming scripted randomness. Verify no rerolls or duplicate reinforcements after reload, reproducible explicit seeds and independent new campaigns. |
 | E7 | Add localized Campaign modifiers to both JKX RmlUi new-game flows. Offer density Original/2×/3×/4×, enemy variety Original/Moderate/High, equipment Off/Moderate/Heavy and automatic or explicit seed. Default to Original, Original, Off and automatic. Explain that only extras vary and space limits actual numbers. Preserve ordinary difficulty selection. |
 | E8 | Audit every SP map for eligible sources, requested, accepted and rejected slots by tier and reason. Qualify representative encounters, original-mode regressions, save/load, performance and MP isolation. Publish measured limits and unresolved cases separately from conversion coverage. |
+
+### E0 source inventory
+
+The read-only survey of 110 loose map files found the following combat
+spawners. Each exclusion column counts the first applicable reason visible
+in the staged output. These are candidate sources before floor checks.
+
+| Title | Maps with combat spawners | Total | Cinematic or special collision flags | Key | Protected or unreviewed role | Objective | Script or alias | Candidates |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| JK2SP | 25 | 1,067 | 36 | 32 | 297 | 61 | 446 | 195 |
+| JK3SP | 30 | 1,322 | 96 | 6 | 760 | 8 | 252 | 200 |
+
+Separate cinematic spawners numbered 54 and 249 respectively. The direct
+actor path included five Outcast stormtroopers, three security officers
+and four companion or cinematic actors. Academy used spawners. Keep incoming
+wave names eligible. Preserve the identity of direct named actors.
+
+The initial approved profiles cover ordinary stormtroopers, swamp and snow
+troopers and Academy saboteurs. Keep other families protected pending role,
+equipment and hull review in E5. Native export reports include raw BSP and
+runner checks that older maps cannot express. Compare those counts at E3.
+The Release RBSP fixture passed both titles' source, skill-independent
+trigger, protected identity, callback, key, repeat and MP exclusion checks.
+No reinforcement gameplay or live qualification yet.
 
 ### Encounter qualification
 

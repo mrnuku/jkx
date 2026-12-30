@@ -559,7 +559,20 @@ struct mapStart_t {
 	char  spawnGroup[ 128 ];
 };
 
+enum encounterDecision_t {
+	ENCOUNTER_ELIGIBLE,
+	ENCOUNTER_CINEMATIC,
+	ENCOUNTER_CARRIER,
+	ENCOUNTER_PROTECTED,
+	ENCOUNTER_REPEAT,
+	ENCOUNTER_OBJECTIVE,
+	ENCOUNTER_SCRIPT,
+	ENCOUNTER_UNSUPPORTED,
+	ENCOUNTER_DECISIONS
+};
+
 struct mapReport_t {
+	int					 encounters[ ENCOUNTER_DECISIONS ] = { };
 	bool				 requiresRenderModel = false;
 	mapError_t			 error = MAP_OK;
 	geometryDiagnostic_t geometry;

@@ -503,6 +503,14 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			idFile_Memory buffer;
 			idFile &destination = rules.finalEdits ? static_cast<idFile &>( buffer ) : *static_cast<idFile *>( file );
 			success				= WriteMap( bsp, modelIndex, destination, settings, mapReport );
+			if ( success && !settings.multiplayerArena && modelIndex == 0 ) {
+				const int *counts = mapReport.encounters;
+				common->Printf( "jkxQ3Convert: encounter sources eligible %d cinematic %d carrier %d protected %d "
+								"repeat %d objective %d script %d unsupported %d\n",
+								counts[ ENCOUNTER_ELIGIBLE ], counts[ ENCOUNTER_CINEMATIC ], counts[ ENCOUNTER_CARRIER ],
+								counts[ ENCOUNTER_PROTECTED ], counts[ ENCOUNTER_REPEAT ], counts[ ENCOUNTER_OBJECTIVE ],
+								counts[ ENCOUNTER_SCRIPT ], counts[ ENCOUNTER_UNSUPPORTED ] );
+			}
 			if ( success && ( mapReport.vehicleCount || mapReport.deferredVehicles ) ) {
 				common->Printf( "jkxQ3Convert: mobile actors %d deferred %d\n", mapReport.vehicleCount,
 								mapReport.deferredVehicles );
