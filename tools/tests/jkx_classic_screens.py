@@ -74,11 +74,11 @@ GAMEPLAY = (
     ("JK3MP", "saber_setup", "focusCategory", "jk3mp/SaberMenuHud.inl", "In-match saber editor", "Live UI7 — Cancel retained single_5. Dual and staff previews changed colors during play. The final staff bound both blades on respawn."),
     ("MP", "arena_popup", "panel", "mp/hud/ArenaPopup.inl", "Arena popup, bot and voice actions", "Live UI7 — Both hosts edited a bot and canceled without spawning. Academy opened Attack and canceled voice. Outcast declined the Academy shortcut."),
     ("MP", "arena_network", "lag", "mp/hud/ClassicHud.cpp", "Lag indicator or disconnect icon", "Live UI7 — Both clients showed the interruption warning during packet loss. It cleared on recovery and red history bars aged out."),
-    ("JK3MP", "arena_hacking", "fill", "mp/hud/ClassicHud.cpp", "Hacking progress", "Unverified — Start and interrupt hacking on a compatible objective."),
+    ("JK3MP", "arena_hacking", "fill", "mp/hud/ClassicHud.cpp", "Hacking progress", "Live UI7 — A temporary timed use trigger on Korriban shrank the yellow bar during use. Releasing cleared the icon and bar."),
     ("JK3MP", "classic_siege", "backdrop", "jk3mp/hud/SiegeMenu.inl", "Siege class selection", "Live UI5 — Request invalid_ui5 and compare with accepted class 33."),
     ("JK3MP", "classic_briefing", "mappic", "jk3mp/hud/SiegeMenu.inl", "Siege briefing", "Live UI5 — Open as a team member and confirm spectator denial."),
     ("JK3MP", "classic_objectives", "objectives", "jk3mp/hud/SiegeMenu.inl", "Siege objectives", "Live UI5 — Inspect as spectator and release with Escape."),
-    ("JK3MP", "classic_round", "message", "jk3mp/hud/SiegeMenu.inl", "Round result", "Unverified — Complete a round and check the winner before the next spawn."),
+    ("JK3MP", "classic_round", "message", "jk3mp/hud/SiegeMenu.inl", "Round result", "Live UI7 — Korriban objective six gave the Jedi and Dark Jedi distinct result messages. Escape restored Match results on both sides."),
 )
 
 # The native status array is indexed by enum order, not document name.
@@ -100,8 +100,8 @@ STATUS = (
     ("MP", "network", "chart", "Lagometer samples", "Live UI7 — Both clients showed latency and loss columns at 100 ms delay, 20 ms jitter and 5% loss. The loss columns cleared after recovery."),
     ("MP", "powers", "phase", "Active power icons", "Live UI7 — Both clients showed rank-one Seeing and cleared the icon on expiry. Server and client agreed on the ten-second duration."),
     ("MP", "scores", "rank", "Score display", "Fixture UI6 — Check rank clearance above the network graph."),
-    ("JK3MP", "radar", "contacts", "Siege radar and brackets", "Unverified — Enter Siege and track a moving radar contact."),
-    ("JK3MP", "siege", "frame.x", "Siege clock", "Fixture UI6 — Check Siege headings and compare against a running round."),
+    ("JK3MP", "radar", "contacts", "Siege radar and brackets", "Live UI7 — The green teammate arrow moved with the third Korriban player. Fighter brackets remain separate."),
+    ("JK3MP", "siege", "frame.x", "Siege clock", "Live UI7 — Korriban showed the red attacker and green defender timers below radar. The attacker clock advanced with elapsed match time."),
     ("MP", "duel", "phase", "Duel opponents and Power Duel roles", "Live UI7 — Academy Power Duel showed 150 health for the lone player and 100 each for the pair. Ordinary Duel opponent display remains fixture-only."),
     ("MP", "team", "top", "Team status", "Live UI7 — Opposing clients showed their own names on red and blue rows in both titles. Mid-match switching remains separate."),
     ("MP", "chat", "rowCount", "Chat lines", "Live UI7 — Six team messages at 125% HUD scale left four configured Outcast rows and five Academy rows above the dials. Both cleared after expiry."),

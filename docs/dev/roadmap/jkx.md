@@ -479,12 +479,32 @@ after the 4.5 second lifetime. The test checks the colored body rows
 against the play and expired frames. It does not check remote chat
 delivery or physical pointer input.
 
+Run `tools/tests/jkx_ui_siege_match.py --q4 <retail-root>` for three
+720p Vulkan clients on Siege Korriban. The red attack timer advanced
+from 0:15 to 0:20 alongside the match clock. Defense showed 0:21 in
+green. The third player ran from the starting area and the teammate
+arrow on the defender's radar moved 21 pixels vertically. The fixture
+selects the observer from the actual team assignment.
+
+The host spawned a temporary 5.5 second use trigger on the unchanged
+map. The yellow bar narrowed from 68 to 27 pixels, then disappeared
+with its icon on release. This covers contact, use and interruption.
+Korriban does not have an authored timed console.
+
+Two server activations revealed and completed the hidden final objective
+directly. The objective mask was 32 and the first team won 1–0. The Jedi
+read that they had stopped the resurrection and the Dark Jedi saw their
+failure to defend the sarcophagus. Escape returned both to the same
+three-player Match results table with 40 points for the activator.
+This tests the result handoff. The preceding objectives, timed rematch,
+reinforcement clock and fighter brackets remain outside this run.
+
 The earlier UI0–UI6 follow-ups remain limited to the evidence above and
 in the inventory. Physical keyboard, pointer, gamepad and touchscreen
 delivery still need device checks. Repeat the home and settings routes
 with real devices, including a reduced-motion return from a popup.
-Live checks remain for interrupted transfers, Siege results, stationary
-emplacements and intermission. Recheck the UI3 Vulkan vertex ring warnings during campaign
+Live checks remain for interrupted transfers, stationary emplacements
+and other modes' intermissions. Recheck the UI3 Vulkan vertex ring warnings during campaign
 entry separately from the home captures. This audit does not certify
 every screen in every language or establish complete retail equivalence.
 
