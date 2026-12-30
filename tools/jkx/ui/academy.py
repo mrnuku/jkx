@@ -58,7 +58,7 @@ def movie_window(movie):
                     mask={"paths": [ui.path("disc", circle, fill=ui.solid([1, 1, 1, 1]))]})
 
 
-def projector(doc, name, rim):
+def projector(doc, name, rim, visible=None):
     """main.menu uses a stationary reticle and a separately rotating bezel."""
     paths = []
     ink = "#6464eb"
@@ -107,7 +107,14 @@ def projector(doc, name, rim):
         doc.timelines.add(name + "-turn", 72000, [
             ui.track(name, "transform", [(0, ui.transform()), (72000, end)])
         ], iterations=0)
-        doc.events.setdefault("onActivate", []).append({"op": "playTimeline", "timeline": name + "-turn"})
+        spin = {"op": "playTimeline", "timeline": name + "-turn"}
+        if visible is None:
+            doc.events.setdefault("onActivate", []).append(spin)
+        else:
+            for event in ("onActivate", "jediStay"):
+                doc.events.setdefault(event, []).append({
+                    "op": "if", "condition": {"op": "&&", "args": [visible, {"op": "!", "args": [_s("motion_reduced")]}]},
+                    "then": [spin]})
         props = {**rect(193, 145, 256, 256), "transform": ui.transform()}
     else:
         for radius in (37.2, 64.5, 110.2):

@@ -11,14 +11,20 @@ import classic_menu
 from slider import slider_part
 
 
+ARENA_EMBLEMS = ((-77, 84, 248, 248), (-18, 168, 248, 248))
+
+
 def _emblem(doc, ident, visible, box):
-    # The converter computes Item_Model_Paint's origin from MD3 frame zero.
+    # Both Outcast Item_Model_Paint paths set yaw to refdef.time / 20.
+    # The converter computes the view origin from MD3 frame zero.
+    doc.state.setdefault("motion_reduced", {"type": "boolean", "initial": False,
+                                            "cvar": "ui_retainedReducedMotion"})
     doc.bind(ident + ".visible", ident, "display", _sel(_and(visible, _not(_eq(_s("jk.logo"), ""))), "block", "none"))
     return {"id": ident, "type": "model",
             "properties": {**box, "display": keyword("none"), "pointer-events": keyword("none")},
             "scene": {"parts": [{"model": _s("jk.logo")}], "lights": [], "camera": [0, 0, 0],
                       "origin": [_s("jk.logo" + axis) for axis in "XYZ"],
-                      "rotation": [0, 90, 0], "rotationSpeed": 3, "fov": 45}}
+                      "rotation": [0, 0, 0], "rotationSpeed": _sel(_s("motion_reduced"), 0, 20), "fov": 45}}
 
 # Both retail main.menu documents layer the side windows above the video.
 ACADEMY_TITLE_ART = [

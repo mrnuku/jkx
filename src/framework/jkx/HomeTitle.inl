@@ -45,6 +45,7 @@ void idSessionLocal::HandleJediHome( idUserInterface *gui ) {
 		if ( route == "creditsBack" ) {
 			gui->SetStateBool( "jedi.credits", false );
 			gui->StateChanged( common->GetPresentationTime( ) );
+			gui->HandleNamedEvent( "jediStay" );
 			if ( menuSoundWorld ) {
 				menuSoundWorld->PlayShaderDirectly( home.title == 2 ? "sound/jk2/interface/button1"
 																	: "sound/jk3/interface/esc" );
@@ -87,6 +88,8 @@ void idSessionLocal::HandleJediHome( idUserInterface *gui ) {
 		}
 		if ( installed.Supports( home ) ) {
 			Session_PublishJediHome( gui, home, installed );
+			// A title or mode switch keeps the same document active.
+			gui->HandleNamedEvent( "jediStay" );
 			if ( menuSoundWorld ) {
 				menuSoundWorld->PlayShaderDirectly( home.title == 3 ? "sound/jk3/interface/button1"
 																	: "sound/jk2/interface/button1" );

@@ -4,7 +4,7 @@ from build_retained_screens import (FULL, absolute, colour, group, keyword, labe
                                     number, picture, track, transform, typeface)
 from academy import movie_window, projector, sky, wings
 from classic_menu import canvas as menu_canvas, wide_frame
-from retained_jedi import ACADEMY_TITLE_ART, classic_name_field, _emblem, _logo_state, _creation
+from retained_jedi import ARENA_EMBLEMS, ACADEMY_TITLE_ART, classic_name_field, _emblem, _logo_state, _creation
 from retained_join_game import _and, _eq, _ne, _not, _or, _s, _sel
 from retained_saves import PLACEHOLDER
 
@@ -79,7 +79,7 @@ def classic_play(doc, stock, returns):
                         ("menu3r", (75, 0, 60, 480)), ("menu4", (143, 12, 470, 93)),
                         ("menu2", (-255, -50, 600, 600)), ("menu2r", (-195, 35, 600, 600))):
         art(shader, shader, box, outcast, "jk2")
-    for i, box in enumerate(((-78, 83, 250, 250), (-19, 167, 250, 250))):
+    for i, box in enumerate(ARENA_EMBLEMS):
         panels.append(_emblem(doc, f"play-logo{i}", _and(visible, outcast), rect(*box)))
     for shader, box in (("menu2b", (-155, 50, 400, 400)), ("menu2br", (-95, 135, 400, 400)),
                         ("menu_line", (125, 136, 500, 4)), ("menu_blendbox", (150, 145, 450, 16))):
