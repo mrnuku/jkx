@@ -559,6 +559,28 @@ void ClipSidesByTree( uEntity_t *e ) {
 
 //=================================================================================
 
+// Inline meshes can have welded corners displaced from their supporting
+// plane. Only classify the face as coplanar if an original vertex anchors
+// it, the normals agree and the entire triangle fits the weld band.
+// Use the original triangle even after earlier splits produced slivers.
+static int InlineFaceChild( const mapTri_t *tri, const idPlane &split ) {
+	bool anchored = false;
+	for ( int i = 0; i < 3; ++i ) {
+		const float distance = idMath::Fabs( split.Distance( tri->v[ i ].xyz ) );
+		if ( distance > 0.25f ) {
+			return -1;
+		}
+		anchored |= distance <= ON_EPSILON;
+	}
+	if ( !anchored ) {
+		return -1;
+	}
+	idPlane face;
+	PlaneForTri( tri, face );
+	const float facing = face.Normal( ) * split.Normal( );
+	return idMath::Fabs( facing ) >= 0.999f ? int( facing < 0.0f ) : -1;
+}
+
 /*
 ====================
 ClipTriIntoTree_r
@@ -567,7 +589,7 @@ This is used for adding curve triangles
 The winding will be freed before it returns
 ====================
 */
-void ClipTriIntoTree_r( idWinding *w, mapTri_t *originalTri, uEntity_t *e, node_t *node ) {
+static void ClipTriIntoTree_r( idWinding *w, mapTri_t *originalTri, uEntity_t *e, node_t *node, bool inlineModel ) {
 	idWinding		*front, *back;
 
 	if ( !w ) {
@@ -575,11 +597,17 @@ void ClipTriIntoTree_r( idWinding *w, mapTri_t *originalTri, uEntity_t *e, node_
 	}
 
 	if ( node->planenum != PLANENUM_LEAF ) {
-		w->Split( dmapGlobals.mapPlanes[ node->planenum ], ON_EPSILON, &front, &back );
+		const idPlane &split = dmapGlobals.mapPlanes[ node->planenum ];
+		const int	   child = inlineModel ? InlineFaceChild( originalTri, split ) : -1;
+		if ( child >= 0 ) {
+			ClipTriIntoTree_r( w, originalTri, e, node->children[ child ], true );
+			return;
+		}
+		w->Split( split, ON_EPSILON, &front, &back );
 		delete w;
 
-		ClipTriIntoTree_r( front, originalTri, e, node->children[0] );
-		ClipTriIntoTree_r( back, originalTri, e, node->children[1] );
+		ClipTriIntoTree_r( front, originalTri, e, node->children[ 0 ], inlineModel );
+		ClipTriIntoTree_r( back, originalTri, e, node->children[ 1 ], inlineModel );
 
 		return;
 	}
@@ -604,7 +632,6 @@ void ClipTriIntoTree_r( idWinding *w, mapTri_t *originalTri, uEntity_t *e, node_
 	delete w;
 	return;
 }
-
 
 
 //=============================================================
@@ -754,7 +781,7 @@ AddMapTriToAreas
 Used for curves and inlined models
 ==================
 */
-void AddMapTriToAreas( mapTri_t *tri, uEntity_t *e ) {
+static void AddMapTriToAreas( mapTri_t *tri, uEntity_t *e, bool inlineModel = false ) {
 	int				area;
 	idWinding		*w;
 
@@ -766,7 +793,7 @@ void AddMapTriToAreas( mapTri_t *tri, uEntity_t *e ) {
 	if ( dmapGlobals.fullCarve ) {
 		// always fragment into areas
 		w = WindingForTri( tri );
-		ClipTriIntoTree_r( w, tri, e, e->tree->headnode );
+		ClipTriIntoTree_r( w, tri, e, e->tree->headnode, inlineModel );
 		return;
 	}
 
@@ -795,7 +822,7 @@ void AddMapTriToAreas( mapTri_t *tri, uEntity_t *e ) {
 	} else {
 		// fragment into areas
 		w = WindingForTri( tri );
-		ClipTriIntoTree_r( w, tri, e, e->tree->headnode );
+		ClipTriIntoTree_r( w, tri, e, e->tree->headnode, inlineModel );
 	}
 }
 
@@ -904,7 +931,7 @@ void PutPrimitivesInAreas( uEntity_t *e ) {
 						mapTri.v[k].normal = tri->verts[tri->indexes[j+k]].normal * axis;
 						mapTri.v[k].st = tri->verts[tri->indexes[j+k]].st;
 					}
-					AddMapTriToAreas( &mapTri, e );
+					AddMapTriToAreas( &mapTri, e, true );
 				}
 			}
 		}
