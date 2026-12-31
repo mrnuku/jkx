@@ -355,7 +355,7 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-[ICARUS bindings IB0–IB11](roadmap/jkx.md#icarus-binding-campaign) is open under JKX-R05 for JK2SP and JK3SP. IB0–IB10 passed structural checks across 103 maps. IB11 verifies live behavior on all 61 scripted maps.
+[ICARUS bindings IB0–IB11](roadmap/jkx.md#ib11-final-results) passed structural checks on 103 maps and Vulkan entry on 59 SP maps plus two Siege maps under JKX-R05. See the representative behavior checks and retail dependencies.
 
 [Classic UI rework UI0–UI7](roadmap/jkx.md#classic-ui-rework-campaign) completed under JKX-R05. The [screen inventory](jkx-classic-screens.md) records 93 live entries and one separate host. [Qualification limits](roadmap/jkx.md#ui7-evidence-and-limits) cover physical input and unavailable services.
 

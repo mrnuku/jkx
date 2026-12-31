@@ -8,7 +8,8 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 ## ICARUS binding campaign
 
-**IB0–IB10 structurally complete, IB11 live qualification open under JKX-R05 for JK2SP and JK3SP.** A retail-compatible
+**IB0–IB11 complete under JKX-R05 for JK2SP and JK3SP.** See
+[final results and limits](#ib11-final-results). A retail-compatible
 map using supported classes and operations should need no new map names,
 entity numbers, actor aliases or task sequences in C++. Keep the existing
 [ICARUS library](#icarus-campaign) and [map exports](#retail-map-export-campaign).
@@ -52,7 +53,7 @@ triggers. Retain the Yavin1b Rosh and Kejim Post Jan checks as regressions.
 | IB8 | IB5, IB7 | Complete. Resolve ROFF paths and receivers from scripts and map data. Preserve multiple tracks, ordering, waits and independent playback. Compare Kejim hall movers, crystal and flight sequences with existing output and exercise Academy motion. |
 | IB9 | IB1–IB8 | Complete. Remove superseded Kejim and Yavin adapters after comparing the generic paths. Audit numeric Jan and crystal use setters, actor-name tests, camera indices, brush counts and motion tables. Preserve explicit clearing and proven title-specific behavior. |
 | IB10 | IB9 | Complete. Re-export affected content for both titles, validate the full catalog and compare loose and packed results against IB0. Explain each remaining finding by source, owner and reproducible check. Fail on new unexplained losses. |
-| IB11 | IB10 | Load every scripted map in isolated Vulkan sessions. Exercise representative trigger chains, companion movement, cinematics, combat callbacks, interruption, save/load and cold campaign travel in both games. Record structural, compilation and live evidence separately. |
+| IB11 | IB10 | Complete. Load every scripted map in isolated Vulkan sessions. Exercise representative trigger chains, companion movement, cinematics, combat callbacks, interruption, save/load and cold campaign travel in both games. Record structural, compilation and live evidence separately. |
 
 ### Logical entity validation in mapvalidator
 
@@ -664,6 +665,61 @@ All 14 priority maps reached their installed script entry markers.
   dialogue. Sample the five Streets movers independently. T3 Stamp's
   9.5-second wall-clock delay sampled game time 34.416 with all four
   cranes active. Check pending orders with skip disabled.
+
+#### IB11 final results
+
+The final Outcast 43 and Academy 40 exports supersede the intermediate
+counts and recheck instructions above. Native mapvalidator matched all
+4,069 NPC source IDs, including 1,377 Outcast and 968 Academy scripted
+NPCs. Of 1,661 runner records, 1,651 linked. NS Hideout 256 has no
+authored use script. Nine references name seven unavailable retail
+programs, including three calls to `t3_rogue/field_off`. Keep these
+external dependencies with the source inventory owner. Recheck against
+the winning PK3 program list if the source set changes.
+
+The structural comparison in `.tmp/ib43-compare/findings.tsv` groups
+4,685 occurrences per export into 4,034 findings. These comprise 3,987
+unresolved static checks, 46 external fields and Siege Hoth 300's
+unsupported multiplayer spawn slot. Each row gives its owner and check.
+Trigger order and dynamically assigned targets still need individual
+gameplay evidence. The two Siege entries test loading only.
+
+**Final Release gate.** Both linked and installed game DLLs hashed to
+`C9B59DF206DB9914ADC5630FE4EAE8ADD7C99A3B96504C61EE8A61F28AAB4033`.
+Focused clangd diagnostics, AAS contract, RBSP, Raven text, combat
+policy, logical validator, eight comparison tests and include audit
+passed. Run `jkx_script_load.py --installed --profile <profile> --q4 <root> --resume --timeout 3600 --batch 4`
+from the test tools. The final installed report passed 25/25 JK2SP,
+34/34 JK3SP and 2/2 JK3MP entries. Each required Vulkan, the expected
+script bank, successful compiler file list and an active map marker.
+For Siege, verify the mounted script before the server locks
+`fs_debug`. These checks do not certify full campaign playthroughs.
+
+- T1 Danger start 209 lies inside monster-only brush 4379. None of the
+  131 sand creature spawners requests AAS32. Converted maps with only
+  such clipped player seeds use the native unused-hull output. Actual
+  actor seeds and failed floods retain their normal checks.
+- `jkx_ib_callbacks.py` confirmed T2 Trip's intro and triggered ending
+  swoops held `BOTH_CIN_1` and `BOTH_CIN_8` on their own rigs. Triggering
+  the ending directly skips the rider encounter, so this does not prove
+  rider cleanup. With timed dialogue, Doom Comm's Kyle reached his stop
+  and Yavin Final's prisoner held `BOTH_CROUCH3` on both channels.
+- All seven Outcast pivots passed. Observe the full 36-second second
+  pod loop on NS Streets. All four Yavin Canyon aliases resolved to live
+  walkers after squad activation. T3 Stamp's cinematic autosave sampled
+  the first crane moving and the fourth still pending at 9.280 seconds.
+  Reload restored that state at 9.408 and all four advanced afterward.
+- `jkx_ib_log.py` retained seven startup diagnostics. Artus Detention
+  lacks `upper_booth1`. T2 Rancor 501 names `script_camTarget1` in
+  `fakeplayerspawn` without a matching BSP receiver. Check both against
+  retail entity data before changing conversion. The four Canyon orders
+  precede spawning. Yavin Courtyard 1235 tries to kill `dead_rebel1`
+  before trigger 43 spawns squad member 1332 with its own kill script.
+  Outcast `Q3_Kill` warns and returns for an absent target.
+- The Valley bounds warning remains a separate NPC placement check.
+  Inspect Desann 62 with spawn flags 224 through the cockpit scene,
+  including floor contact and the nonsolid collision mask. The binding
+  campaign did not change his authored position.
 
 ### Logical validation contract
 
