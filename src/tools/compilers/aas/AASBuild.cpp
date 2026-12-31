@@ -641,6 +641,43 @@ idBrushList idAASBuild::AddBrushesForMapFile( const idMapFile * mapFile, idBrush
 	return brushList;
 }
 
+// A retail player start can deliberately be inside monsterclip. It is
+// legal for the player but cannot seed the monster hull. Check only the
+// authored volume, before expansion or merging erases its contents.
+static bool PlayerStartInMonsterClip( const idMapEntity &world, const idVec3 &origin ) {
+	bool clipped = false;
+	for ( int i = 0; i < world.GetNumPrimitives( ); ++i ) {
+		const idMapPrimitive *primitive = world.GetPrimitive( i );
+		if ( primitive->GetType( ) != idMapPrimitive::TYPE_BRUSH ) {
+			continue;
+		}
+		const idMapBrush *brush = static_cast<const idMapBrush *>( primitive );
+		int				  side	= 0;
+		for ( ; side < brush->GetNumSides( ); ++side ) {
+			const idPlane &plane	= brush->GetSide( side )->GetPlane( );
+			const float	   distance = plane.Distance( origin );
+			// FloodFromEntities samples one unit above the origin.
+			if ( distance >= 0.0f || distance + plane.Normal( ).z >= 0.0f ) {
+				break;
+			}
+		}
+		if ( side != brush->GetNumSides( ) || side < 4 ) {
+			continue;
+		}
+		int contents = 0;
+		for ( int j = 0; j < side; ++j ) {
+			contents |= declManager->FindMaterial( brush->GetSide( j )->GetMaterial( ) )->GetContentFlags( );
+		}
+		if ( contents & ( CONTENTS_SOLID | CONTENTS_AAS_SOLID | CONTENTS_PLAYERCLIP ) ) {
+			return false;
+		}
+		if ( contents & CONTENTS_MONSTERCLIP ) {
+			clipped = true;
+		}
+	}
+	return clipped;
+}
+
 /*
 ============
 idAASBuild::CheckForEntities
@@ -661,6 +698,21 @@ bool idAASBuild::CheckForEntities( const idMapFile *mapFile, idList<int> &entity
 	}
 
 	com_editors &= ~EDITOR_AAS;
+	// With no actual navigation users and only player-only starts, use
+	// the normal unused-hull output. Never suppress a failed BSP flood.
+	if ( aasSettings->playerFlood && entityIndices.Num( ) &&
+		 mapFile->GetEntity( 0 )->epairs.FindKey( "q3_source_model" ) ) {
+		for ( int i = 0; i < entityIndices.Num( ); ++i ) {
+			const idDict &args = mapFile->GetEntity( entityIndices[ i ] )->epairs;
+			idVec3		  origin;
+			if ( idStr::Cmp( args.GetString( "classname" ), "info_player_start" ) ||
+				 !args.GetVector( "origin", "", origin ) ||
+				 !PlayerStartInMonsterClip( *mapFile->GetEntity( 0 ), origin ) ) {
+				return true;
+			}
+		}
+		entityIndices.Clear( );
+	}
 	return entityIndices.Num( ) != 0;
 }
 
