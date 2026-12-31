@@ -8467,7 +8467,7 @@ static void TestIcarusUpperHold( ) {
 			   "ICARUS timed upper hold did not translate" );
 		timed.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( timed.bytes.Ptr( ) );
-		Check( strstr( text, "owner.jkxPlayUpperAnim( \"BOTH_COCKPIT_TALKR1START\" ) || !owner.jkxSetActor( "
+		Check( strstr( text, "owner.jkxPlayUpperAnim( \"BOTH_COCKPIT_TALKR1START\" );\n\towner.jkxSetActor( "
 							 "\"SET_ANIM_HOLDTIME_UPPER\", 120 )" ) &&
 				   !strstr( strstr( text, "owner.jkxSetActor( \"SET_ANIM_HOLDTIME_" ), "while ( !!owner" ),
 			   "ICARUS timed upper hold must start before waiting for the actor" );
@@ -9186,7 +9186,7 @@ static void TestIcarusClearAnimationHold( ) {
 			   "ICARUS lower hold failed to translate" );
 		lower.bytes.Append( 0 );
 		Check( strstr( reinterpret_cast<const char *>( lower.bytes.Ptr( ) ),
-					   "owner.jkxPlayLowerAnim( \"BOTH_WALK1\" ) || !owner.jkxSetActor( \"SET_ANIM_HOLDTIME_LOWER\", "
+					   "owner.jkxPlayLowerAnim( \"BOTH_WALK1\" );\n\towner.jkxSetActor( \"SET_ANIM_HOLDTIME_LOWER\", "
 					   "350 )" ) != NULL,
 			   "ICARUS lower hold changed channel or duration" );
 	}
@@ -11317,7 +11317,7 @@ static void TestIcarusTimedBodyHold( ) {
 		   "ICARUS timed body animation pair did not translate" );
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
-	Check( strstr( script, "owner.playBodyAnim( \"BOTH_CONSOLE1\" ) || !owner.jkxSetActor( "
+	Check( strstr( script, "owner.playBodyAnim( \"BOTH_CONSOLE1\" );\n\towner.jkxSetActor( "
 						   "\"SET_ANIM_HOLDTIME_BOTH\", 6000 )" ) != NULL &&
 			   strstr( strstr( script, "owner.jkxSetActor( \"SET_ANIM_HOLDTIME_" ), "while ( !!owner" ) == NULL,
 		   "ICARUS timed body animation must set its duration without blocking subsequent commands" );
@@ -11329,9 +11329,9 @@ static void TestIcarusTimedBodyHold( ) {
 			   "ICARUS standalone body animation did not translate" );
 		single.bytes.Append( 0 );
 		const char *text = reinterpret_cast<const char *>( single.bytes.Ptr( ) );
-		const char *play = strstr( text, "owner.playBodyAnim( \"BOTH_CONSOLE1\" )" );
+		const char *play = strstr( text, "owner.playBodyAnim( \"BOTH_CONSOLE1\" );" );
 		Check( play && !strstr( play, "sys.waitFrame()" ) && !strstr( play, "owner.scriptedDone()" ),
-			   "ICARUS animation wait inherited movement ownership or blocked asynchronous SET" );
+			   "ICARUS rejected or asynchronous SET must advance without a task barrier" );
 	}
 	PutFloat( bytes + offset - 4, 600001.0f );
 	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "timed_body", NULL, result ) &&
