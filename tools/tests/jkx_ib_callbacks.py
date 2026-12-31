@@ -5,7 +5,9 @@ from pathlib import Path
 import re
 import time
 
+import jkx_ib_cast as cast
 import jkx_ib_machinery as machinery
+import jkx_ib_outcast_cast as outcast_cast
 import jkx_ib_receivers as receivers
 from jkx_installed_gameplay import isolated_saves
 from jkx_setup_recipes import CLIENT, ROOT, RUNTIME, native_run, staged_catalog
@@ -338,10 +340,13 @@ def check_academy(level, log):
                 raise RuntimeError(f"Counter {counter}, runner {runner}, usable {field} states: {rows}")
 
 
+GROUPS = {level: group for group in (machinery, receivers, cast, outcast_cast) for level in group.CASES}
+
+
 def probe(level, unit):
-    for group in (machinery, receivers):
-        if level in group.CASES:
-            return group.CASES[level], list(group.commands(level, unit))
+    if level in GROUPS:
+        group = GROUPS[level]
+        return group.CASES[level], list(group.commands(level, unit))
     if level in MAPS:
         return sequence(level, unit)
     if level in CASES:
@@ -355,7 +360,7 @@ def probe(level, unit):
 
 
 def run(q4, profile, level):
-    title = "jk3" if level in CASES or level in receivers.CASES else "jk2"
+    title = "jk3" if level in CASES or level in receivers.CASES or level == "kor2" else "jk2"
     cache = profile / "setup/content"
     bank = cache / f"jkx/maps_{title}.pk4"
     if not bank.is_file():
@@ -381,7 +386,7 @@ def run(q4, profile, level):
                 created.append(path)
                 output.write(body)
         log = native_run(CLIENT, RUNTIME, q4, profile, cache, label, launch, 900,
-                         visible=False, render_api="vulkan", script_quits=True, cinematics=level == "kejim_post")
+                         visible=False, render_api="vulkan", script_quits=True, cinematics=level in ("kejim_post", "valley"))
     finally:
         for path in created:
             path.unlink(missing_ok=True)
@@ -391,10 +396,8 @@ def run(q4, profile, level):
     print("\n".join(line for line in log.splitlines() if line.startswith("IB_")), flush=True)
     if not re.search(r"^IB_DONE\b", log, re.M) or re.search(r"^(?:FATAL|ERROR):", log, re.M):
         raise RuntimeError(f"{level} did not finish cleanly")
-    if level in machinery.CASES:
-        machinery.check(level, log)
-    elif level in receivers.CASES:
-        receivers.check(level, log)
+    if level in GROUPS:
+        GROUPS[level].check(level, log)
     elif level in MAPS:
         check_actor(level, log)
     elif level in CASES:
@@ -405,7 +408,7 @@ def run(q4, profile, level):
 
 
 def main():
-    levels = (*MAPS, *PROBES, *CASES, *machinery.CASES, *receivers.CASES)
+    levels = (*MAPS, *PROBES, *CASES, *GROUPS)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)

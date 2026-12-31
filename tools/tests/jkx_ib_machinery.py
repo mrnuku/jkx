@@ -3,6 +3,8 @@
 
 import re
 
+import jkx_ib_outcast_cast as cast
+
 
 # G_SpawnEntitiesFromString calls SP_worldspawn directly, bypassing F_PARM1.
 # Query ENTITYNUM_WORLD by number because Q4 may supply its name from a def.
@@ -61,7 +63,7 @@ void ibSentry(string number) {
 }
 void ibSample() {
 """ + "".join(f'    ibSentry("{n}");\n' for group in GROUPS.values() for n in group) + "}\n"
-CASES = {"cairn_reactor": REACTOR, "doom_shields": SHIELDS}
+CASES = {"cairn_reactor": REACTOR, "doom_shields": SHIELDS + cast.GALAK}
 
 
 def commands(level, unit):
@@ -73,6 +75,7 @@ def commands(level, unit):
         yield from [f"testMission call ibArm {unit}", "waitMsec 1800", "testMission call ibSample", "wait 6",
                     "setviewpos 1856 2336 16 270", "waitMsec 3000", "testMission call ibSample", "wait 6",
                     "setviewpos 1328 1920 56 0", "waitMsec 3000", "testMission call ibSample"]
+        yield from cast.galak_commands()
     else:
         yield f"testMission call ibProbe {unit}"
     yield from ["wait 10", "echo IB_DONE", "quit"]
@@ -102,3 +105,4 @@ def check(level, log):
             raise RuntimeError(f"No sentry in {alias} launched a bolt")
     if len(enemies) != 1:
         raise RuntimeError(f"Sentry groups received different script enemies: {enemies}")
+    cast.check_galak(log)

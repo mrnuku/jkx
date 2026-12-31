@@ -1,0 +1,79 @@
+# Copyright (C) 2026 JKX
+"""IB11 installed campaign cast probes for Korriban and Yavin."""
+
+import re
+
+
+RECEIVER = "scriptEvent entity jkxAffectReceiver(string target);\n"
+
+# Follow the dark-side ending's spawn order. Runner 297 sets the cull radius
+# immediately, then starts BOTH_CIN_1 on the rocks after 7500 ms.
+ROCKS = RECEIVER + """
+void ibProbe() {
+    entity source = sys.getEntity("q3_cinematic_actor_spawner_222");
+    if (!source || source.getKey("spawn_actor_alias") != "rocks") { return; }
+    $player1.useNamedTarget("rocks_clip", "spawn_291_run_1:318");
+    $player1.useNamedTarget("end_jaden1_DS", "spawn_291_run_1:346");
+    $player1.useNamedTarget("end_jaden2_DS", "spawn_291_run_1:377");
+    $player1.useNamedTarget("end_jaden3_DS", "spawn_291_run_1:408");
+    $player1.useNamedTarget("end_kyle1_DS", "spawn_291_run_1:439");
+    $player1.useNamedTarget("end_kyle3_DS", "spawn_291_run_1:469");
+    $player1.useNamedTarget("end_luke1_DS", "spawn_291_run_1:499");
+    sys.wait(0.2);
+    $player1.useNamedTarget("rocks", "spawn_291_run_1:577");
+    sys.wait(0.25);
+    entity piece = $player1.jkxAffectReceiver("rocks");
+    if (!piece || piece.getKey("npc_type") != "rocks" ||
+        piece.getKey("source_script_targetname") != "rocks") { return; }
+    $player1.useNamedTarget("end_cine_DS", "spawn_291_run_1:621");
+    sys.wait(0.5);
+    if (piece.getFloatKey("render_cull_radius") != 1000 || piece.getFloatKey("anim_hold_until") == -1) { return; }
+    float previous = piece.getFloatKey("anim_task_serial");
+    sys.println("IB_ROCKS_BOUND " + piece.getName());
+    sys.wait(7.7);
+    if (piece && piece == $player1.jkxAffectReceiver("rocks") &&
+        piece.getFloatKey("anim_hold_until") == -1 && piece.getFloatKey("anim_task_serial") > previous) {
+        sys.println("IB_ROCKS_HELD " + piece.getName());
+    }
+}
+"""
+
+# Runner 462 activates cinematic 36. Runner 511 disarms the prisoner and
+# holds BOTH_CROUCH3 before the later surrender sequence.
+PRISONER = RECEIVER + """
+void ibProbe() {
+    entity guard = sys.getEntity("q3_combat_actor_spawner_1125_actor");
+    if (!guard || $player1.jkxAffectReceiver("prisonertrooper2") != guard) { return; }
+    $player1.useNamedTarget("cinematic36_script", "runner_462:3979");
+    sys.wait(0.35);
+    if (guard && guard.getFloatKey("anim_hold_until") == -1 && guard.getFloatKey("anim_hold_legs_until") == -1) {
+        sys.println("IB_PRISONER " + guard.getName());
+    }
+}
+"""
+
+CASES = {"kor2": ROCKS, "yavin_final": PRISONER}
+
+
+def commands(level, unit):
+    title = "jk3" if level == "kor2" else "jk2"
+    yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+                "com_showFPS 1", "com_showLightCount 1", "g_skill 0", f"devmap {title}/{level}", "waitMsec 16000",
+                "notarget", "god", "fs_debug 1", f"touchFile maps/{title}/{level}.script", "fs_debug 0",
+                f"testMission call ibProbe {unit}"]
+    if level == "kor2":
+        yield "waitMsec 12000"
+    else:
+        yield from ["waitMsec 750", "testMission q3_combat_actor_spawner_1125_actor"]
+    yield from ["wait 10", "echo IB_DONE", "quit"]
+
+
+def check(level, log):
+    if level == "kor2":
+        if not re.search(r"^IB_ROCKS_BOUND (\S+)$.*?^IB_ROCKS_HELD \1$", log, re.M | re.S):
+            raise RuntimeError("Korriban rocks did not receive the cull radius and delayed animation hold")
+        return
+    actor = "q3_combat_actor_spawner_1125_actor"
+    if not re.search(rf"^IB_PRISONER {actor}$", log, re.M) or not re.search(
+            rf"^testMissionAnim: name={actor} .*torsoClip=BOTH_CROUCH3\b", log, re.M):
+        raise RuntimeError("Yavin prisoner did not enter the scripted held crouch")
