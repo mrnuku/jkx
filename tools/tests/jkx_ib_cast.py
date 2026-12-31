@@ -52,23 +52,52 @@ void ibProbe() {
 }
 """
 
-CASES = {"kor2": ROCKS, "yavin_final": PRISONER}
+def camera_probe(tag, opening=False):
+    event = 'jkxCameraBegin(ibTag, 90)' if opening else 'jkxCameraCut(ibTag)'
+    return f"""
+void ibMarker() {{
+    string ibTag = "{tag}";
+    entity marker = sys.jkxFindTag(ibTag);
+    if (!marker) {{ return; }}
+    vector initial = marker.getOrigin();
+    if (!sys.{event}) {{ return; }}
+    entity cam = sys.getEntity("q3_ref_tag_");
+    if (!cam || cam == marker || sys.vecLength(initial - cam.getOrigin()) > 0.1) {{ return; }}
+    vector facing = sys.angToForward(cam.getAngles()) - sys.angToForward(marker.getAngles());
+    if (sys.vecLength(facing) > 0.01 || !sys.jkxCameraVector(0, initial + '0 0 16', 0)) {{ return; }}
+    if (sys.vecLength(initial - marker.getOrigin()) < 0.1 && sys.jkxFindTag(ibTag) == marker) {{
+        sys.println("IB_MARKER " + ibTag);
+    }}
+}}
+"""
+
+
+MARKERS = {"doom_comm": "cinematic27_start_cam", "ns_streets": "slide1_cam", "kor2": "closingCreditsCam"}
+CASES = {level: camera_probe(tag, level == "kor2") for level, tag in MARKERS.items()}
+CASES["kor2"] += ROCKS
+CASES["yavin_final"] = PRISONER
 
 
 def commands(level, unit):
     title = "jk3" if level == "kor2" else "jk2"
     yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1", "g_skill 0", f"devmap {title}/{level}", "waitMsec 16000",
-                "notarget", "god", "fs_debug 1", f"touchFile maps/{title}/{level}.script", "fs_debug 0",
-                f"testMission call ibProbe {unit}"]
+                "notarget", "god", "fs_debug 1", f"touchFile maps/{title}/{level}.script", "fs_debug 0"]
     if level == "kor2":
-        yield "waitMsec 12000"
+        yield from [f"testMission call ibProbe {unit}", "waitMsec 12000"]
+    if level in MARKERS:
+        yield from ["g_autoSkipCinematics 0", "testMission call ibMarker" + ("" if level == "kor2" else f" {unit}")]
     else:
-        yield from ["waitMsec 750", "testMission q3_combat_actor_spawner_1125_actor"]
+        yield from [f"testMission call ibProbe {unit}", "waitMsec 750", "testMission q3_combat_actor_spawner_1125_actor"]
     yield from ["wait 10", "echo IB_DONE", "quit"]
 
 
 def check(level, log):
+    if level in MARKERS:
+        if f"IB_MARKER {MARKERS[level]}" not in log:
+            raise RuntimeError(f"Camera did not resolve the plain reference tag on {level}")
+        if level != "kor2":
+            return
     if level == "kor2":
         if not re.search(r"^IB_ROCKS_BOUND (\S+)$.*?^IB_ROCKS_HELD \1$", log, re.M | re.S):
             raise RuntimeError("Korriban rocks did not receive the cull radius and delayed animation hold")

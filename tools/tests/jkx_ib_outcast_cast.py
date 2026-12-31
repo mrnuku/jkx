@@ -3,6 +3,8 @@
 
 import re
 
+from jkx_ib_cast import camera_probe
+
 
 # The player start targets cinematic10script. Observe Morgan's initial AFFECT
 # without activating the runner or spawning either actor from the fixture.
@@ -23,7 +25,7 @@ void ibMorgan() {
 }
 """
 
-CASES = {"valley": VALLEY}
+CASES = {"valley": VALLEY + camera_probe("intofire_cam1")}
 
 
 def commands(level, unit):
@@ -32,13 +34,15 @@ def commands(level, unit):
                 "devmap jk2/" + level, "waitMsec 1600", "fs_debug 1", f"touchFile maps/jk2/{level}.script",
                 "fs_debug 0", f"testMission call ibMorgan {unit}", "waitMsec 3000", "testMission call ibMorgan",
                 "waitMsec 6500", "testMission call ibMorgan", "waitMsec 4500", "testMission call ibMorgan",
-                "wait 10", "echo IB_DONE", "quit"]
+                "wait 6", "testMission call ibMarker", "wait 10", "echo IB_DONE", "quit"]
 
 
 def check(level, log):
     rows = re.findall(r"^IB_MORGAN (hidden|visible)$", log, re.M)
     if not rows or rows[0] != "hidden" or "visible" not in rows:
         raise RuntimeError(f"{level} cinematic10 did not hide and reveal Morgan: {rows}")
+    if "IB_MARKER intofire_cam1" not in log:
+        raise RuntimeError("Valley camera did not resolve the plain reference tag")
 
 
 # Runner 60 creates the doubles. Exercise the original Galak AFFECT callback
