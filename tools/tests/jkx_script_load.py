@@ -115,10 +115,17 @@ def run(args, keys, arena, record):
     markers = [f"{token}_ok_{i}" for i in range(len(keys))]
     for i, cfg in enumerate(configs):
         body = []
+        # A local server locks fs_debug on startup. Probe the installed
+        # VFS before spawnServer, then require the actual compiler file
+        # list and post-load marker as usual. Each arena runs alone.
+        if args.installed and arena and not i:
+            body += ["fs_debug 1", f"touchFile maps/{keys[0]}.script", "fs_debug 0"]
         if i:
-            if args.installed:
+            if args.installed and not arena:
                 body += ["fs_debug 1", f"touchFile maps/{keys[i-1]}.script", "fs_debug 0"]
-            body += ["getviewpos", f"echo {markers[i-1]}"]
+            if not arena:
+                body.append("getviewpos")
+            body.append(f"echo {markers[i-1]}")
         if i < len(keys):
             body += [f"set g_autoExecAfterMapLoad {configs[i+1].name}",
                      ("spawnServer " if arena else "devmap ") + keys[i]]
