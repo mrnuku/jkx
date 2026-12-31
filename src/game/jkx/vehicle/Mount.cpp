@@ -4,6 +4,7 @@
 #include "Mount.h"
 #include "MountOrigin.h"
 #include "../sp/camera/Interface.h"
+#include "../sp/script/ScriptAnimation.h"
 #include "Camera.h"
 #include "../jk3/vehicle/Camera.h"
 #include "../jk3sp/vehicle/Camera.h"
@@ -55,6 +56,8 @@ static const idEventDef EV_VehicleSpawnScript( "<vehicleSpawnScript>" );
 
 CLASS_DECLARATION( rvVehicleAnimated, jkxMount )
 EVENT( AI_SetActor, jkxMount::Event_SetActor )
+EVENT( AI_PlayBodyAnim, jkxMount::Event_PlayBodyAnim )
+EVENT( AI_HoldAnim, jkxMount::Event_HoldAnim )
 EVENT( AI_SetNamedEnemy, jkxMount::Event_SetNamedEnemy )
 EVENT( AI_StartNavGoal, jkxMount::Event_StartNavGoal )
 EVENT( AI_NavGoalStatus, jkxMount::Event_NavGoalStatus )
@@ -63,6 +66,31 @@ EVENT( EV_Activate, jkxMount::Event_Mount )
 EVENT( EV_MountDeathUpdate, jkxMount::Event_DeathUpdate )
 EVENT( EV_VehicleSpawnScript, jkxMount::Event_VehicleSpawnScript )
 END_CLASS
+
+// AFFECT on a vehicle addresses its own rig, independently of any
+// rider. One native channel owns both halves of SET_ANIM_BOTH.
+void jkxMount::Event_PlayBodyAnim( const char *clip ) {
+	if ( gameLocal.isMultiplayer || !animator.ModelDef( ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	const int animation = animator.GetAnim( clip );
+	if ( !animation || animator.AnimLength( animation ) <= 0 ) {
+		gameLocal.Warning( "JKX_ANIMATION_UNAVAILABLE on '%s' (vehicle '%s')", GetName( ), clip );
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	animator.PlayAnim( ANIMCHANNEL_ALL, animation, gameLocal.time, 0 );
+	const int end = animator.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( );
+	jkx::WriteAnimationHold( spawnArgs, { end, end } );
+	idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, true, true, true, true ) );
+}
+
+void jkxMount::Event_HoldAnim( ) {
+	// The one-shot already retains its final frame. Holding changes the
+	// script timers without restarting or looping the animation.
+	Event_SetActor( "SET_ANIM_HOLDTIME_BOTH", -1 );
+}
 
 void jkxMount::Event_VehicleSpawnScript( ) {
 	if ( health > 0 ) {
@@ -581,7 +609,8 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "boardingVelocity" );
 	spawnArgs.Delete( "animalDismount" );
 	spawnArgs.Delete( "animalExitRight" );
-	if ( health > 0 && !vfl.scripted && !legacy && !Fighter( ) ) {
+	if ( health > 0 && !vfl.scripted && !legacy && !Fighter( ) &&
+		 ( gameLocal.isMultiplayer || jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time ).Done( ) ) ) {
 		if ( ConfiguredWalker( ) ) {
 			if ( gameLocal.isMultiplayer ) {
 				viewAxis = jkx::WalkerPoseJK3( animator, viewAngles );

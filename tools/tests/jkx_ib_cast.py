@@ -78,9 +78,29 @@ MARKERS = {"doom_comm": "cinematic27_start_cam", "ns_streets": "slide1_cam", "ko
 CASES = {level: camera_probe(tag, level == "kor2") for level, tag in MARKERS.items()}
 CASES["kor2"] += ROCKS
 CASES["yavin_final"] = PRISONER
+CASES["t2_trip"] = RECEIVER + """
+void ibSwoop() {
+    entity intro = $player1.jkxAffectReceiver("introswoop");
+    entity outro = $player1.jkxAffectReceiver("endswoop");
+    if (intro) {
+        if (intro.getFloatKey("anim_hold_legs_until") == -1) { sys.println("IB_INTRO " + intro.getName()); }
+    }
+    if (outro) {
+        if (outro.getFloatKey("anim_hold_legs_until") == -1) { sys.println("IB_OUTRO " + outro.getName()); }
+    }
+}
+"""
 
 
 def commands(level, unit):
+    if level == "t2_trip":
+        yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
+                    "com_showFPS 1", "com_showLightCount 1", "devmap jk3/t2_trip", "waitMsec 2000",
+                    "fs_debug 1", "touchFile maps/jk3/t2_trip.script", "fs_debug 0",
+                    f"testMission call ibSwoop {unit}", "testMission q3_vehicle_613", "waitMsec 15000",
+                    "trigger q3_runner_84", "waitMsec 1300", "testMission call ibSwoop",
+                    "testMission q3_vehicle_87", "wait 10", "echo IB_DONE", "quit"]
+        return
     title = "jk3" if level == "kor2" else "jk2"
     if level == "doom_comm":
         # Preserve the voice waits that pace the opening walk. Auto-skip
@@ -102,6 +122,12 @@ def commands(level, unit):
 
 
 def check(level, log):
+    if level == "t2_trip":
+        for marker, actor, clip in (("INTRO", 613, 1), ("OUTRO", 87, 8)):
+            if not re.search(rf"^IB_{marker} q3_vehicle_{actor}$", log, re.M) or not re.search(
+                    rf"^testMissionAnim: name=q3_vehicle_{actor} .*allClip=BOTH_CIN_{clip}\b", log, re.M):
+                raise RuntimeError(f"Swoop {actor} did not hold BOTH_CIN_{clip}")
+        return
     if level == "doom_comm":
         # Runner 2163 holds BOTH_WALK1TALKCOMM1 again 500 ms into KYLE_WALK1.
         # Only physical contact with the goal produces NPC_NAV_REACHED.

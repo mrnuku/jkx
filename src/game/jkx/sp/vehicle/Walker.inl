@@ -119,6 +119,16 @@ bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {
 }
 
 void jkxMount::Event_SetActor( const char *field, float value ) {
+	if ( !gameLocal.isMultiplayer && !idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) {
+		if ( value && !animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		jkx::WriteAnimationHold( spawnArgs,
+								 jkx::ReadAnimationHold( spawnArgs ).Set( gameLocal.time, int( value ), true, true ) );
+		idThread::ReturnInt( jkx::AssignAnimationTaskSP( spawnArgs, true, true, true, true ) );
+		return;
+	}
 	if ( gameLocal.isMultiplayer || !spawnArgs.GetBool( "autonomous" ) ) {
 		Event_SetActorUnsupported( field, value );
 		return;
@@ -148,8 +158,7 @@ void jkxMount::Event_SetActor( const char *field, float value ) {
 		spawnArgs.SetFloat( "shootDistance", value );
 	} else if ( !idStr::Icmp( field, "SET_USE_CP_NEAREST" ) ) {
 		spawnArgs.SetBool( "use_cp_nearest", enabled );
-	} else if ( enabled || ( idStr::Icmp( field, "SET_LOCKYAW_OFF" ) && idStr::Icmp( field, "SET_CROUCHED" ) &&
-							 idStr::Icmp( field, "SET_ANIM_HOLDTIME_BOTH" ) ) ) {
+	} else if ( enabled || ( idStr::Icmp( field, "SET_LOCKYAW_OFF" ) && idStr::Icmp( field, "SET_CROUCHED" ) ) ) {
 		Event_SetActorUnsupported( field, value );
 		return;
 	}

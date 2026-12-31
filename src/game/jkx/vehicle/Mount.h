@@ -127,6 +127,8 @@ private:
 	void CheckPilotMP( );
 	void CheckPilotTimeoutJK3( );
 	void Event_VehicleSpawnScript( );
+	void Event_PlayBodyAnim( const char *clip );
+	void Event_HoldAnim( );
 	static constexpr int maxPassengers = 10;
 
 	// Presentation history only. Seed from the live seat after a restore.

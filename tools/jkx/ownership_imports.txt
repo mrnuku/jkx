@@ -525,6 +525,7 @@ narrower vehicle/Mount.cpp -> sp/WeaponSelection.h
 narrower vehicle/Mount.cpp -> sp/camera/Interface.h
 narrower vehicle/Mount.cpp -> sp/camera/MatrixFocus.h
 narrower vehicle/Mount.cpp -> sp/camera/TimeView.h
+narrower vehicle/Mount.cpp -> sp/script/ScriptAnimation.h
 narrower vehicle/Mount.cpp -> sp/vehicle/Hatch.h
 narrower vehicle/Mount.cpp -> sp/vehicle/Walker.inl
 narrower vehicle/Mount.cpp -> sp/vehicle/WalkerDriver.h

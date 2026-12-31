@@ -395,7 +395,7 @@ def probe(level, unit):
 
 
 def run(q4, profile, level):
-    title = "jk3" if level in CASES or level in receivers.CASES or level == "kor2" else "jk2"
+    title = "jk3" if level in CASES or level in receivers.CASES or level in ("kor2", "t2_trip") else "jk2"
     cache = profile / "setup/content"
     bank = cache / f"jkx/maps_{title}.pk4"
     if not bank.is_file():
@@ -425,7 +425,7 @@ def run(q4, profile, level):
                 output.write(body)
         log = native_run(CLIENT, RUNTIME, q4, profile, cache, label, launch, 900,
                          visible=False, render_api="vulkan", script_quits=True,
-                         cinematics=level in ("kejim_post", "valley", "doom_comm", "yavin_final", "t3_stamp"))
+                         cinematics=level in ("kejim_post", "valley", "doom_comm", "yavin_final", "t3_stamp", "t2_trip"))
     finally:
         for path in created:
             path.unlink(missing_ok=True)
