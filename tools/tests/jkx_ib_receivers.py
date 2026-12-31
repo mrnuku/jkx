@@ -64,19 +64,20 @@ CASES = {level: script(level) for level in MOVERS}
 
 def commands(level, unit):
     yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
-                "com_showFPS 1", "com_showLightCount 1", "devmap jk3/" + level, "waitMsec 16000", "notarget", "god",
+                "com_showFPS 1", "com_showLightCount 1", "devmap jk3/" + level,
+                "waitMsec 9500" if level == "t3_stamp" else "waitMsec 16000", "notarget", "god",
                 "fs_debug 1", f"touchFile maps/jk3/{level}.script", "fs_debug 0"]
     if level == "taspir2":
         # trigger_once -> pre_taunt4 -> run_ore_move, then seven seconds to ore_1.
         yield from ["trigger q3_trigger_335", "waitMsec 23000"]
     else:
-        # ClientSpawn fires set_cranes. Save while the first two are moving
-        # and the sequencer is still waiting to issue the third AFFECT.
+        # ClientSpawn fires set_cranes. Save after the first AFFECT and
+        # before the fourth. Map startup may already have advanced the clock.
         # Compile the diagnostic script only after restoring the native map.
         yield from ["testMission q3_mover_574", "testMission q3_mover_264",
                     "saveGame ib_cranes", "waitMsec 1500", "testMission q3_mover_574",
                     "loadGame ib_cranes", "wait 6", "echo IB_RESTORED",
-                    "testMission q3_mover_574", "testMission q3_mover_264", "waitMsec 15000"]
+                    "testMission q3_mover_574", "testMission q3_mover_264", "waitMsec 21500"]
     yield from [f"testMission call ibSample {unit}", "waitMsec 800", "testMission call ibSample",
                 "wait 10", "echo IB_DONE", "quit"]
 
