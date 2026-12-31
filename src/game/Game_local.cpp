@@ -5923,6 +5923,14 @@ static void UpdatePilotCountJK3SP( idDict &worldArgs ) {
 	}
 }
 
+// Both SP games run G_Roff during camera sequences. A PLAY issued by
+// this sequence needs its mover to advance even if the prop normally
+// sleeps in cinematics. Leave unrelated world movement paused.
+static bool CinematicMoverActive( const idEntity &entity, int scope ) {
+	return scope > 0 && entity.IsType( idMover::Type ) && entity.spawnArgs.GetBool( "roff_active" ) &&
+		   entity.spawnArgs.GetInt( "roff_scope" ) == scope;
+}
+
 /*
 ================
 idGameLocal::RunFrame
@@ -6444,7 +6452,8 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 			num = 0;
 
 			for( ent = activeEntities.Next(); ent != NULL; ent = ent->activeNode.Next() ) {
-				if ( g_cinematic.GetBool() && inCinematic && !ent->cinematic ) {
+				if ( g_cinematic.GetBool( ) && inCinematic && !ent->cinematic &&
+					 !CinematicMoverActive( *ent, cinematicActiveScope ) ) {
 					ent->GetPhysics()->UpdateTime( time );
 					continue;
 				}
@@ -6491,7 +6500,8 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 			if ( inCinematic ) {
 				num = 0;
 				for( ent = activeEntities.Next(); ent != NULL; ent = ent->activeNode.Next() ) {
-					if ( g_cinematic.GetBool() && !ent->cinematic ) {
+					if ( g_cinematic.GetBool( ) && !ent->cinematic &&
+						 !CinematicMoverActive( *ent, cinematicActiveScope ) ) {
 						ent->GetPhysics()->UpdateTime( time );
 						continue;
 					}
