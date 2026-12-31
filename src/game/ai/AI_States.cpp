@@ -1082,7 +1082,7 @@ bool idAI::AllowNavGoalCombat( ) const {
 		   !gameLocal.isMultiplayer && gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
 		   !cinematic && !gameLocal.inCinematic && !spawnArgs.GetBool( "inactive" ) &&
 		   !spawnArgs.GetBool( "passive" ) && !spawnArgs.GetBool( "no_ranged_fire" ) &&
-		   !spawnArgs.GetBool( "weapon_none" ) && !spawnArgs.GetBool( "anim_hold_upper" ) && !combat.fl.ignoreEnemies &&
+		   !spawnArgs.GetBool( "weapon_none" ) && !spawnArgs.GetInt( "anim_hold_until" ) && !combat.fl.ignoreEnemies &&
 		   idStr::Icmp( behavior, "bs_cinematic" ) != 0 && idStr::Icmp( behavior, "bs_wait" ) != 0;
 }
 
@@ -1207,8 +1207,8 @@ idAI::State_ScriptedStop
 stateResult_t idAI::State_ScriptedStop ( const stateParms_t& parms ) {
 	if ( IsType( jkxNPC::Type ) && static_cast<jkxNPC *>( this )->MovingWithUpperAnim( ) &&
 		 torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" ) ) {
-		// Arrival already completed the NAVGOAL. Keep the independent upper
-		// task alive until its own timer or an explicit release.
+		// Arrival already completed the NAVGOAL. Keep independent animation
+		// tasks alive until their own timers or an explicit release.
 		return SRESULT_WAIT;
 	}
 	ScriptedEnd ( );

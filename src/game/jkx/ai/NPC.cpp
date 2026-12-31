@@ -4837,7 +4837,7 @@ bool jkxNPC::HoldAnimation( bool upperOnly ) {
 	}
 
 	if ( aifl.scripted && ( torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" ) ||
-							( upperOnly && spawnArgs.GetBool( "navgoal_combat" ) ) ) ) {
+							spawnArgs.GetBool( "navgoal_combat" ) ) ) {
 		return SetAnimHoldTime( true, !upperOnly, -1 );
 	}
 	if ( !upperOnly && !ScriptedBegin( false ) ) {
@@ -4870,22 +4870,29 @@ bool jkxNPC::SetAnimHoldTime( bool torso, bool legs, int duration ) {
 	}
 	const bool active = aifl.scripted && torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" );
 	if ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) ) {
-		// Raven's movement task still owns the lower channel and the destination.
-		// Releasing the upper timer must not report a completed move.
-		if ( legs && duration ) {
+		// Q3_SetAnimHoldTime updates the requested timers independently of
+		// TID_MOVE_NAV. ScriptedBegin would cancel the route here.
+		const bool hasLegs = animator.ModelDef( )->NumJointsOnChannel( ANIMCHANNEL_LEGS ) > 0;
+		if ( legs && !torso && !hasLegs ) {
 			return false;
 		}
-		if ( torso && ( duration || active ) ) {
-			if ( !duration && AcademyBehavior( ) ) {
+		if ( !duration && AcademyBehavior( ) ) {
+			if ( torso ) {
 				jkx::ReleaseScriptLock( animator, ANIMCHANNEL_TORSO );
 			}
-			jkx::WriteAnimationHold( spawnArgs, { jkx::AnimationHoldDeadline( gameLocal.time, duration ), 0 } );
-			if ( !duration ) {
-				SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
-			} else if ( !active ) {
-				SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
-				torsoAnim.idleAnim = false;
+			if ( legs && hasLegs ) {
+				jkx::ReleaseScriptLock( animator, ANIMCHANNEL_LEGS );
 			}
+		}
+		const jkx::animationHold_t hold = jkx::ReadAnimationHold( spawnArgs )
+											  .Set( gameLocal.time, duration, torso, legs && hasLegs )
+											  .Pending( gameLocal.time );
+		jkx::WriteAnimationHold( spawnArgs, hold );
+		if ( hold.Done( ) && active ) {
+			SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+		} else if ( !hold.Done( ) && !active ) {
+			SetAnimState( ANIMCHANNEL_TORSO, "Torso_ScriptedAnim" );
+			torsoAnim.idleAnim = false;
 		}
 		return true;
 	}
@@ -4983,6 +4990,11 @@ bool jkxNPC::UpdateAnimationHold( ) {
 	// Upper and lower may be unrelated clips with different final frames.
 	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
 	for ( int channel : channels ) {
+		// The native gait supplies root motion until arrival. Freezing its
+		// last frame would strand a moving actor with an infinite leg timer.
+		if ( channel == ANIMCHANNEL_LEGS && spawnArgs.GetBool( "navgoal_combat" ) && !move.fl.done ) {
+			continue;
+		}
 		if ( !( channel == ANIMCHANNEL_TORSO ? pending.upper : pending.lower ) ) {
 			continue;
 		}
@@ -6583,18 +6595,19 @@ static bool IsNavPlatform( const idEntity *entity ) {
 }
 
 bool jkxNPC::MovingWithUpperAnim( ) const {
-	return aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && spawnArgs.GetBool( "anim_hold_upper" );
+	// Torso_ScriptedAnim services both timers, including a lower-only hold.
+	return aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && !jkx::ReadAnimationHold( spawnArgs ).Done( );
 }
 
 bool jkxNPC::BeginNavGoal( bool endWithIdle ) {
 	const jkx::animationHold_t hold		 = jkx::ReadAnimationHold( spawnArgs ).Pending( gameLocal.time );
-	const bool				   keepUpper = aifl.scripted && hold.upper && !hold.lower &&
-										   torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" );
+	const bool				   keepHold =
+		aifl.scripted && !hold.Done( ) && torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_ScriptedAnim" );
 	if ( !ScriptedBegin( endWithIdle ) ) {
 		return false;
 	}
 	spawnArgs.SetBool( "navgoal_combat", true );
-	if ( keepUpper ) {
+	if ( keepHold ) {
 		jkx::WriteAnimationHold( spawnArgs, hold );
 		torsoAnim.idleAnim = false;
 	}
