@@ -94,7 +94,7 @@ static const int mapBankVersion	   = 7;
 // Each campaign has its own declarations and cached scenes. Keep the
 // two versions independent when changing title-specific actor banks.
 static int CampaignVersion( const char *title ) {
-	return !idStr::Icmp( title, "jk2" ) ? 40 : 39;
+	return !idStr::Icmp( title, "jk2" ) ? 41 : 40;
 }
 
 // Compare the export contract without retail files. Individual product

@@ -1135,6 +1135,23 @@ static const char *AnimationHoldWait( const char *field, bool taskBody ) {
 		   "\"anim_hold_legs_until\" ) ) ) { sys.waitFrame(); }\n";
 }
 
+// In both SP Q3_Set implementations a rejected SET completes synchronously.
+// Only wait on an accepted request. A later HOLD is a separate instruction
+// and can still apply to the actor's current pose when a clip is missing.
+static void FormatAnimationRequest( char ( &line )[ 384 ], const char *request, const char *wait ) {
+	if ( wait[ 0 ] ) {
+		idStr::snPrintf( line, sizeof( line ), "\tif ( %s ) {\n%s\t}\n", request, wait );
+	} else {
+		idStr::snPrintf( line, sizeof( line ), "\t%s;\n", request );
+	}
+}
+
+static void FormatHoldRequest( char ( &line )[ 384 ], const char *field, int duration, bool taskBody ) {
+	char request[ 128 ];
+	idStr::snPrintf( request, sizeof( request ), "owner.jkxSetActor( \"%s\", %d )", field, duration );
+	FormatAnimationRequest( line, request, AnimationHoldWait( field, taskBody && duration > 0 ) );
+}
+
 static bool VelocityField( const char *field ) {
 	return AsciiEqual( field, "set_xvelocity" ) || AsciiEqual( field, "set_yvelocity" ) ||
 		   AsciiEqual( field, "set_zvelocity" );
@@ -1504,8 +1521,13 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			 ( duration == -1 && !AsciiEqual( field, "set_anim_holdtime_lower" ) ) ) {
 			return false;
 		}
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n%s", field,
-						 duration, taskBody ? " 0" : "", AnimationHoldWait( field, taskBody && duration > 0 ) );
+		if ( arena ) {
+			const char *wait = AnimationHoldWait( field, taskBody && duration > 0 );
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n%s", field,
+							 duration, taskBody ? " 0" : "", wait );
+		} else {
+			FormatHoldRequest( line, field, duration, taskBody );
+		}
 		return true;
 	} else if ( jkx::ScriptFaceOrder( field ) ) {
 		// Retail eye requests carry numeric zero, NULL or DEFAULT. Q3_Face
@@ -2365,13 +2387,11 @@ static bool FormatTimedBodyAnimation( const icarusView_t &script, const icarusIn
 	}
 	if ( milliseconds == -1 && !AsciiEqual( field.Text( ), "set_anim_holdtime_lower" ) ) {
 		const char *event = AsciiEqual( field.Text( ), "set_anim_holdtime_upper" ) ? "jkxHoldUpperAnim" : "jkxHoldAnim";
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) || !owner.%s() ) { return%s; }\n", play,
-						 clip, event, taskBody ? " 0" : "" );
+		idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\" );\n\towner.%s();\n", play, clip, event );
 	} else {
-		idStr::snPrintf( line, sizeof( line ),
-						 "\tif ( !owner.%s( \"%s\" ) || !owner.jkxSetActor( \"%s\", %d ) ) { return%s; }\n%s", play,
-						 clip, field.Text( ), milliseconds, taskBody ? " 0" : "",
-						 AnimationHoldWait( field.Text( ), taskBody && milliseconds > 0 ) );
+		char holdLine[ 384 ];
+		FormatHoldRequest( holdLine, field.Text( ), milliseconds, taskBody );
+		idStr::snPrintf( line, sizeof( line ), "\towner.%s( \"%s\" );\n%s", play, clip, holdLine );
 	}
 	offset = hold.nextOffset;
 	return true;
@@ -2381,8 +2401,13 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 							 bool taskBody, bool arena = false ) {
 	const bool upperHold = IsIndefiniteAnimationHold( script, instruction, true );
 	if ( upperHold || IsIndefiniteAnimationHold( script, instruction ) ) {
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s() ) { return%s; }\n",
-						 upperHold ? "jkxHoldUpperAnim" : "jkxHoldAnim", taskBody ? " 0" : "" );
+		const char *event = upperHold ? "jkxHoldUpperAnim" : "jkxHoldAnim";
+		if ( arena ) {
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s() ) { return%s; }\n", event,
+							 taskBody ? " 0" : "" );
+		} else {
+			idStr::snPrintf( line, sizeof( line ), "\towner.%s();\n", event );
+		}
 		return true;
 	}
 	const char *play = NULL;
@@ -2406,8 +2431,9 @@ static bool FormatAnimation( const icarusView_t &script, const icarusInstruction
 						  : !strcmp( play, "jkxPlayUpperAnim" ) ? "set_anim_holdtime_upper"
 																: "set_anim_holdtime_both";
 	const char *wait	= AnimationHoldWait( channel, !arena && taskBody );
-	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.%s( \"%s\" ) ) { return%s; }\n%s", play, clip,
-					 taskBody ? " 0" : "", wait );
+	char		request[ 384 ];
+	idStr::snPrintf( request, sizeof( request ), "owner.%s( \"%s\" )", play, clip );
+	FormatAnimationRequest( line, request, wait );
 	return true;
 }
 
