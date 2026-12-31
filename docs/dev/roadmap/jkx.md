@@ -634,6 +634,37 @@ and converter, refresh Outcast 43 and repeat the installed checks.
   name on Kyle, Jan and Mon Mothma. Repeat the crystal probe after
   conversion. The BSP separately lacks `between_kyle_jan_focus`.
 
+#### Installed 43/40 cinematic and receiver checks
+
+The 103-map comparison matched all 3,243 files between loose and
+packed exports (1,671 JK2 and 1,572 JK3). The 42 renumbered callback
+groups left no unexplained changes. Linked and staged Release game DLL
+SHA-256 `5B4ACF3DEB746F1ED8846425F1BF8D0F0E1B5C6275963B87E37FB5405FB99A34`.
+All 14 priority maps reached their installed script entry markers.
+
+- Kejim Base `jkx_ib_roff.py --restore` passed. The two actor names
+  restored the LOOK_TARGET path. Both camera update loops now advance
+  active ROFF movers owned by the current cinematic. Kyle kept the
+  crystal on `rhang_tag_bone`. The desk track advanced from frame 17
+  to 31, resumed at 22 after reload, reached 32 and lowered 15.76 units
+  to its authored endpoint. The missing focus target remains visible.
+- Both Hideout carts, the falling crate and Cairn Bay container passed.
+  Bespin Undercity's Ugnaught cleared and rearmed. Both Doom Shields
+  groups fired seven shots per sentry and both Galak checks passed.
+  The six Reactor beam paths, Morgan's reveal, Korriban 2 rocks and
+  Vjun3 ambient changes passed. Valley separately logged cinematic
+  Desann (spawner 62) outside world bounds. Morgan's check covers only
+  his own scene.
+- Yavin Canyon runner 146 addresses four future AT-STs before their
+  squad triggers. Outcast `NPC_spawn.cpp` assigns the live names on
+  spawn and `Sequencer.cpp` discards unresolved AFFECTs. Keep these
+  diagnostics. Trooper 148 from squad one starts inside trigger 188.
+  Check all dormant aliases before activating any squad.
+- Repeat Doom Comm's arrival and Yavin Final's held crouch with timed
+  dialogue. Sample the five Streets movers independently. T3 Stamp's
+  9.5-second wall-clock delay sampled game time 34.416 with all four
+  cranes active. Check pending orders with skip disabled.
+
 ### Logical validation contract
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
