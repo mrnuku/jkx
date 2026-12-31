@@ -603,6 +603,37 @@ comparison tests and the include audit passed. The linked and staged
 Release game DLL matched SHA-256
 `C1B6BA8D5CB6609C76F2B7B3D28B91DCB1A0DF7304C602A9C22F7D45CC53F0FC`.
 
+#### Installed 41/40 follow-up
+
+The first eleven priority entries passed. On that same build, the
+separate Doom Comm, NS Streets and Valley probes confirmed all three
+Outcast marker poses. Valley's opening hid and revealed Morgan on cue.
+All six Cairn Reactor emitters reached their assigned positions and
+directions. Vjun3's ambient switch passed and its door frame warning
+cleared. Artus Detention kept the missing retail booth warning but
+accepted both Kyle tags. The wider entry sweep is still in progress.
+
+The Bespin Undercity, Doom Shields, Yavin Final and Korriban 2 **probe**
+scripts failed to compile on entity conjunctions. Repeat with the
+separate entity guards. T3 Stamp restored the first crane and all four
+advanced, but the fourth was already moving at save time. Repeat the
+earlier save to prove that a pending order survives.
+
+The following changes linked separately during that sweep. Fresh
+focused diagnostics and native BSP tests passed. Stage the new DLL
+and converter, refresh Outcast 43 and repeat the installed checks.
+
+- Doom Comm lost Kyle's walk to `cinematic27_kyle_stop` on a full-body
+  hold. Check that the independent channel timers preserve navigation.
+- NS Streets rejected four motion events on usable brushes. Preserve
+  native mover ownership with secondary models or use scripts. Check
+  the seven affected pivots across NS Streets, NS Hideout and Cairn Bay.
+- Kejim Base restored the save but never attached or lowered the crystal.
+  LOOK_TARGET failed before the hand and voice orders. Both retail SP
+  spawners give NPCs both names. The converter had suppressed the regular
+  name on Kyle, Jan and Mon Mothma. Repeat the crystal probe after
+  conversion. The BSP separately lacks `between_kyle_jan_focus`.
+
 ### Logical validation contract
 
 Extend the [existing native validator](../jkx-mapvalidator.md) with an
