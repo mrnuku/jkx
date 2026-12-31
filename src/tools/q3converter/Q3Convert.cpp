@@ -4236,11 +4236,11 @@ void campaignReader_t::ClassifyMovers( ) {
 					scene.entities.Equal( *moverAlias, "radar_dish" );
 	radarDishClip = scene.firstWalkwayPost && classname != NULL && scene.entities.Equal( *classname, "func_static" ) &&
 					moverAlias != NULL && scene.entities.Equal( *moverAlias, "radar_dish1" );
+	// Both SP_func_static implementations call InitMover. AFFECT can move the
+	// brush through its script alias even when it carries model2 or a use script.
 	scriptedMover =
-		collisionModelMover ||
-		( staticUse && moverAlias != NULL && scene.entities.Find( index, "origin" ) != NULL &&
-		  scene.entities.Find( index, "model2" ) == NULL && scene.entities.Find( index, "usescript" ) == NULL &&
-		  scene.entities.Find( index, "endframe" ) == NULL );
+		collisionModelMover || ( staticUse && moverAlias && moverAlias->length &&
+								 scene.entities.Find( index, "origin" ) && !scene.entities.Find( index, "endframe" ) );
 	navGoalSize = classname != NULL ? NavGoalSize( scene.entities, *classname ) : 0;
 }
 
