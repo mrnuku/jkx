@@ -17,7 +17,9 @@ float ibPivotAt(entity brush, string aliasName, string tagName) {
 STREETS = """
 void ibPod(entity pod, string aliasName, string destination) {
     if (!pod || pod.getKey("model2") == "") { sys.println("IB_MISSING " + aliasName); return; }
-    float deadline = sys.getTime() + 12;
+    // Pod 2 can already be leaving pc12 after the intro skip. Observe
+    // its entire authored cycle (5 + 14 + 6 + 11 seconds).
+    float deadline = sys.getTime() + 37;
     while (sys.getTime() < deadline && !ibPivotAt(pod, aliasName, destination)) { sys.waitFrame(); }
     sys.println("IB_SAMPLE " + aliasName + " " + sys.getTime() + " " + pod.getOrigin());
     if (ibPivotAt(pod, aliasName, destination)) { sys.println("IB_PIVOT " + aliasName + " " + destination); }
@@ -106,7 +108,7 @@ def extend(level, unit, source, rows):
         marker = rows.index(f"testMission call ibMarker {unit}")
         rows[marker] = "testMission call ibMarker"
         index = rows.index("devmap jk2/ns_streets") + 1
-        rows[index] = "waitMsec 22000"
+        rows[index] = "waitMsec 40000"
         rows[index:index] = ["waitMsec 200", f"testMission call ibPivots {unit}"]
     elif level == "ns_hideout":
         index = rows.index("echo IB_DONE")

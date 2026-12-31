@@ -86,7 +86,7 @@ def commands(level, unit):
         # before the fourth. Map startup may already have advanced the clock.
         yield from [f"testMission call ibCheckpoint {unit}", "wait 4",
                     "testMission q3_mover_574", "testMission q3_mover_264",
-                    "saveGame ib_cranes", "waitMsec 1500", "testMission q3_mover_574",
+                    "testAutoSave ib_cranes", "waitMsec 1500", "testMission q3_mover_574",
                     "loadGame ib_cranes", "wait 6", "echo IB_RESTORED",
                     "testMission q3_mover_574", "testMission q3_mover_264", "testMission call ibCheckpoint",
                     "waitMsec 21500"]
@@ -98,7 +98,7 @@ def commands(level, unit):
 def check(level, log):
     if level == "t3_stamp":
         before, restored, after = log.partition("IB_RESTORED")
-        if not restored or "Game Map Init SaveGame" not in before:
+        if not restored or "TEST_AUTOSAVE slot=ib_cranes saved=1" not in before or "Game Map Init SaveGame" not in before:
             raise RuntimeError("Crane route was not restored from the installed save")
         for section in (before, after):
             if not re.search(r"^IB_CHECKPOINT [\d.]+ first=\[runner_571_570\] fourth=\[\]$", section, re.M):

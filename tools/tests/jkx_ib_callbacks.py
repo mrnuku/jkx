@@ -230,10 +230,14 @@ void ibProbe() {
     if (!ibSquadReady("q3_trigger_188", "q3_vehicle_72", "atst2")) { return; }
     if (!ibSquadReady("q3_trigger_189", "q3_vehicle_73", "atst3")) { return; }
     if (!ibSquadReady("q3_trigger_210", "q3_vehicle_42", "atst4")) { return; }
-    $q3_trigger_210.activate($player1);
-    $q3_trigger_189.activate($player1);
-    $q3_trigger_188.activate($player1);
-    $q3_trigger_69.activate($player1);
+    entity gate = sys.getEntity("q3_trigger_210");
+    gate.activate($player1);
+    gate = sys.getEntity("q3_trigger_189");
+    gate.activate($player1);
+    gate = sys.getEntity("q3_trigger_188");
+    gate.activate($player1);
+    gate = sys.getEntity("q3_trigger_69");
+    gate.activate($player1);
     sys.wait(0.5);
     if (!ibSquad("q3_vehicle_71", "atst1")) { return; }
     if (!ibSquad("q3_vehicle_72", "atst2")) { return; }
