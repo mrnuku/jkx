@@ -4149,7 +4149,9 @@ static bool WriteCampaignActor( mapWriter_t &out, const mapSettings_t &settings,
 	out.Text( "\"\n\"q3_source_entity\" \"" );
 	out.Integer( runner.sourceEntity );
 	out.Text( "\"\n\"source_targetname\" \"" );
-	out.Text( cinematic3Actor || runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
+	// NPC_spawn assigns NPC_targetname to both names on the spawned actor.
+	// Outcast LOOK_TARGET reads only targetname, even during cinematics.
+	out.Text( runner.targetName[ 0 ] != '\0' ? runner.targetName : runner.scriptTargetName );
 	out.Text( "\"\n\"source_script_targetname\" \"" );
 	out.Text( runner.scriptTargetName );
 	if ( runner.actorRemoveTarget[ 0 ] != '\0' ) {
