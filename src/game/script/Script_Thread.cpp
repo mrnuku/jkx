@@ -2226,8 +2226,35 @@ static idCameraView *TagCamera( idEntity *entity ) {
 	return NULL;
 }
 
+static idCameraView *CameraAtPose( const idVec3 &origin, const idMat3 &axis ) {
+	const char *name = "q3_ref_tag_";
+	idEntity   *view = gameLocal.FindEntity( name );
+	if ( view == NULL ) {
+		idDict args;
+		args.Set( "classname", "func_cameraview" );
+		args.Set( "name", name );
+		args.SetBool( "ref_tag", true );
+		args.SetBool( "ignore_enemies", true );
+		gameLocal.SpawnEntityDef( args, &view );
+	}
+	idCameraView *camera = TagCamera( view );
+	if ( camera != NULL ) {
+		camera->SetOrigin( origin );
+		camera->SetAxis( axis );
+	}
+	return camera;
+}
+
 static bool SetTaggedCamera( const char *tag, float openingFov ) {
 	idCameraView *camera = TagCamera( gameLocal.FindEntity( va( "q3_ref_tag_%s", tag ) ) );
+	if ( !camera && tag[ 0 ] ) {
+		// Both SP g_ref implementations register tags without authored angles.
+		// Move the view independently so later tag lookups retain the original pose.
+		const idEntity *marker = idThread::FindTag( tag );
+		if ( marker ) {
+			camera = CameraAtPose( marker->GetPhysics( )->GetOrigin( ), marker->GetPhysics( )->GetAxis( ) );
+		}
+	}
 	if ( camera == NULL ) {
 		gameLocal.Warning( "JKX_CAMERA_TAG_INVALID '%s'", tag );
 		return false;
@@ -2259,26 +2286,13 @@ void idThread::Event_CameraBegin( const char *tag, float angle ) {
 			ReturnInt( 0 );
 			return;
 		}
-		const char *name = "q3_ref_tag_";
-		idEntity   *view = gameLocal.FindEntity( name );
-		if ( view == NULL ) {
-			idDict args;
-			args.Set( "classname", "func_cameraview" );
-			args.Set( "name", name );
-			args.SetBool( "ref_tag", true );
-			args.SetBool( "ignore_enemies", true );
-			gameLocal.SpawnEntityDef( args, &view );
-		}
-		idCameraView *camera = TagCamera( view );
-		if ( camera == NULL ) {
-			ReturnInt( 0 );
-			return;
-		}
 		idVec3 origin;
 		idMat3 axis;
 		player->GetViewPos( origin, axis );
-		camera->SetOrigin( origin );
-		camera->SetAxis( axis );
+		if ( !CameraAtPose( origin, axis ) ) {
+			ReturnInt( 0 );
+			return;
+		}
 	}
 	ReturnInt( SetTaggedCamera( tag, angle ) );
 }
