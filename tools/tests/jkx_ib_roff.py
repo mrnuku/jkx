@@ -15,9 +15,16 @@ PROBE = """
 void ibSpin() {
     entity desk = sys.getEntity("q3_mover_1713");
     entity doubleKyle = sys.getEntity("q3_cinematic3_kyle_1472");
-    if (!desk || !doubleKyle || !doubleKyle.getIntKey("cinematicModelId")) { return; }
+    if (!desk || !doubleKyle) { return; }
+    sys.println("IB_DESK scope=" + desk.getKey("roff_scope") + " clip=" + desk.getKey("roff_clip") +
+                " frame=" + desk.getKey("roff_next_note") + " active=" + desk.getKey("roff_active") +
+                " assignment=" + desk.getKey("roff_assignment") + " task=" + desk.getKey("script_roff_runner_1470_1715") +
+                " held=" + doubleKyle.getKey("cinematicModelId"));
+    if (!doubleKyle.getIntKey("cinematicModelId")) { return; }
     entity held = sys.getEntity("*" + (doubleKyle.getIntKey("cinematicModelId") & 4095));
-    if (!held || held.getBindMaster() != doubleKyle || held.getKey("classname") != "cinematic_hand_prop" ||
+    if (!held) { return; }
+    sys.println("IB_HAND " + held.getKey("classname") + " " + held.getKey("model") + " " + held.getKey("joint"));
+    if (held.getBindMaster() != doubleKyle || held.getKey("classname") != "cinematic_hand_prop" ||
         held.getKey("cinematic_prop_hand") != "1" || held.getKey("model") != "cinematic_crystal_prop_model" ||
         held.getKey("joint") == "") { return; }
     if (desk.getKey("roff_1_name") != "roff/cinematic3_crystal_rotate" ||

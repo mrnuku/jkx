@@ -1,5 +1,5 @@
 # Copyright (C) 2026 JKX
-"""IB11 installed campaign cast probes for Korriban and Yavin."""
+"""IB11 installed campaign cast and cinematic camera probes."""
 
 import re
 
@@ -82,9 +82,15 @@ CASES["yavin_final"] = PRISONER
 
 def commands(level, unit):
     title = "jk3" if level == "kor2" else "jk2"
+    if level == "doom_comm":
+        # The opening runs during map settle with auto-skip. Cinematic Kyle
+        # has a dynamic entity suffix and may already be gone at ibMarker.
+        yield "ai_debugActions *"
     yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
                 "com_showFPS 1", "com_showLightCount 1", "g_skill 0", f"devmap {title}/{level}", "waitMsec 16000",
                 "notarget", "god", "fs_debug 1", f"touchFile maps/{title}/{level}.script", "fs_debug 0"]
+    if level == "doom_comm":
+        yield 'ai_debugActions ""'
     if level == "kor2":
         yield from [f"testMission call ibProbe {unit}", "waitMsec 12000"]
     if level in MARKERS:
@@ -95,6 +101,15 @@ def commands(level, unit):
 
 
 def check(level, log):
+    if level == "doom_comm":
+        # Runner 2163 holds BOTH_WALK1TALKCOMM1 again 500 ms into KYLE_WALK1.
+        # Only physical contact with the goal produces NPC_NAV_REACHED.
+        goal = "cinematic27_kyle_stop"
+        start = re.search(rf"^NPC_NAV_START t=\d+ actor=(jkxNPC_cinematic2_kyle_with_props_\d+) goal={goal} ", log, re.M)
+        if not start or not re.search(rf"^NPC_NAV_REACHED actor={start[1]} goal={goal}\b", log[start.end():], re.M):
+            raise RuntimeError("Doom Comm cinematic Kyle did not reach his walk goal through the animation hold")
+        if re.search(rf"JKX_NAVGOAL_UNREACHED {start[1]}: '{goal}'", log):
+            raise RuntimeError("Doom Comm reported an interrupted walk despite cinematic Kyle's arrival")
     if level in MARKERS:
         if f"IB_MARKER {MARKERS[level]}" not in log:
             raise RuntimeError(f"Camera did not resolve the plain reference tag on {level}")

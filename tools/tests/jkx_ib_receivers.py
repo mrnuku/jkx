@@ -42,6 +42,17 @@ void ibMover(entity runner, string aliasName, entity oldMover, entity winner,
 """
 
 
+CHECKPOINT = """
+void ibCheckpoint() {
+    entity firstCrane = sys.getEntity("q3_mover_574");
+    entity lastCrane = sys.getEntity("q3_mover_264");
+    if (!firstCrane || !lastCrane) { return; }
+    sys.println("IB_CHECKPOINT " + sys.getTime() + " first=[" + firstCrane.getKey("script_move_task") +
+                "] fourth=[" + lastCrane.getKey("script_move_task") + "]");
+}
+"""
+
+
 def script(level):
     source, movers = MOVERS[level]
     rows = [SAMPLE, "void ibSample() {",
@@ -56,7 +67,7 @@ def script(level):
     for alias, old, new, first, second in movers:
         rows.append(f'    ibMover(runner, "{alias}", sys.getEntity("q3_mover_{old}"), '
                     f'sys.getEntity("q3_mover_{new}"), "runner_{source}_{first}", "runner_{source}_{second}");')
-    return "\n".join(rows + ["}", ""])
+    return "\n".join(rows + ["}", CHECKPOINT if level == "t3_stamp" else ""])
 
 
 CASES = {level: script(level) for level in MOVERS}
@@ -73,12 +84,14 @@ def commands(level, unit):
     else:
         # ClientSpawn fires set_cranes. Save after the first AFFECT and
         # before the fourth. Map startup may already have advanced the clock.
-        # Compile the diagnostic script only after restoring the native map.
-        yield from ["testMission q3_mover_574", "testMission q3_mover_264",
+        yield from [f"testMission call ibCheckpoint {unit}", "wait 4",
+                    "testMission q3_mover_574", "testMission q3_mover_264",
                     "saveGame ib_cranes", "waitMsec 1500", "testMission q3_mover_574",
                     "loadGame ib_cranes", "wait 6", "echo IB_RESTORED",
-                    "testMission q3_mover_574", "testMission q3_mover_264", "waitMsec 21500"]
-    yield from [f"testMission call ibSample {unit}", "waitMsec 800", "testMission call ibSample",
+                    "testMission q3_mover_574", "testMission q3_mover_264", "testMission call ibCheckpoint",
+                    "waitMsec 21500"]
+    sample = "testMission call ibSample"
+    yield from [sample if level == "t3_stamp" else f"{sample} {unit}", "waitMsec 800", sample,
                 "wait 10", "echo IB_DONE", "quit"]
 
 
@@ -87,6 +100,10 @@ def check(level, log):
         before, restored, after = log.partition("IB_RESTORED")
         if not restored or "Game Map Init SaveGame" not in before:
             raise RuntimeError("Crane route was not restored from the installed save")
+        for section in (before, after):
+            if not re.search(r"^IB_CHECKPOINT [\d.]+ first=\[runner_571_570\] fourth=\[\]$", section, re.M):
+                raise RuntimeError("Expected the first crane moving and the fourth still pending around reload")
+
         def origins(mover, section):
             return [float(y) for y in re.findall(
                 rf"^testMission: name=q3_mover_{mover} .*?origin=\(\s*[-.\d]+\s+([-.\d]+)", section, re.M)]

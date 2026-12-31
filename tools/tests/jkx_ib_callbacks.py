@@ -8,6 +8,7 @@ import time
 import jkx_ib_cast as cast
 import jkx_ib_machinery as machinery
 import jkx_ib_outcast_cast as outcast_cast
+import jkx_ib_pivots as pivots
 import jkx_ib_receivers as receivers
 import jkx_ib_ugnaught as ugnaught
 from jkx_installed_gameplay import isolated_saves
@@ -342,6 +343,7 @@ def check_academy(level, log):
 
 
 GROUPS = {level: group for group in (machinery, receivers, cast, outcast_cast, ugnaught) for level in group.CASES}
+GROUPS["cairn_bay"] = pivots
 
 
 def probe(level, unit):
@@ -370,7 +372,10 @@ def run(q4, profile, level):
     unit = profile / "jkx/configs" / (label + ".script")
     unit.parent.mkdir(parents=True, exist_ok=True)
     cfg = unit.with_suffix(".cfg")
-    source, rows = probe(level, f'"configs/{unit.name}"')
+    script_path = f'"configs/{unit.name}"'
+    source, rows = probe(level, script_path)
+    if level in pivots.CASES and GROUPS.get(level) is not pivots:
+        source, rows = pivots.extend(level, script_path, source, rows)
     print(profile / "jkx/logs" / (label + ".log"), flush=True)
     # Cairn needs logical voice channels. The shared launcher mutes both volumes.
     launch = ["+set", "jkx_configured", "1", "+set", "jkx_enhanceModel", "original",
@@ -405,6 +410,8 @@ def run(q4, profile, level):
         check_academy(level, log)
     elif f"IB_PASS {level}" not in log:
         raise RuntimeError(f"Installed trigger sequence failed for {level}")
+    if level in pivots.CASES and GROUPS.get(level) is not pivots:
+        pivots.check(level, log)
     print(level, "passed", flush=True)
 
 
