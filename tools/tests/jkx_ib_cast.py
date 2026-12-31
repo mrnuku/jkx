@@ -83,11 +83,12 @@ CASES["yavin_final"] = PRISONER
 def commands(level, unit):
     title = "jk3" if level == "kor2" else "jk2"
     if level == "doom_comm":
-        # The opening runs during map settle with auto-skip. Cinematic Kyle
-        # has a dynamic entity suffix and may already be gone at ibMarker.
-        yield "ai_debugActions *"
+        # Preserve the voice waits that pace the opening walk. Auto-skip
+        # runs later dialogue poses before the actor can reach the marker.
+        yield from ["g_autoSkipCinematics 0", "ai_debugActions *"]
     yield from ["developer 1", "d_icarus 2", "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1",
-                "com_showFPS 1", "com_showLightCount 1", "g_skill 0", f"devmap {title}/{level}", "waitMsec 16000",
+                "com_showFPS 1", "com_showLightCount 1", "g_skill 0", f"devmap {title}/{level}",
+                "waitMsec 22000" if level == "doom_comm" else "waitMsec 16000",
                 "notarget", "god", "fs_debug 1", f"touchFile maps/{title}/{level}.script", "fs_debug 0"]
     if level == "doom_comm":
         yield 'ai_debugActions ""'

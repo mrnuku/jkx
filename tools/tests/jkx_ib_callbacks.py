@@ -197,15 +197,16 @@ void ibProbe() {
     # UseFrom records the immediate sender even on an empty program slot.
     # This proves dispatch, not playback of the absent fly_overs4.ibi.
     "yavin_canyon": """scriptEvent entity jkxAffectReceiver(string target);
-float ibSquad(string triggerName, string spawnName, string aliasName) {
+float ibSquadReady(string triggerName, string spawnName, string aliasName) {
     entity gate = sys.getEntity(triggerName);
     entity pending = sys.getEntity(spawnName);
     if (!gate || !pending || pending.getKey("spawn_actor_alias") != aliasName) { return 0; }
     // The opening AFFECTs run before the squad triggers. A paused spawner
     // cannot receive orders issued to the future walker's script name.
     if ($player1.jkxAffectReceiver(aliasName)) { return 0; }
-    gate.activate($player1);
-    sys.wait(0.5);
+    return 1;
+}
+float ibSquad(string spawnName, string aliasName) {
     entity walker = $player1.jkxAffectReceiver(aliasName);
     if (!walker || walker.getKey("source_targetname") != aliasName || walker.getHealth() <= 0) { return 0; }
     if (sys.getEntity(spawnName)) { return 0; }
@@ -223,10 +224,21 @@ void ibProbe() {
     sys.println("IB_FLYOVER " + source.jkxGetFloatVar("fly_area") + " sender " + receiver.getKey("script_enemy"));
     if (source.jkxGetFloatVar("fly_area") != 4 || receiver.getKey("script_enemy") == "" ||
         receiver.getKey("function") != "") { return; }
-    if (!ibSquad("q3_trigger_69", "q3_vehicle_71", "atst1")) { return; }
-    if (!ibSquad("q3_trigger_188", "q3_vehicle_72", "atst2")) { return; }
-    if (!ibSquad("q3_trigger_189", "q3_vehicle_73", "atst3")) { return; }
-    if (!ibSquad("q3_trigger_210", "q3_vehicle_42", "atst4")) { return; }
+    // SQ1's trooper 148 starts inside trigger 188. Check every dormant
+    // alias before the first spawn and fire downstream gates first.
+    if (!ibSquadReady("q3_trigger_69", "q3_vehicle_71", "atst1")) { return; }
+    if (!ibSquadReady("q3_trigger_188", "q3_vehicle_72", "atst2")) { return; }
+    if (!ibSquadReady("q3_trigger_189", "q3_vehicle_73", "atst3")) { return; }
+    if (!ibSquadReady("q3_trigger_210", "q3_vehicle_42", "atst4")) { return; }
+    $q3_trigger_210.activate($player1);
+    $q3_trigger_189.activate($player1);
+    $q3_trigger_188.activate($player1);
+    $q3_trigger_69.activate($player1);
+    sys.wait(0.5);
+    if (!ibSquad("q3_vehicle_71", "atst1")) { return; }
+    if (!ibSquad("q3_vehicle_72", "atst2")) { return; }
+    if (!ibSquad("q3_vehicle_73", "atst3")) { return; }
+    if (!ibSquad("q3_vehicle_42", "atst4")) { return; }
     sys.println("IB_PASS yavin_canyon");
 }
 """,
@@ -401,7 +413,7 @@ def run(q4, profile, level):
     launch = ["+set", "jkx_configured", "1", "+set", "jkx_enhanceModel", "original",
               "+set", "sys_allowMultipleInstances", "1", "+set", "win_allowMultipleInstances", "1",
               "+set", "r_vkHiddenWindowPresent", "0", "+set", "in_nograb", "1",
-              "+set", "s_noSound", "0" if level == "cairn_assembly" else "1",
+              "+set", "s_noSound", "0" if level in ("cairn_assembly", "doom_comm", "yavin_final", "t3_stamp") else "1",
               "+set", "logFile", "1", "+set", "in_mouse", "0", "+set", "in_joystick", "0",
               "+set", "r_screen", "1", "+set", "r_mode", "-1", "+set", "r_windowWidth", "1280",
               "+set", "r_windowHeight", "720", "+exec", "configs/" + cfg.name]
@@ -412,7 +424,8 @@ def run(q4, profile, level):
                 created.append(path)
                 output.write(body)
         log = native_run(CLIENT, RUNTIME, q4, profile, cache, label, launch, 900,
-                         visible=False, render_api="vulkan", script_quits=True, cinematics=level in ("kejim_post", "valley"))
+                         visible=False, render_api="vulkan", script_quits=True,
+                         cinematics=level in ("kejim_post", "valley", "doom_comm", "yavin_final", "t3_stamp"))
     finally:
         for path in created:
             path.unlink(missing_ok=True)
