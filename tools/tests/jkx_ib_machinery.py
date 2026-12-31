@@ -37,7 +37,8 @@ GROUPS = {"t333": (1180, 1181), "t337": (1183, 1184, 1185, 1188)}
 SHIELDS = """
 void ibArm() {
     entity generator = sys.getEntity("q3_prop_45");
-    if (generator && generator.getFloatKey("anim_end") == 1 && generator.getFloatKey("script_shader_anim")) {
+    if (!generator) { return; }
+    if (generator.getFloatKey("anim_end") == 1 && generator.getFloatKey("script_shader_anim")) {
         sys.println("IB_GENERATOR");
     }
     entity firstGate = sys.getEntity("q3_trigger_97");

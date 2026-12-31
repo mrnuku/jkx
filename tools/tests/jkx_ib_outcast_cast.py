@@ -56,7 +56,7 @@ void ibGalak() {
     if (!scene || !actors || !intro || !battle || intro.getFloatKey("source_spawnflags") != 97 ||
         battle.getFloatKey("source_spawnflags") != 1 || intro.getKey("def_spawn_actor") != "galak_mech" ||
         battle.getKey("def_spawn_actor") != "galak_mech" ||
-        sys.getEntity("q3_combat_actor_spawner_1697_actor") || sys.getEntity("q3_combat_actor_spawner_75_actor")) {
+        !!sys.getEntity("q3_combat_actor_spawner_1697_actor") || !!sys.getEntity("q3_combat_actor_spawner_75_actor")) {
         return;
     }
     actors.activate($player1);
@@ -74,7 +74,7 @@ void ibGalak() {
     sys.wait(1.5);
     entity boss = scene.jkxAffectReceiver("galak_mech");
     if (!boss || boss != sys.getEntity("q3_combat_actor_spawner_75_actor") ||
-        sys.getEntity("q3_combat_actor_spawner_1697_actor") || boss.getFloatKey("cinematic") ||
+        !!sys.getEntity("q3_combat_actor_spawner_1697_actor") || boss.getFloatKey("cinematic") ||
         boss.getKey("source_targetname") != "galak_mech" || boss.getKey("source_death_target") != "damage_level" ||
         boss.getFloatKey("shieldRaised") <= 0 || boss.getKey("fx_beam") != "effects/jk2/galak/trace_beam") { return; }
     sys.println("IB_GALAK combat");

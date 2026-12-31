@@ -17,7 +17,8 @@ void ibTrick() {
     icarus_mindtrick_72(worker);
     // Both the native program slot and the ICARUS-visible script name
     // follow SET_ANIM_BOTH BOTH_SCARED1, absent from the retail humanoid.
-    if (worker && panel && panel.getFloatKey("inactive") &&
+    if (!worker || !panel) { return; }
+    if (panel.getFloatKey("inactive") &&
         worker.getKey("mindtrick_function") == "icarus_mindtrick_72" &&
         worker.getKey("scriptName_SET_MINDTRICKSCRIPT") == "bespin_undercity/ugnaught_open_combustion_door") {
         sys.println("IB_UGNAUGHT rearmed");
@@ -25,7 +26,8 @@ void ibTrick() {
 }
 void ibDuringTrick() {
     entity worker = sys.getEntity("q3_combat_actor_spawner_72_actor");
-    if (worker && worker.getKey("mindtrick_function") == "" &&
+    if (!worker) { return; }
+    if (worker.getKey("mindtrick_function") == "" &&
         worker.getKey("scriptName_SET_MINDTRICKSCRIPT") == "") {
         sys.println("IB_UGNAUGHT cleared");
     }

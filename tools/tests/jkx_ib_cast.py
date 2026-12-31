@@ -31,7 +31,8 @@ void ibProbe() {
     float previous = piece.getFloatKey("anim_task_serial");
     sys.println("IB_ROCKS_BOUND " + piece.getName());
     sys.wait(7.7);
-    if (piece && piece == $player1.jkxAffectReceiver("rocks") &&
+    if (!piece) { return; }
+    if (piece == $player1.jkxAffectReceiver("rocks") &&
         piece.getFloatKey("anim_hold_until") == -1 && piece.getFloatKey("anim_task_serial") > previous) {
         sys.println("IB_ROCKS_HELD " + piece.getName());
     }
@@ -46,7 +47,8 @@ void ibProbe() {
     if (!guard || $player1.jkxAffectReceiver("prisonertrooper2") != guard) { return; }
     $player1.useNamedTarget("cinematic36_script", "runner_462:3979");
     sys.wait(0.35);
-    if (guard && guard.getFloatKey("anim_hold_until") == -1 && guard.getFloatKey("anim_hold_legs_until") == -1) {
+    if (!guard) { return; }
+    if (guard.getFloatKey("anim_hold_until") == -1 && guard.getFloatKey("anim_hold_legs_until") == -1) {
         sys.println("IB_PRISONER " + guard.getName());
     }
 }
