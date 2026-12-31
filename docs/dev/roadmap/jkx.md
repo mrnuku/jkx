@@ -521,10 +521,62 @@ explicitly selected branch 4 on runner 305. Receiver 377 recorded a
 sender and retained an empty function for the missing `fly_overs4.ibi`.
 This confirms dispatch only. The eleven passes span the two export runs.
 
-Continue the installed load sweep with the current receipts. Use
-`jkx_ib_callbacks.py --q4 <root> --profile <profile> --maps cairn_reactor doom_shields t3_stamp taspir2 vjun2 vjun3`
-for the additional world parameter, sentry, mover alias and empty trigger
-checks. Keep these six live results separate from the entry markers.
+#### Cross-map receiver checks
+
+The Outcast 39 / Academy 38 sweep reached all six additional entry
+markers. Five of the six initial receiver probes passed. Reproduce with
+`jkx_ib_callbacks.py --q4 <root> --profile <profile> --maps cairn_reactor doom_shields t3_stamp taspir2 vjun2 vjun3`.
+
+- Cairn Reactor omitted worldspawn parm1 while sniper 147 retained 5.
+  The Vjun2 and Vjun3 probes confirmed four inert trigger exclusions,
+  both pairs of ambient changes and five t544 spawns on trigger 1356.
+- On T3 Stamp the last registered crane receivers were 574, 266, 265
+  and 264. Taspir2 selected ore mover 322 over 317. The probes observed
+  task ownership and advancing Y on the path from cp1 to cp2.
+- Doom Shields retired both sentry triggers. All six drones targeted
+  the same player, but only the second group fired. The first test put
+  Kyle's feet at −75.8 below the floor at −64. Repeat above the floor.
+
+Run `jkx_ib_log.py --profile <profile>` alongside the installed load
+report. It groups script warnings by map before each active marker
+and ignores the engine's repeated warning summary. Only the load
+harness verifies signatures against the current build. A successful
+entry can still contain rejected script operations.
+
+#### Changes awaiting refreshed banks and live verification
+
+The entry logs exposed six rejected emitter moves on Cairn Reactor and
+a seventh on Artus Detention. Both retail SP games promote nonclient
+props to movers at MOVE time. JKX now gives a breakable model native
+parametric physics on its first accepted motion, preserving its own use
+and damage handling. Verify all six positions and facing directions
+against the authored tags. Check Doom Shields generator 45 for script
+frame state on a single-sample model and Vjun3 door 797 for a late
+frame range on a brush without a spawn-time range.
+
+Check Artus Detention's global reference tags 1992 and 1993 before
+named entity fallback. Its start script also requests upper_booth1 and
+upper_booth2, which the retail BSP lacks. Taspir2's skip removes
+npc_introPlayer2, but the original map supplies only npc_introPlayer1.
+Keep those source mismatches visible.
+
+The five IB10 IDs lacking their own behavior slots still receive orders
+from other scripts. Recheck Doom Shields 75 and 1697 (armored Galak),
+Valley 124 (Morgan), Yavin Final 1125 (prisoner trooper) and Korriban 2
+222 (animated rocks) on the new exports. Verify their spawner aliases,
+actor declarations and requested poses separately from map entry.
+Campaign versions 40 (Outcast) and 39 (Academy) also need the
+Artus Topside cinematic crouch, Bespin Streets R5-D2 `BOTH_RUN1STOP`
+and hold, and complete root coverage on the Academy cinematic rigs.
+The Release client and game linked separately while the previous
+staged build was in use. Fresh focused clangd diagnostics, native BSP,
+Raven text and combat fixtures, logical validation, eight comparison
+tests and the include audit passed. Stage and verify the DLL hash
+before refreshing the two isolated packs.
+
+Repeat T3 Stamp with the save between crane activations and run
+`jkx_ib_roff.py --q4 <root> --profile <profile> --restore` for the
+Kejim Base hand attachment, crystal rotation and subsequent lowering.
 
 ### Logical validation contract
 
