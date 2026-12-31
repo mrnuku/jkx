@@ -543,7 +543,7 @@ and ignores the engine's repeated warning summary. Only the load
 harness verifies signatures against the current build. A successful
 entry can still contain rejected script operations.
 
-#### Changes awaiting refreshed banks and live verification
+#### Refreshed SP receivers and pending live verification
 
 The entry logs exposed six rejected emitter moves on Cairn Reactor and
 a seventh on Artus Detention. Both retail SP games promote nonclient
@@ -568,15 +568,40 @@ actor declarations and requested poses separately from map entry.
 Campaign versions 40 (Outcast) and 39 (Academy) also need the
 Artus Topside cinematic crouch, Bespin Streets R5-D2 `BOTH_RUN1STOP`
 and hold, and complete root coverage on the Academy cinematic rigs.
-The Release client and game linked separately while the previous
-staged build was in use. Fresh focused clangd diagnostics, native BSP,
-Raven text and combat fixtures, logical validation, eight comparison
-tests and the include audit passed. Stage and verify the DLL hash
-before refreshing the two isolated packs.
+The installed Outcast 40 and Academy 39 packs resolved all 57 and
+87 literal objective references respectively. Further script changes
+below supersede these packs for the live run.
 
 Repeat T3 Stamp with the save between crane activations and run
 `jkx_ib_roff.py --q4 <root> --profile <profile> --restore` for the
 Kejim Base hand attachment, crystal rotation and subsequent lowering.
+
+#### Plain camera tags and rejected animation orders
+
+Both SP versions of `g_ref.cpp` register tags even without explicit
+angles. The earlier Doom Comm load rejected `cinematic27_start_cam`.
+Use the temporary SP view at the marker's pose for a cut or opening.
+Keep the marker stationary for later lookups. The installed probes also
+cover NS Streets, Valley and Korriban 2. Yavin1b's unaddressed runner
+446 references two Yavin1-only tags. Leave missing destinations visible.
+
+Both versions of `Q3_Set` complete rejected animation requests immediately.
+Outcast's humanoid library lacks `BOTH_SCARED1` and `BOTH_DEADFORWARD1`.
+The bartender also requests the literal clip `-1`. Emit independent SET
+and HOLD commands and wait only on accepted task requests. Retain the
+missing clip diagnostic. Check that Bespin Undercity callback 72 clears
+and restores the Ugnaught's Mind Trick response around the console use.
+
+Outcast 41 and Academy 40 passed the IB0 comparison across 103 maps
+with zero unexplained regressions and zero loose/packed differences.
+All 3,243 files matched (103 maps, 61 linked scripts, 2,367 reusable
+programs and 712 declarations). Both objective counts held. The five
+spawners above now have the expected actor declarations and aliases.
+These checks do not prove playback. Fresh focused clangd diagnostics,
+native BSP, Raven text and combat fixtures, logical validation, eight
+comparison tests and the include audit passed. The linked and staged
+Release game DLL matched SHA-256
+`C1B6BA8D5CB6609C76F2B7B3D28B91DCB1A0DF7304C602A9C22F7D45CC53F0FC`.
 
 ### Logical validation contract
 
