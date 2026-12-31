@@ -9,6 +9,7 @@ import jkx_ib_cast as cast
 import jkx_ib_machinery as machinery
 import jkx_ib_outcast_cast as outcast_cast
 import jkx_ib_receivers as receivers
+import jkx_ib_ugnaught as ugnaught
 from jkx_installed_gameplay import isolated_saves
 from jkx_setup_recipes import CLIENT, ROOT, RUNTIME, native_run, staged_catalog
 
@@ -340,7 +341,7 @@ def check_academy(level, log):
                 raise RuntimeError(f"Counter {counter}, runner {runner}, usable {field} states: {rows}")
 
 
-GROUPS = {level: group for group in (machinery, receivers, cast, outcast_cast) for level in group.CASES}
+GROUPS = {level: group for group in (machinery, receivers, cast, outcast_cast, ugnaught) for level in group.CASES}
 
 
 def probe(level, unit):
