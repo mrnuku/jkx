@@ -184,6 +184,10 @@ static bool DroidProfiles( assetSet_t &assets, const idList<assetReference_t> &s
 		} else if ( first && !plan ) {
 			idDict clips;
 			out += "model " + mesh + " {\nmesh models/jk3/" + mesh + ".md5mesh\n";
+			if ( rig == "r2d2" ) {
+				// Both astromechs play ICARUS body requests on a single channel.
+				out += "channel torso ( *origin )\n";
+			}
 			if ( !ReadLibrary( mesh, clips ) || !BindClip( out, "idle", clips.GetString( "BOTH_STAND1" ) ) ) {
 				return false;
 			}

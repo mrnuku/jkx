@@ -51,6 +51,12 @@ public:
 		return Roots( entities, NULL, NULL, receiver ) && Collect( clips, true );
 	}
 
+	// Multiple actors sharing a declaration need the union of their poses.
+	// Traverse all callers once per group, not once per spawned soldier.
+	bool DiscoverReceivers( const entityView_t &entities, const idList<int> &receivers, idStrList &clips ) {
+		return Roots( entities, NULL, NULL, -1, &receivers ) && Collect( clips, true );
+	}
+
 private:
 	bool Collect( idStrList &clips, bool cast ) {
 		for ( int i = 0; i < queue.Num( ); ++i ) {
@@ -111,7 +117,8 @@ private:
 		return Roots( entities, filter, receiverFilter, -1 );
 	}
 
-	bool Roots( const entityView_t &entities, rootFilter_t filter, rootFilter_t receiverFilter, int selected ) {
+	bool Roots( const entityView_t &entities, rootFilter_t filter, rootFilter_t receiverFilter, int selected,
+				const idList<int> *receivers = NULL ) {
 		for ( int i = 0; i < entities.Count( ); ++i ) {
 			if ( filter && !filter( entities, i ) ) {
 				continue;
@@ -126,8 +133,8 @@ private:
 			}
 			bool receiver = !actor || ( target && entities.Equal( *target, actor ) );
 			bool registerAlias = false;
-			if ( selected >= 0 ) {
-				receiver	  = i == selected;
+			if ( selected >= 0 || receivers ) {
+				receiver	  = receivers ? receivers->FindIndex( i ) >= 0 : i == selected;
 				registerAlias = receiver;
 			} else if ( receiverFilter ) {
 				// Keep every caller in the scan, but only collect clips on the

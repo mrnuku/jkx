@@ -349,6 +349,8 @@ static bool BuildOutcastGroundDroids( const char *base, assetSet_t &assets, idSt
 					}
 				} else {
 					idDict clips;
+					// The R2/R5 sequences move the whole rig, including its synthetic origin.
+					out += "channel torso ( *origin )\n";
 					if ( !ReadJK2GameplayClips( stem, clips ) || !clips.FindKey( "BOTH_STAND1" ) ||
 						 !clips.FindKey( "BOTH_WALK1" ) || !clips.FindKey( "BOTH_RUN1" ) ) {
 						return false;

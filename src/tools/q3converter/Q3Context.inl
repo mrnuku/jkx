@@ -74,7 +74,9 @@ enum outcastCast_t {
 };
 
 struct outcastCastClips_t {
-	idStrList requested[ CAST_COUNT ];
+	// Each random spawn group can select any one of its authored models.
+	static constexpr int bankCount = CAST_COUNT + sizeof( outcastHumanoids ) / sizeof( outcastHumanoids[ 0 ] );
+	idStrList			 requested[ bankCount ];
 	bool	  ready = false;
 };
 

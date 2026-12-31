@@ -10509,6 +10509,35 @@ static void AppendJK2ActorChannels( idStr &definition, bool anatomical = false )
 	}
 }
 
+// AFFECT addresses the actor alias, but the model is selected by the
+// profile or random group. Keep that selection identical to the spawner.
+static int OutcastProfileBank( const char *profile ) {
+	if ( !profile ) {
+		return CAST_NONE;
+	}
+	for ( const char *trooper : outcastInfantry ) {
+		if ( !idStr::Icmp( profile, trooper ) ) {
+			return CAST_STORMTROOPER;
+		}
+	}
+	for ( const outcastHumanoidFamily_t &family : outcastHumanoids ) {
+		bool matches = family.group && !idStr::Icmp( family.group, profile );
+		for ( int i = 0; !matches && i < family.count; ++i ) {
+			matches = !idStr::Icmp( family.profiles[ i ], profile );
+		}
+		if ( matches ) {
+			if ( family.profiles == outcastMorgan ) {
+				return CAST_MORGAN;
+			}
+			if ( family.profiles == outcastImperials ) {
+				return CAST_IMPERIAL;
+			}
+			return CAST_COUNT + int( &family - outcastHumanoids );
+		}
+	}
+	return CAST_NONE;
+}
+
 // The PK3 inventory owns each cast library. A map supplies only receiver
 // identities and script edges. Release each BSP before reading the next.
 static const outcastCastClips_t *OutcastCastClips( const char *base ) {
@@ -10535,33 +10564,34 @@ static const outcastCastClips_t *OutcastCastClips( const char *base ) {
 			common->Warning( "jkxQ3Convert: unreadable cast source %s", maps[ i ].name );
 			return NULL;
 		}
+		idList<int> receivers[ outcastCastClips_t::bankCount ];
 		for ( int j = 0; j < entities.Count( ); ++j ) {
 			const entityString_t *type = entities.LastField( j, "classname" );
-			outcastCast_t		  role = type ? OutcastCast( entities, j, *type ) : CAST_NONE;
-			// A solid soldier can begin in BS_CINEMATIC. Its normal model
-			// still needs the poses requested through NPC_targetname.
-			if ( type && entities.Equal( *type, "NPC_Stormtrooper" ) ) {
-				float flags;
-				bool  found;
-				if ( entities.Scalar( j, "spawnflags", flags, found ) && found && flags >= 0 && flags <= 65535 &&
-					 ( int( flags ) & 32 ) ) {
+			if ( !type || type->length < 4 || idStr::Icmpn( entities.StringData( *type ), "NPC_", 4 ) ) {
+				continue;
+			}
+			int role = OutcastCast( entities, j, *type );
+			if ( role == CAST_NONE ) {
+				if ( entities.Equal( *type, "NPC_Stormtrooper" ) ||
+					 entities.Equal( *type, "NPC_StormtrooperOfficer" ) ||
+					 entities.Equal( *type, "NPC_SwampTrooper" ) ) {
 					role = CAST_STORMTROOPER;
+				} else {
+					bool unsupported;
+					role = OutcastProfileBank( OutcastHumanoidSpawner( entities, j, *type, unsupported ) );
 				}
 			}
-			// SP_NPC_MorganKatarn uses the normal neutral humanoid spawner.
-			// The mech instead receives its complete non-humanoid rig bank.
-			const entityString_t *npc =
-				type && entities.Equal( *type, "NPC_spawner" ) ? entities.LastField( j, "NPC_type" ) : NULL;
-			if ( type && ( entities.Equal( *type, "NPC_MorganKatarn" ) ||
-						   ( npc && entities.Equal( *npc, outcastMorgan[ 0 ] ) ) ) ) {
-				role = CAST_MORGAN;
+			if ( role != CAST_NONE && role != CAST_GALAK_MECH ) {
+				receivers[ role ].Append( j );
 			}
-			if ( role == CAST_NONE || role == CAST_GALAK_MECH ) {
+		}
+		for ( int role = 0; role < outcastCastClips_t::bankCount; ++role ) {
+			if ( !receivers[ role ].Num( ) ) {
 				continue;
 			}
 			scriptClips_t scan( assets, false, NULL );
-			if ( !scan.DiscoverReceiver( entities, j, bank.requested[ role ] ) ) {
-				common->Warning( "jkxQ3Convert: cast clip discovery failed in %s at actor %d", maps[ i ].name, j );
+			if ( !scan.DiscoverReceivers( entities, receivers[ role ], bank.requested[ role ] ) ) {
+				common->Warning( "jkxQ3Convert: cast clip discovery failed in %s for bank %d", maps[ i ].name, role );
 				return NULL;
 			}
 		}
@@ -10648,6 +10678,26 @@ static bool BindJK2ActorFaces( idStr &definition, int actorCount = 1, const char
 			body += va( "anim %s \"%s\"\n", pose, path );
 		}
 		if ( bank ) {
+			// SET_CROUCHED sets SCF_CROUCHED, not a literal SET_ANIM.
+			// Cinematic humanoids use the same leg aliases as regular NPCs.
+			static const struct crouchBinding_t {
+				const char *alias;
+				const char *pose;
+			} crouch[] = { { "crouch_idle", "BOTH_CROUCH1IDLE" },
+						   { "crouch_walk", "BOTH_CROUCH1WALK" },
+						   { "crouch_walk_backwards", "BOTH_CROUCH1WALKBACK" } };
+
+			for ( const crouchBinding_t &entry : crouch ) {
+				if ( body.Find( va( "\nanim %s ", entry.alias ), false ) >= 0 ) {
+					continue;
+				}
+				const char *path = paths.GetString( entry.pose );
+				if ( !*path || fileSystem->ReadFile( path, NULL ) <= 0 ) {
+					common->Warning( "jkxQ3Convert: missing %s animation %s", stem.c_str( ), entry.pose );
+					return false;
+				}
+				body += va( "anim %s \"%s\"\n", entry.alias, path );
+			}
 			BindOutcastScriptPoses( body, stem, paths, bank->requested[ *roles++ ] );
 		}
 		updated.Append( definition.c_str( ) + cursor, start - cursor );
@@ -11323,7 +11373,7 @@ static const char *JK2ActorFootstepCue( const char *actor ) {
 }
 
 static bool BindJK2ActorFootsteps( const char *base, const char *actor, const char *stem, idStr &definition,
-								   bool duelist = false ) {
+								   bool duelist = false, const char *profile = NULL ) {
 	idDict	   steps;
 	idDict	   paths;
 	const char *cue		= JK2ActorFootstepCue( actor );
@@ -11370,12 +11420,13 @@ static bool BindJK2ActorFootsteps( const char *base, const char *actor, const ch
 			if ( !BindJediReactions( updated, 0, paths, duelist ) ) {
 				return false;
 			}
-			if ( !idStr::Icmp( actor, "stormtrooper" ) ) {
+			const int role = duelist ? CAST_NONE : OutcastProfileBank( profile ? profile : actor );
+			if ( role != CAST_NONE && role != CAST_MORGAN ) {
 				const outcastCastClips_t *bank = OutcastCastClips( base );
 				if ( !bank ) {
 					return false;
 				}
-				BindOutcastScriptPoses( updated, stem, paths, bank->requested[ CAST_STORMTROOPER ] );
+				BindOutcastScriptPoses( updated, stem, paths, bank->requested[ role ] );
 			}
 			updated += definition.c_str( ) + end;
 			definition = updated;
@@ -12106,7 +12157,7 @@ static bool ExportOutcastInfantry( const char *base, bool definitionOnly, idList
 				}
 				model += "}\n";
 				const outcastCast_t role = CAST_MORGAN;
-				if ( !BindJK2ActorFootsteps( base, actor, stem, model ) ||
+				if ( !BindJK2ActorFootsteps( base, actor, stem, model, false, profile ) ||
 					 ( !idStr::Icmp( profile, outcastMorgan[ 0 ] ) && !BindJK2ActorFaces( model, 1, base, &role ) ) ) {
 					return false;
 				}
@@ -12963,7 +13014,9 @@ static void ExportJK2DefaultImperial( const char *base ) {
 			"\"mins\" \"-1 -1 -1\"\n\"maxs\" \"1 1 1\"\n\"impact_gib\" \"0\"\n\"push\" \"300\"\n}\n"
 			"entityDef damage_bryar_imperial\n{\n\"inherit\" \"damage_blaster\"\n"
 			"\"damage\" \"14\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n\"noDynamicProtection\" \"1\"\n}\n";
-		success = success && BindJK2ActorFaces( definition ) && PublishWalkIKDefinition( descriptor, definition );
+		const outcastCast_t role = CAST_IMPERIAL;
+		success					 = success && BindJK2ActorFaces( definition, 1, base, &role ) &&
+								   PublishWalkIKDefinition( descriptor, definition );
 		if ( success ) {
 			owned.Append( descriptor );
 			success = DeclManager_RegisterFile( descriptor, DECL_ENTITYDEF );
