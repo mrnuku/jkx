@@ -196,7 +196,22 @@ void ibProbe() {
     # Retail fly_area4 supplies parm1=2. Select the fourth branch explicitly.
     # UseFrom records the immediate sender even on an empty program slot.
     # This proves dispatch, not playback of the absent fly_overs4.ibi.
-    "yavin_canyon": """
+    "yavin_canyon": """scriptEvent entity jkxAffectReceiver(string target);
+float ibSquad(string triggerName, string spawnName, string aliasName) {
+    entity gate = sys.getEntity(triggerName);
+    entity pending = sys.getEntity(spawnName);
+    if (!gate || !pending || pending.getKey("spawn_actor_alias") != aliasName) { return 0; }
+    // The opening AFFECTs run before the squad triggers. A paused spawner
+    // cannot receive orders issued to the future walker's script name.
+    if ($player1.jkxAffectReceiver(aliasName)) { return 0; }
+    gate.activate($player1);
+    sys.wait(0.5);
+    entity walker = $player1.jkxAffectReceiver(aliasName);
+    if (!walker || walker.getKey("source_targetname") != aliasName || walker.getHealth() <= 0) { return 0; }
+    if (sys.getEntity(spawnName)) { return 0; }
+    sys.println("IB_SQUAD " + aliasName + " " + walker.getName());
+    return 1;
+}
 void ibProbe() {
     entity source = sys.getEntity("q3_runner_305");
     entity receiver = sys.getEntity("q3_runner_377");
@@ -206,8 +221,13 @@ void ibProbe() {
     if (source.getFloatKey("count") > 0) { source.activate($player1); }
     sys.wait(7);
     sys.println("IB_FLYOVER " + source.jkxGetFloatVar("fly_area") + " sender " + receiver.getKey("script_enemy"));
-    if (source.jkxGetFloatVar("fly_area") == 4 && receiver.getKey("script_enemy") != "" &&
-        receiver.getKey("function") == "") { sys.println("IB_PASS yavin_canyon"); }
+    if (source.jkxGetFloatVar("fly_area") != 4 || receiver.getKey("script_enemy") == "" ||
+        receiver.getKey("function") != "") { return; }
+    if (!ibSquad("q3_trigger_69", "q3_vehicle_71", "atst1")) { return; }
+    if (!ibSquad("q3_trigger_188", "q3_vehicle_72", "atst2")) { return; }
+    if (!ibSquad("q3_trigger_189", "q3_vehicle_73", "atst3")) { return; }
+    if (!ibSquad("q3_trigger_210", "q3_vehicle_42", "atst4")) { return; }
+    sys.println("IB_PASS yavin_canyon");
 }
 """,
 }
